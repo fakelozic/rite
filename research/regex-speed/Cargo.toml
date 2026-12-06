@@ -1,0 +1,16 @@
+[package]
+name = "regex-speed-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "rust-bench"
+path = "rust_bench.rs"
+
+[dependencies]
+regex = "=1.12.2"
+
+[profile.release]
+strip = true
+codegen-units = 1

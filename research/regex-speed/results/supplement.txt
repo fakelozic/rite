@@ -1,0 +1,8 @@
+C DFA priority, empty match, reverse start and assertion checks passed (8)
+UBSan trap mode passed on 16 ASCII fixture walks.
+prototype_Os_elf_bytes=23592
+   text	   data	    bss	    dec	    hex	filename
+  13290	    660	      4	  13954	   3682	prototype-size
+rite-script captures:
+matches=3574 span_sum=54801840572 scan_ms=[56, 57, 56, 56, 55, 53, 53]
+peak_rss_kib=39888
