@@ -1,0 +1,10 @@
+gate	api	all	193740	204800
+gate	records	all	221992	235520
+gate	tiny	all	2124	6144
+gate	tiny-records	all	2124	6144
+gate	repeat	all	2124	8192
+gate	api-read	all	50892	53248
+gate	records-decode	all	221388	235520
+gate	capture	cap-owned	102784	112640
+gate	cap-small	cap-owned	8576	12288
+gate	cap-tiny	cap-owned	1836	6144

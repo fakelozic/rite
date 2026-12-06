@@ -1,0 +1,52 @@
+# profile api profile
+stage=read-before-copy heap_bytes=360 heap_slots=544 arena_capacity=112500690 rss_kib=51044 high_kib=51048 data=50000039,75000188,0,0
+stage=read-after-copy heap_bytes=50000415 heap_slots=50004512 arena_capacity=112500690 rss_kib=99880 high_kib=99880 data=50000039,0,0,0
+stage=decode-end heap_bytes=188759791 heap_slots=252544544 arena_capacity=1048576 rss_kib=245808 high_kib=245808 data=0,0,0,0
+shape value_bytes=24 str_header=16 list_box=32 obj_box=32 map_box=40 .{ .list_boxes = 332191, .list_items = 1993140, .list_cap = 2459736, .obj_boxes = 332191, .fields = 1328761, .strings = 332190, .text = 21260160, .maps = 0, .map_entries = 0 }
+(253820098, 245800, 1500000000, (332190,))
+# profile records profile
+# retry case=records variant=profile limit=1500000000 reason=OutOfMemory
+stage=read-before-copy heap_bytes=236 heap_slots=320 arena_capacity=100536700 rss_kib=45856 high_kib=45856 data=44682704,67024185,0,0
+stage=read-after-copy heap_bytes=44682956 heap_slots=44683584 arena_capacity=100536700 rss_kib=89492 high_kib=89492 data=44682704,0,0,0
+stage=decode-end heap_bytes=310937202 heap_slots=445750464 arena_capacity=52055160 rss_kib=475180 high_kib=475180 data=38700000,0,0,0
+shape value_bytes=24 str_header=16 list_box=32 obj_box=32 map_box=40 .{ .list_boxes = 600001, .list_items = 900000, .list_cap = 2111060, .obj_boxes = 300000, .fields = 2400000, .strings = 1200000, .text = 4388890, .maps = 300000, .map_entries = 300000 }
+stage=encode-before-copy heap_bytes=266254482 heap_slots=401067200 arena_capacity=265552302 rss_kib=531728 high_kib=531728 data=38082705,51319257,102630477,102630440
+stage=encode-after-copy heap_bytes=304337203 heap_slots=439151808 arena_capacity=265552302 rss_kib=568920 high_kib=568920 data=38082705,0,0,0
+(554398891, 568848, 3000000000, (300000, 38082705))
+# profile capture cap-base
+stage=before-copy arena_capacity=707916652 current_cap=139395328 abandoned_or_moved_cap=259033856 old_used=258670592 final_copy=0 VmHWM:	  355656 kB VmRSS:	  355656 kB
+stage=after-copy arena_capacity=707916652 current_cap=139395328 abandoned_or_moved_cap=259033856 old_used=258670592 final_copy=104857600 VmHWM:	  458068 kB VmRSS:	  458068 kB
+(161321660, 457856, 1500000000, (104857600,))
+# profile capture cap-free
+stage=before-copy arena_capacity=0 current_cap=104857600 abandoned_or_moved_cap=86362778 old_used=86362778 final_copy=0 VmHWM:	  102996 kB VmRSS:	  102996 kB
+stage=after-copy arena_capacity=0 current_cap=104857600 abandoned_or_moved_cap=86362778 old_used=86362778 final_copy=104857600 VmHWM:	  205408 kB VmRSS:	  205408 kB
+(79542472, 205184, 1500000000, (104857600,))
+# profile capture cap-owned
+stage=before-copy arena_capacity=0 current_cap=104857632 abandoned_or_moved_cap=84602174 old_used=84602174 final_copy=0 VmHWM:	  103004 kB VmRSS:	  103004 kB
+stage=after-copy arena_capacity=0 current_cap=0 abandoned_or_moved_cap=84602174 old_used=84602174 final_copy=0 VmHWM:	  103008 kB VmRSS:	  103008 kB
+(46993914, 102784, 1500000000, (104857600,))
+# profile capture cap-hint
+stage=before-copy arena_capacity=0 current_cap=104857632 abandoned_or_moved_cap=129512104 old_used=129512104 final_copy=0 VmHWM:	  102992 kB VmRSS:	  102992 kB
+stage=after-copy arena_capacity=0 current_cap=0 abandoned_or_moved_cap=129512104 old_used=129512104 final_copy=0 VmHWM:	  102996 kB VmRSS:	  102996 kB
+(48060644, 102784, 1500000000, (104857600,))
+# profile capture cap-exact
+stage=before-copy arena_capacity=0 current_cap=104857632 abandoned_or_moved_cap=0 old_used=0 final_copy=0 VmHWM:	  103000 kB VmRSS:	  103000 kB
+stage=after-copy arena_capacity=0 current_cap=0 abandoned_or_moved_cap=0 old_used=0 final_copy=0 VmHWM:	  103008 kB VmRSS:	  103008 kB
+(46961798, 102784, 1500000000, (104857600,))
+# profile cap-small cap-base
+stage=before-copy arena_capacity=62703862 current_cap=11993344 abandoned_or_moved_cap=18974208 old_used=18808832 final_copy=0 VmHWM:	   27172 kB VmRSS:	   27172 kB
+stage=after-copy arena_capacity=62703862 current_cap=11993344 abandoned_or_moved_cap=18974208 old_used=18808832 final_copy=8388608 VmHWM:	   35376 kB VmRSS:	   35376 kB
+(12936535, 35200, 1500000000, (8388608,))
+# profile cap-small cap-owned
+stage=before-copy arena_capacity=0 current_cap=8388640 abandoned_or_moved_cap=12532572 old_used=12532572 final_copy=0 VmHWM:	    8796 kB VmRSS:	    8796 kB
+stage=after-copy arena_capacity=0 current_cap=0 abandoned_or_moved_cap=12532572 old_used=12532572 final_copy=0 VmHWM:	    8800 kB VmRSS:	    8800 kB
+(5403153, 8576, 1500000000, (8388608,))
+# profile records profile-keys
+# retry case=records variant=profile-keys limit=1500000000 reason=OutOfMemory
+stage=read-before-copy heap_bytes=236 heap_slots=320 arena_capacity=100536700 rss_kib=45740 high_kib=45740 data=44682704,67024185,0,0
+stage=read-after-copy heap_bytes=44682956 heap_slots=44683584 arena_capacity=100536700 rss_kib=89440 high_kib=89440 data=44682704,0,0,0
+stage=decode-end heap_bytes=305837219 heap_slots=436150496 arena_capacity=52055092 rss_kib=465816 high_kib=465816 data=38700000,0,0,0
+shape value_bytes=24 str_header=16 list_box=32 obj_box=32 map_box=40 .{ .list_boxes = 600001, .list_items = 900000, .list_cap = 2111060, .obj_boxes = 300000, .fields = 2400000, .strings = 1200000, .text = 4388890, .maps = 300000, .map_entries = 300000 }
+stage=encode-before-copy heap_bytes=261154499 heap_slots=391467232 arena_capacity=196193852 rss_kib=468844 high_kib=468844 data=38082705,51319257,48242845,48242844
+stage=encode-after-copy heap_bytes=299237220 heap_slots=429551840 arena_capacity=196193852 rss_kib=506036 high_kib=506036 data=38082705,0,0,0
+(495216321, 505980, 3000000000, (300000, 38082705))

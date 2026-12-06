@@ -1,0 +1,23 @@
+use env, fs, json
+
+struct Row {
+    id: Int
+    name: Str
+    ok: Bool
+    values: List[Float]
+}
+
+struct Reply {
+    items: List[Row]
+}
+
+fn main()! {
+    let input = fs.read(env.args()[0])?
+    var total = 0
+    for i in 0..10000 {
+        let reply: Reply = json.decode(input)?
+        let output = json.encode(reply)?
+        total += output.len()
+    }
+    print(total)
+}

@@ -1,0 +1,708 @@
+# cpu=2 warmups=1 trials=5
+# elf base 1654448
+# elf owned 1654464
+# elf statx 1655552
+# elf scoped 1657344
+# elf keys 1655536
+# elf lists 1656512
+# elf boxes 1654592
+# elf header 1655864
+# elf all 1663096
+# elf cap-base 260288
+# elf cap-free 263744
+# elf cap-owned 263648
+# elf cap-hint 264608
+# elf cap-exact 263616
+# elf profile 1674112
+# elf profile-keys 1675232
+# elf native 355704
+# elf lua54 307672 cjson 33736 lua_capture 10704
+trial	api	base	0	234990857	245648	1500000000	332190
+trial	api	owned	0	224355947	245648	1500000000	332190
+trial	api	statx	0	218539903	245572	1500000000	332190
+trial	api	scoped	0	229058128	245656	1500000000	332190
+trial	api	keys	0	229419056	245656	1500000000	332190
+trial	api	lists	0	216873902	204056	1500000000	332190
+trial	api	boxes	0	219404495	235408	1500000000	332190
+trial	api	header	0	223718785	245656	1500000000	332190
+trial	api	all	0	193642412	193740	1500000000	332190
+trial	api	python	0	454344611	267920	1500000000	332190
+trial	api	lua	0	450356434	220496	1500000000	332190
+trial	api	native-borrow	0	171124370	111744	1500000000	332190
+trial	api	native-own	0	182598871	132480	1500000000	332190
+trial	api	owned	1	224379299	245648	1500000000	332190
+trial	api	statx	1	219567066	245572	1500000000	332190
+trial	api	scoped	1	226363569	245656	1500000000	332190
+trial	api	keys	1	226268703	245652	1500000000	332190
+trial	api	lists	1	215543469	204056	1500000000	332190
+trial	api	boxes	1	221969265	235408	1500000000	332190
+trial	api	header	1	224087110	245656	1500000000	332190
+trial	api	all	1	198083254	193740	1500000000	332190
+trial	api	python	1	452857162	267804	1500000000	332190
+trial	api	lua	1	439583424	220796	1500000000	332190
+trial	api	native-borrow	1	170136082	111744	1500000000	332190
+trial	api	native-own	1	184353559	132480	1500000000	332190
+trial	api	base	1	226553438	245648	1500000000	332190
+trial	api	statx	2	218171534	245572	1500000000	332190
+trial	api	scoped	2	224196251	245652	1500000000	332190
+trial	api	keys	2	222246656	245580	1500000000	332190
+trial	api	lists	2	212601840	204056	1500000000	332190
+trial	api	boxes	2	227060146	235412	1500000000	332190
+trial	api	header	2	221894193	245656	1500000000	332190
+trial	api	all	2	181571645	193740	1500000000	332190
+trial	api	python	2	461578267	267916	1500000000	332190
+trial	api	lua	2	440779299	220792	1500000000	332190
+trial	api	native-borrow	2	168834232	111744	1500000000	332190
+trial	api	native-own	2	182855900	132480	1500000000	332190
+trial	api	base	2	226229774	245648	1500000000	332190
+trial	api	owned	2	232979761	245648	1500000000	332190
+trial	api	scoped	3	223461683	245652	1500000000	332190
+trial	api	keys	3	223568452	245656	1500000000	332190
+trial	api	lists	3	212422251	204048	1500000000	332190
+trial	api	boxes	3	224729872	235408	1500000000	332190
+trial	api	header	3	227841324	245656	1500000000	332190
+trial	api	all	3	181674053	193740	1500000000	332190
+trial	api	python	3	465650941	267888	1500000000	332190
+trial	api	lua	3	433164674	220432	1500000000	332190
+trial	api	native-borrow	3	169190727	111744	1500000000	332190
+trial	api	native-own	3	182823168	132480	1500000000	332190
+trial	api	base	3	228409961	245648	1500000000	332190
+trial	api	owned	3	228190577	245648	1500000000	332190
+trial	api	statx	3	213078635	245572	1500000000	332190
+trial	api	keys	4	221574858	245652	1500000000	332190
+trial	api	lists	4	217286927	204052	1500000000	332190
+trial	api	boxes	4	224023010	235408	1500000000	332190
+trial	api	header	4	228992994	245648	1500000000	332190
+trial	api	all	4	186717201	193740	1500000000	332190
+trial	api	python	4	470865917	267820	1500000000	332190
+trial	api	lua	4	420187526	220504	1500000000	332190
+trial	api	native-borrow	4	179682382	111744	1500000000	332190
+trial	api	native-own	4	186942657	132480	1500000000	332190
+trial	api	base	4	227220515	245648	1500000000	332190
+trial	api	owned	4	233561700	245648	1500000000	332190
+trial	api	statx	4	215320239	245572	1500000000	332190
+trial	api	scoped	4	226170482	245652	1500000000	332190
+trial	api	lists	5	214087599	204052	1500000000	332190
+trial	api	boxes	5	222162057	235412	1500000000	332190
+trial	api	header	5	222396945	245656	1500000000	332190
+trial	api	all	5	182954070	193740	1500000000	332190
+trial	api	python	5	485684591	267920	1500000000	332190
+trial	api	lua	5	443240511	220496	1500000000	332190
+trial	api	native-borrow	5	173962522	111744	1500000000	332190
+trial	api	native-own	5	184042199	132480	1500000000	332190
+trial	api	base	5	225122380	245652	1500000000	332190
+trial	api	owned	5	229551522	245644	1500000000	332190
+trial	api	statx	5	218828630	245572	1500000000	332190
+trial	api	scoped	5	231568473	245656	1500000000	332190
+trial	api	keys	5	218162667	245652	1500000000	332190
+median	api	base	226.55	239.89
+median	api	owned	229.55	239.89
+median	api	statx	218.17	239.82
+median	api	scoped	226.17	239.89
+median	api	keys	222.25	239.89
+median	api	lists	214.09	199.27
+median	api	boxes	224.02	229.89
+median	api	header	224.09	239.90
+median	api	all	182.95	189.20
+median	api	python	465.65	261.61
+median	api	lua	439.58	215.34
+median	api	native-borrow	170.14	109.12
+median	api	native-own	184.04	129.38
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	0	517741195	568704	3000000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	0	470688423	474956	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	0	473897393	474948	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	0	497660437	568448	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	0	477102418	505824	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	0	488179170	512460	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	0	473648850	428208	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	0	503971863	554488	3000000000	300000,38082705
+trial	records	all	0	344606567	221992	1500000000	300000,38082705
+trial	records	python	0	931118993	308924	1500000000	300000,37782705
+trial	records	lua	0	906561896	306312	1500000000	300000,37697834
+trial	records	native-borrow	0	334648397	320512	1500000000	300000,38082705
+trial	records	native-own	0	349501709	322816	1500000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	1	473636332	474956	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	1	489595072	474948	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	1	539696515	568448	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	1	486555647	505784	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	1	505239794	512460	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	1	469392366	428208	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	1	509435345	554488	3000000000	300000,38082705
+trial	records	all	1	346366995	221992	1500000000	300000,38082705
+trial	records	python	1	941185132	308808	1500000000	300000,37782705
+trial	records	lua	1	905509489	306360	1500000000	300000,37697834
+trial	records	native-borrow	1	333184055	320512	1500000000	300000,38082705
+trial	records	native-own	1	353244196	322816	1500000000	300000,38082705
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	1	518844619	568700	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	2	460592040	474948	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	2	498835262	568452	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	2	482714839	505824	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	2	496776824	512456	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	2	471924695	428204	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	2	510214448	554488	3000000000	300000,38082705
+trial	records	all	2	353481450	221988	1500000000	300000,38082705
+trial	records	python	2	1024897408	308796	1500000000	300000,37782705
+trial	records	lua	2	1039173391	306184	1500000000	300000,37697834
+trial	records	native-borrow	2	357322217	320512	1500000000	300000,38082705
+trial	records	native-own	2	369811356	322816	1500000000	300000,38082705
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	2	546089665	568700	3000000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	2	492210070	474956	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	3	561033104	568448	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	3	513031024	505828	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	3	548301124	512456	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	3	509775215	428208	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	3	542185974	554488	3000000000	300000,38082705
+trial	records	all	3	360198677	221988	1500000000	300000,38082705
+trial	records	python	3	990672082	308772	1500000000	300000,37782705
+trial	records	lua	3	954720902	306184	1500000000	300000,37697834
+trial	records	native-borrow	3	348119345	320512	1500000000	300000,38082705
+trial	records	native-own	3	383867533	322816	1500000000	300000,38082705
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	3	544180401	568700	3000000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	3	497887264	474968	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	3	471099903	474948	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	4	502206445	505824	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	4	536329469	512456	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	4	515242680	428204	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	4	701201645	554488	3000000000	300000,38082705
+trial	records	all	4	415380580	221992	1500000000	300000,38082705
+trial	records	python	4	1123551235	308928	1500000000	300000,37782705
+trial	records	lua	4	948011253	306476	1500000000	300000,37697834
+trial	records	native-borrow	4	351681894	320512	1500000000	300000,38082705
+trial	records	native-own	4	365981391	322816	1500000000	300000,38082705
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	4	554520534	568700	3000000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	4	494160971	474960	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	4	478690955	474948	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	4	530858850	568448	3000000000	300000,38082705
+# retry case=records variant=lists limit=1500000000 reason=OutOfMemory
+trial	records	lists	5	518095972	512452	3000000000	300000,38082705
+# retry case=records variant=boxes limit=1500000000 reason=OutOfMemory
+trial	records	boxes	5	493510796	428204	3000000000	300000,38082705
+# retry case=records variant=header limit=1500000000 reason=OutOfMemory
+trial	records	header	5	535547646	554488	3000000000	300000,38082705
+trial	records	all	5	362672326	221988	1500000000	300000,38082705
+trial	records	python	5	982746509	308864	1500000000	300000,37782705
+trial	records	lua	5	954440028	306308	1500000000	300000,37697834
+trial	records	native-borrow	5	349741118	320512	1500000000	300000,38082705
+trial	records	native-own	5	371634125	322816	1500000000	300000,38082705
+# retry case=records variant=base limit=1500000000 reason=OutOfMemory
+trial	records	base	5	551172898	568704	3000000000	300000,38082705
+# retry case=records variant=owned limit=1500000000 reason=OutOfMemory
+trial	records	owned	5	505656773	474956	3000000000	300000,38082705
+# retry case=records variant=statx limit=1500000000 reason=OutOfMemory
+trial	records	statx	5	489034704	474948	3000000000	300000,38082705
+# retry case=records variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records	scoped	5	531332911	568452	3000000000	300000,38082705
+# retry case=records variant=keys limit=1500000000 reason=OutOfMemory
+trial	records	keys	5	504771070	505824	3000000000	300000,38082705
+median	records	base	546.09	555.37
+median	records	owned	494.16	463.82
+median	records	statx	478.69	463.82
+median	records	scoped	531.33	555.12
+median	records	keys	502.21	493.97
+median	records	lists	518.10	500.45
+median	records	boxes	493.51	418.17
+median	records	header	535.55	541.49
+median	records	all	360.20	216.79
+median	records	python	990.67	301.57
+median	records	lua	954.44	299.13
+median	records	native-borrow	349.74	313.00
+median	records	native-own	369.81	315.25
+trial	tiny	base	0	1604036	2112	1500000000	1
+trial	tiny	owned	0	1318297	2112	1500000000	1
+trial	tiny	statx	0	1276807	2116	1500000000	1
+trial	tiny	scoped	0	1292379	2116	1500000000	1
+trial	tiny	keys	0	1268624	2116	1500000000	1
+trial	tiny	lists	0	1270796	2116	1500000000	1
+trial	tiny	boxes	0	1265776	2240	1500000000	1
+trial	tiny	header	0	1255874	2116	1500000000	1
+trial	tiny	all	0	1262467	2124	1500000000	1
+trial	tiny	python	0	21270787	12772	1500000000	1
+trial	tiny	lua	0	1586058	2472	1500000000	1
+trial	tiny	native-borrow	0	1121880	652	1500000000	1
+trial	tiny	native-own	0	1049082	652	1500000000	1
+trial	tiny	owned	1	1351642	2112	1500000000	1
+trial	tiny	statx	1	1333930	2116	1500000000	1
+trial	tiny	scoped	1	1332869	2116	1500000000	1
+trial	tiny	keys	1	1328205	2116	1500000000	1
+trial	tiny	lists	1	1342024	2116	1500000000	1
+trial	tiny	boxes	1	1343599	2240	1500000000	1
+trial	tiny	header	1	1356090	2116	1500000000	1
+trial	tiny	all	1	1399879	2124	1500000000	1
+trial	tiny	python	1	20834876	12696	1500000000	1
+trial	tiny	lua	1	1465711	2716	1500000000	1
+trial	tiny	native-borrow	1	1112643	700	1500000000	1
+trial	tiny	native-own	1	1054975	652	1500000000	1
+trial	tiny	base	1	1335230	2112	1500000000	1
+trial	tiny	statx	2	1296880	2116	1500000000	1
+trial	tiny	scoped	2	1355544	2116	1500000000	1
+trial	tiny	keys	2	1319687	2116	1500000000	1
+trial	tiny	lists	2	1339494	2116	1500000000	1
+trial	tiny	boxes	2	1312345	2240	1500000000	1
+trial	tiny	header	2	1287809	2116	1500000000	1
+trial	tiny	all	2	1297573	2124	1500000000	1
+trial	tiny	python	2	20111985	12760	1500000000	1
+trial	tiny	lua	2	1456197	2472	1500000000	1
+trial	tiny	native-borrow	2	1082670	652	1500000000	1
+trial	tiny	native-own	2	1063865	780	1500000000	1
+trial	tiny	base	2	1344048	2112	1500000000	1
+trial	tiny	owned	2	1321477	2112	1500000000	1
+trial	tiny	scoped	3	1329674	2116	1500000000	1
+trial	tiny	keys	3	1375826	2116	1500000000	1
+trial	tiny	lists	3	1429663	2116	1500000000	1
+trial	tiny	boxes	3	1328060	2240	1500000000	1
+trial	tiny	header	3	1316534	2116	1500000000	1
+trial	tiny	all	3	1357389	2124	1500000000	1
+trial	tiny	python	3	20912628	12832	1500000000	1
+trial	tiny	lua	3	1490101	2536	1500000000	1
+trial	tiny	native-borrow	3	1094361	712	1500000000	1
+trial	tiny	native-own	3	1049724	652	1500000000	1
+trial	tiny	base	3	1323921	2112	1500000000	1
+trial	tiny	owned	3	1337463	2112	1500000000	1
+trial	tiny	statx	3	1303902	2116	1500000000	1
+trial	tiny	keys	4	1294863	2116	1500000000	1
+trial	tiny	lists	4	1311098	2116	1500000000	1
+trial	tiny	boxes	4	1362376	2240	1500000000	1
+trial	tiny	header	4	1311077	2116	1500000000	1
+trial	tiny	all	4	1297484	2124	1500000000	1
+trial	tiny	python	4	20708549	12772	1500000000	1
+trial	tiny	lua	4	1460839	2716	1500000000	1
+trial	tiny	native-borrow	4	1083189	780	1500000000	1
+trial	tiny	native-own	4	1035992	652	1500000000	1
+trial	tiny	base	4	1460436	2112	1500000000	1
+trial	tiny	owned	4	1374376	2112	1500000000	1
+trial	tiny	statx	4	1320307	2116	1500000000	1
+trial	tiny	scoped	4	1336737	2116	1500000000	1
+trial	tiny	lists	5	1308127	2116	1500000000	1
+trial	tiny	boxes	5	1305324	2240	1500000000	1
+trial	tiny	header	5	1314960	2116	1500000000	1
+trial	tiny	all	5	1300785	2124	1500000000	1
+trial	tiny	python	5	20748065	12772	1500000000	1
+trial	tiny	lua	5	1460571	2656	1500000000	1
+trial	tiny	native-borrow	5	1083708	652	1500000000	1
+trial	tiny	native-own	5	1047458	652	1500000000	1
+trial	tiny	base	5	1334543	2112	1500000000	1
+trial	tiny	owned	5	1296479	2112	1500000000	1
+trial	tiny	statx	5	1292639	2116	1500000000	1
+trial	tiny	scoped	5	1306357	2116	1500000000	1
+trial	tiny	keys	5	1300818	2116	1500000000	1
+median	tiny	base	1.34	2.06
+median	tiny	owned	1.34	2.06
+median	tiny	statx	1.30	2.07
+median	tiny	scoped	1.33	2.07
+median	tiny	keys	1.32	2.07
+median	tiny	lists	1.34	2.07
+median	tiny	boxes	1.33	2.19
+median	tiny	header	1.31	2.07
+median	tiny	all	1.30	2.07
+median	tiny	python	20.75	12.47
+median	tiny	lua	1.46	2.59
+median	tiny	native-borrow	1.08	0.68
+median	tiny	native-own	1.05	0.64
+trial	tiny-records	base	0	1283251	2112	1500000000	1,104
+trial	tiny-records	owned	0	1265107	2112	1500000000	1,104
+trial	tiny-records	statx	0	1298500	2116	1500000000	1,104
+trial	tiny-records	scoped	0	1286149	2116	1500000000	1,104
+trial	tiny-records	keys	0	1274771	2116	1500000000	1,104
+trial	tiny-records	lists	0	1402638	2116	1500000000	1,104
+trial	tiny-records	boxes	0	1308243	2240	1500000000	1,104
+trial	tiny-records	header	0	1303101	2116	1500000000	1,104
+trial	tiny-records	all	0	1411902	2124	1500000000	1,104
+trial	tiny-records	python	0	20562561	12900	1500000000	1,103
+trial	tiny-records	lua	0	1494703	2888	1500000000	1,103
+trial	tiny-records	native-borrow	0	1066352	708	1500000000	1,104
+trial	tiny-records	native-own	0	1034087	652	1500000000	1,104
+trial	tiny-records	owned	1	1307193	2112	1500000000	1,104
+trial	tiny-records	statx	1	1296329	2116	1500000000	1,104
+trial	tiny-records	scoped	1	1290992	2116	1500000000	1,104
+trial	tiny-records	keys	1	1426241	2116	1500000000	1,104
+trial	tiny-records	lists	1	1369090	2116	1500000000	1,104
+trial	tiny-records	boxes	1	1330603	2240	1500000000	1,104
+trial	tiny-records	header	1	1323015	2116	1500000000	1,104
+trial	tiny-records	all	1	1302029	2124	1500000000	1,104
+trial	tiny-records	python	1	21096305	12900	1500000000	1,103
+trial	tiny-records	lua	1	1493548	2728	1500000000	1,103
+trial	tiny-records	native-borrow	1	1078051	652	1500000000	1,104
+trial	tiny-records	native-own	1	1038846	704	1500000000	1,104
+trial	tiny-records	base	1	1327848	2112	1500000000	1,104
+trial	tiny-records	statx	2	1294421	2116	1500000000	1,104
+trial	tiny-records	scoped	2	1314358	2116	1500000000	1,104
+trial	tiny-records	keys	2	1338452	2116	1500000000	1,104
+trial	tiny-records	lists	2	1316301	2116	1500000000	1,104
+trial	tiny-records	boxes	2	1313510	2240	1500000000	1,104
+trial	tiny-records	header	2	1315720	2116	1500000000	1,104
+trial	tiny-records	all	2	1340051	2124	1500000000	1,104
+trial	tiny-records	python	2	20622857	12900	1500000000	1,103
+trial	tiny-records	lua	2	1422949	2472	1500000000	1,103
+trial	tiny-records	native-borrow	2	1081093	652	1500000000	1,104
+trial	tiny-records	native-own	2	1077267	652	1500000000	1,104
+trial	tiny-records	base	2	1451925	2112	1500000000	1,104
+trial	tiny-records	owned	2	1343212	2112	1500000000	1,104
+trial	tiny-records	scoped	3	1347861	2116	1500000000	1,104
+trial	tiny-records	keys	3	1327184	2116	1500000000	1,104
+trial	tiny-records	lists	3	1337467	2116	1500000000	1,104
+trial	tiny-records	boxes	3	1329364	2240	1500000000	1,104
+trial	tiny-records	header	3	1329945	2116	1500000000	1,104
+trial	tiny-records	all	3	1334679	2124	1500000000	1,104
+trial	tiny-records	python	3	20670622	12896	1500000000	1,103
+trial	tiny-records	lua	3	1458242	2716	1500000000	1,103
+trial	tiny-records	native-borrow	3	1093781	652	1500000000	1,104
+trial	tiny-records	native-own	3	1060486	780	1500000000	1,104
+trial	tiny-records	base	3	1334251	2112	1500000000	1,104
+trial	tiny-records	owned	3	1338911	2112	1500000000	1,104
+trial	tiny-records	statx	3	1311730	2116	1500000000	1,104
+trial	tiny-records	keys	4	1334367	2116	1500000000	1,104
+trial	tiny-records	lists	4	1339240	2116	1500000000	1,104
+trial	tiny-records	boxes	4	1302432	2240	1500000000	1,104
+trial	tiny-records	header	4	1310444	2116	1500000000	1,104
+trial	tiny-records	all	4	1380214	2124	1500000000	1,104
+trial	tiny-records	python	4	20651654	12836	1500000000	1,103
+trial	tiny-records	lua	4	1550223	2984	1500000000	1,103
+trial	tiny-records	native-borrow	4	1110601	780	1500000000	1,104
+trial	tiny-records	native-own	4	1066292	652	1500000000	1,104
+trial	tiny-records	base	4	1352551	2112	1500000000	1,104
+trial	tiny-records	owned	4	1335048	2112	1500000000	1,104
+trial	tiny-records	statx	4	1320095	2116	1500000000	1,104
+trial	tiny-records	scoped	4	1317681	2116	1500000000	1,104
+trial	tiny-records	lists	5	1331296	2116	1500000000	1,104
+trial	tiny-records	boxes	5	1331418	2240	1500000000	1,104
+trial	tiny-records	header	5	1307910	2116	1500000000	1,104
+trial	tiny-records	all	5	1332649	2124	1500000000	1,104
+trial	tiny-records	python	5	20964104	12900	1500000000	1,103
+trial	tiny-records	lua	5	1524978	2536	1500000000	1,103
+trial	tiny-records	native-borrow	5	1126122	780	1500000000	1,104
+trial	tiny-records	native-own	5	1071975	704	1500000000	1,104
+trial	tiny-records	base	5	1361575	2112	1500000000	1,104
+trial	tiny-records	owned	5	1334688	2112	1500000000	1,104
+trial	tiny-records	statx	5	1334957	2116	1500000000	1,104
+trial	tiny-records	scoped	5	1328690	2116	1500000000	1,104
+trial	tiny-records	keys	5	1322662	2116	1500000000	1,104
+median	tiny-records	base	1.35	2.06
+median	tiny-records	owned	1.34	2.06
+median	tiny-records	statx	1.31	2.07
+median	tiny-records	scoped	1.32	2.07
+median	tiny-records	keys	1.33	2.07
+median	tiny-records	lists	1.34	2.07
+median	tiny-records	boxes	1.33	2.19
+median	tiny-records	header	1.32	2.07
+median	tiny-records	all	1.33	2.07
+median	tiny-records	python	20.67	12.60
+median	tiny-records	lua	1.49	2.65
+median	tiny-records	native-borrow	1.09	0.64
+median	tiny-records	native-own	1.07	0.69
+trial	repeat	base	0	10188470	2112	1500000000	600000
+trial	repeat	owned	0	10311281	2112	1500000000	600000
+trial	repeat	statx	0	10135171	2116	1500000000	600000
+trial	repeat	scoped	0	10456949	2116	1500000000	600000
+trial	repeat	keys	0	9776491	2116	1500000000	600000
+trial	repeat	lists	0	10428991	2116	1500000000	600000
+trial	repeat	boxes	0	9927207	2240	1500000000	600000
+trial	repeat	header	0	10251114	2116	1500000000	600000
+trial	repeat	all	0	9469162	2124	1500000000	600000
+trial	repeat	owned	1	10477164	2112	1500000000	600000
+trial	repeat	statx	1	10165649	2116	1500000000	600000
+trial	repeat	scoped	1	10466216	2116	1500000000	600000
+trial	repeat	keys	1	9700245	2116	1500000000	600000
+trial	repeat	lists	1	10236050	2116	1500000000	600000
+trial	repeat	boxes	1	10022713	2240	1500000000	600000
+trial	repeat	header	1	10433544	2116	1500000000	600000
+trial	repeat	all	1	9542144	2124	1500000000	600000
+trial	repeat	base	1	10080122	2112	1500000000	600000
+trial	repeat	statx	2	10183694	2116	1500000000	600000
+trial	repeat	scoped	2	10529102	2116	1500000000	600000
+trial	repeat	keys	2	9614519	2116	1500000000	600000
+trial	repeat	lists	2	10098886	2116	1500000000	600000
+trial	repeat	boxes	2	9377164	2240	1500000000	600000
+trial	repeat	header	2	9787667	2116	1500000000	600000
+trial	repeat	all	2	9053418	2124	1500000000	600000
+trial	repeat	base	2	10208839	2112	1500000000	600000
+trial	repeat	owned	2	10081503	2112	1500000000	600000
+trial	repeat	scoped	3	10145761	2116	1500000000	600000
+trial	repeat	keys	3	9177508	2116	1500000000	600000
+trial	repeat	lists	3	9898425	2116	1500000000	600000
+trial	repeat	boxes	3	9376801	2240	1500000000	600000
+trial	repeat	header	3	9954058	2116	1500000000	600000
+trial	repeat	all	3	9206582	2124	1500000000	600000
+trial	repeat	base	3	9752392	2112	1500000000	600000
+trial	repeat	owned	3	9551599	2112	1500000000	600000
+trial	repeat	statx	3	9699318	2116	1500000000	600000
+trial	repeat	keys	4	9224389	2116	1500000000	600000
+trial	repeat	lists	4	9823331	2116	1500000000	600000
+trial	repeat	boxes	4	9422478	2240	1500000000	600000
+trial	repeat	header	4	9907356	2116	1500000000	600000
+trial	repeat	all	4	9180550	2124	1500000000	600000
+trial	repeat	base	4	9832228	2112	1500000000	600000
+trial	repeat	owned	4	10152990	2112	1500000000	600000
+trial	repeat	statx	4	9851518	2116	1500000000	600000
+trial	repeat	scoped	4	9920499	2116	1500000000	600000
+trial	repeat	lists	5	9795911	2116	1500000000	600000
+trial	repeat	boxes	5	9446884	2240	1500000000	600000
+trial	repeat	header	5	10214530	2116	1500000000	600000
+trial	repeat	all	5	9372620	2124	1500000000	600000
+trial	repeat	base	5	9724165	2112	1500000000	600000
+trial	repeat	owned	5	9859657	2112	1500000000	600000
+trial	repeat	statx	5	9701935	2116	1500000000	600000
+trial	repeat	scoped	5	10245138	2116	1500000000	600000
+trial	repeat	keys	5	9559068	2116	1500000000	600000
+median	repeat	base	9.83	2.06
+median	repeat	owned	10.08	2.06
+median	repeat	statx	9.85	2.07
+median	repeat	scoped	10.25	2.07
+median	repeat	keys	9.56	2.07
+median	repeat	lists	9.90	2.07
+median	repeat	boxes	9.42	2.19
+median	repeat	header	9.95	2.07
+median	repeat	all	9.21	2.07
+trial	api-read	base	0	36242420	99776	1500000000	50000039
+trial	api-read	statx	0	22100115	50884	1500000000	50000039
+trial	api-read	all	0	21730957	50892	1500000000	50000039
+trial	api-read	statx	1	21957367	50884	1500000000	50000039
+trial	api-read	all	1	21624663	50892	1500000000	50000039
+trial	api-read	base	1	36280600	99776	1500000000	50000039
+trial	api-read	all	2	21847157	50892	1500000000	50000039
+trial	api-read	base	2	35562746	99776	1500000000	50000039
+trial	api-read	statx	2	22088835	50884	1500000000	50000039
+trial	api-read	base	3	36884403	99776	1500000000	50000039
+trial	api-read	statx	3	22305051	50884	1500000000	50000039
+trial	api-read	all	3	22049631	50892	1500000000	50000039
+trial	api-read	statx	4	21943525	50884	1500000000	50000039
+trial	api-read	all	4	21779169	50892	1500000000	50000039
+trial	api-read	base	4	36472385	99776	1500000000	50000039
+trial	api-read	all	5	21548485	50892	1500000000	50000039
+trial	api-read	base	5	35892160	99776	1500000000	50000039
+trial	api-read	statx	5	22206411	50884	1500000000	50000039
+median	api-read	base	36.28	97.44
+median	api-read	statx	22.09	49.69
+median	api-read	all	21.78	49.70
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	0	373513485	474952	3000000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	0	352988247	437200	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	0	389450071	465612	3000000000	300000
+trial	records-decode	all	0	245781119	221388	1500000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	1	364032261	437196	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	1	354518800	465612	3000000000	300000
+trial	records-decode	all	1	242095287	221388	1500000000	300000
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	1	370309673	474956	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	2	354502935	465608	3000000000	300000
+trial	records-decode	all	2	243193491	221388	1500000000	300000
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	2	363625088	474952	3000000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	2	348387846	437196	3000000000	300000
+trial	records-decode	all	3	242330588	221388	1500000000	300000
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	3	367233098	474956	3000000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	3	347727711	437196	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	3	351476292	465612	3000000000	300000
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	4	369961683	474952	3000000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	4	349158012	437196	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	4	351056077	465612	3000000000	300000
+trial	records-decode	all	4	240834250	221388	1500000000	300000
+# retry case=records-decode variant=scoped limit=1500000000 reason=OutOfMemory
+trial	records-decode	scoped	5	353421920	437200	3000000000	300000
+# retry case=records-decode variant=keys limit=1500000000 reason=OutOfMemory
+trial	records-decode	keys	5	377335584	465616	3000000000	300000
+trial	records-decode	all	5	255636716	221388	1500000000	300000
+# retry case=records-decode variant=base limit=1500000000 reason=OutOfMemory
+trial	records-decode	base	5	380893562	474956	3000000000	300000
+median	records-decode	base	369.96	463.82
+median	records-decode	scoped	349.16	426.95
+median	records-decode	keys	354.50	454.70
+median	records-decode	all	242.33	216.20
+trial	capture	cap-base	0	169896202	470400	1500000000	104857600
+trial	capture	cap-free	0	85433012	205184	1500000000	104857600
+trial	capture	cap-owned	0	50128435	102784	1500000000	104857600
+trial	capture	cap-hint	0	50858631	102784	1500000000	104857600
+trial	capture	cap-exact	0	49796861	102784	1500000000	104857600
+trial	capture	python	0	111410529	217956	1500000000	104857600
+trial	capture	lua	0	87149432	156368	1500000000	104857600
+trial	capture	cap-free	1	85597098	205184	1500000000	104857600
+trial	capture	cap-owned	1	50860837	102784	1500000000	104857600
+trial	capture	cap-hint	1	50191108	102784	1500000000	104857600
+trial	capture	cap-exact	1	49810604	102784	1500000000	104857600
+trial	capture	python	1	106673252	218020	1500000000	104857600
+trial	capture	lua	1	84573765	156108	1500000000	104857600
+trial	capture	cap-base	1	143844302	395264	1500000000	104857600
+trial	capture	cap-owned	2	51487703	102784	1500000000	104857600
+trial	capture	cap-hint	2	50430228	102784	1500000000	104857600
+trial	capture	cap-exact	2	50479611	102784	1500000000	104857600
+trial	capture	python	2	108585331	217972	1500000000	104857600
+trial	capture	lua	2	84030332	156312	1500000000	104857600
+trial	capture	cap-base	2	177309073	457344	1500000000	104857600
+trial	capture	cap-free	2	86499059	205184	1500000000	104857600
+trial	capture	cap-hint	3	52527561	102784	1500000000	104857600
+trial	capture	cap-exact	3	50882078	102784	1500000000	104857600
+trial	capture	python	3	109731965	218080	1500000000	104857600
+trial	capture	lua	3	87126306	156312	1500000000	104857600
+trial	capture	cap-base	3	158465700	436608	1500000000	104857600
+trial	capture	cap-free	3	79734497	205184	1500000000	104857600
+trial	capture	cap-owned	3	49513081	102784	1500000000	104857600
+trial	capture	cap-exact	4	49093832	102784	1500000000	104857600
+trial	capture	python	4	110540226	217956	1500000000	104857600
+trial	capture	lua	4	86695132	156380	1500000000	104857600
+trial	capture	cap-base	4	170449049	464256	1500000000	104857600
+trial	capture	cap-free	4	79433153	205184	1500000000	104857600
+trial	capture	cap-owned	4	50366462	102784	1500000000	104857600
+trial	capture	cap-hint	4	50189549	102784	1500000000	104857600
+trial	capture	python	5	109249846	218020	1500000000	104857600
+trial	capture	lua	5	84679144	156280	1500000000	104857600
+trial	capture	cap-base	5	162529655	448512	1500000000	104857600
+trial	capture	cap-free	5	80265264	205184	1500000000	104857600
+trial	capture	cap-owned	5	52267078	102784	1500000000	104857600
+trial	capture	cap-hint	5	51594837	102784	1500000000	104857600
+trial	capture	cap-exact	5	55296625	102784	1500000000	104857600
+median	capture	cap-base	162.53	438.00
+median	capture	cap-free	80.27	200.38
+median	capture	cap-owned	50.86	100.38
+median	capture	cap-hint	50.43	100.38
+median	capture	cap-exact	50.48	100.38
+median	capture	python	109.25	212.91
+median	capture	lua	84.68	152.65
+trial	cap-small	cap-base	0	12357049	31360	1500000000	8388608
+trial	cap-small	cap-free	0	8017760	16768	1500000000	8388608
+trial	cap-small	cap-owned	0	5278647	8576	1500000000	8388608
+trial	cap-small	cap-hint	0	5148102	8576	1500000000	8388608
+trial	cap-small	cap-exact	0	5016732	8576	1500000000	8388608
+trial	cap-small	python	0	28407850	29156	1500000000	8388608
+trial	cap-small	lua	0	9328731	14964	1500000000	8388608
+trial	cap-small	cap-free	1	7901841	16768	1500000000	8388608
+trial	cap-small	cap-owned	1	5297480	8576	1500000000	8388608
+trial	cap-small	cap-hint	1	5257419	8576	1500000000	8388608
+trial	cap-small	cap-exact	1	5221632	8576	1500000000	8388608
+trial	cap-small	python	1	28526183	29156	1500000000	8388608
+trial	cap-small	lua	1	8417227	14932	1500000000	8388608
+trial	cap-small	cap-base	1	12623475	33792	1500000000	8388608
+trial	cap-small	cap-owned	2	5573268	8576	1500000000	8388608
+trial	cap-small	cap-hint	2	5063484	8576	1500000000	8388608
+trial	cap-small	cap-exact	2	4901380	8576	1500000000	8388608
+trial	cap-small	python	2	27630578	29216	1500000000	8388608
+trial	cap-small	lua	2	8516386	14868	1500000000	8388608
+trial	cap-small	cap-base	2	12720661	31360	1500000000	8388608
+trial	cap-small	cap-free	2	7674548	16768	1500000000	8388608
+trial	cap-small	cap-hint	3	5117852	8576	1500000000	8388608
+trial	cap-small	cap-exact	3	4968596	8576	1500000000	8388608
+trial	cap-small	python	3	27562377	29156	1500000000	8388608
+trial	cap-small	lua	3	8307857	14868	1500000000	8388608
+trial	cap-small	cap-base	3	13995329	37248	1500000000	8388608
+trial	cap-small	cap-free	3	7893298	16768	1500000000	8388608
+trial	cap-small	cap-owned	3	5012976	8576	1500000000	8388608
+trial	cap-small	cap-exact	4	4813728	8576	1500000000	8388608
+trial	cap-small	python	4	27266742	29184	1500000000	8388608
+trial	cap-small	lua	4	8184131	14992	1500000000	8388608
+trial	cap-small	cap-base	4	12545981	29952	1500000000	8388608
+trial	cap-small	cap-free	4	8568499	16768	1500000000	8388608
+trial	cap-small	cap-owned	4	5810749	8576	1500000000	8388608
+trial	cap-small	cap-hint	4	5756133	8576	1500000000	8388608
+trial	cap-small	python	5	29361049	29156	1500000000	8388608
+trial	cap-small	lua	5	8503619	14996	1500000000	8388608
+trial	cap-small	cap-base	5	11571334	29952	1500000000	8388608
+trial	cap-small	cap-free	5	8110271	16768	1500000000	8388608
+trial	cap-small	cap-owned	5	5278249	8576	1500000000	8388608
+trial	cap-small	cap-hint	5	5156090	8576	1500000000	8388608
+trial	cap-small	cap-exact	5	4991929	8576	1500000000	8388608
+median	cap-small	cap-base	12.62	30.62
+median	cap-small	cap-free	7.90	16.38
+median	cap-small	cap-owned	5.30	8.38
+median	cap-small	cap-hint	5.16	8.38
+median	cap-small	cap-exact	4.97	8.38
+median	cap-small	python	27.63	28.47
+median	cap-small	lua	8.42	14.58
+trial	cap-tiny	cap-base	0	1378477	1652	1500000000	1024
+trial	cap-tiny	cap-free	0	1342079	1720	1500000000	1024
+trial	cap-tiny	cap-owned	0	1374424	1824	1500000000	1024
+trial	cap-tiny	cap-hint	0	1340616	1888	1500000000	1024
+trial	cap-tiny	cap-exact	0	1388565	1888	1500000000	1024
+trial	cap-tiny	python	0	21004344	12900	1500000000	1024
+trial	cap-tiny	lua	0	1788693	2684	1500000000	1024
+trial	cap-tiny	cap-free	1	1400935	1888	1500000000	1024
+trial	cap-tiny	cap-owned	1	1466560	1652	1500000000	1024
+trial	cap-tiny	cap-hint	1	1361714	1824	1500000000	1024
+trial	cap-tiny	cap-exact	1	1341401	1720	1500000000	1024
+trial	cap-tiny	python	1	21146777	12896	1500000000	1024
+trial	cap-tiny	lua	1	1798810	2708	1500000000	1024
+trial	cap-tiny	cap-base	1	1390741	1720	1500000000	1024
+trial	cap-tiny	cap-owned	2	1453539	1656	1500000000	1024
+trial	cap-tiny	cap-hint	2	1355416	1720	1500000000	1024
+trial	cap-tiny	cap-exact	2	1343049	1720	1500000000	1024
+trial	cap-tiny	python	2	21063726	12900	1500000000	1024
+trial	cap-tiny	lua	2	1708482	2636	1500000000	1024
+trial	cap-tiny	cap-base	2	1337937	1720	1500000000	1024
+trial	cap-tiny	cap-free	2	1322564	1848	1500000000	1024
+trial	cap-tiny	cap-hint	3	1316311	1888	1500000000	1024
+trial	cap-tiny	cap-exact	3	1313781	1656	1500000000	1024
+trial	cap-tiny	python	3	20886059	12900	1500000000	1024
+trial	cap-tiny	lua	3	1806870	2644	1500000000	1024
+trial	cap-tiny	cap-base	3	1391974	1656	1500000000	1024
+trial	cap-tiny	cap-free	3	1322936	1720	1500000000	1024
+trial	cap-tiny	cap-owned	3	1308469	1708	1500000000	1024
+trial	cap-tiny	cap-exact	4	1325955	1720	1500000000	1024
+trial	cap-tiny	python	4	20973477	12900	1500000000	1024
+trial	cap-tiny	lua	4	1722279	2580	1500000000	1024
+trial	cap-tiny	cap-base	4	1337934	1656	1500000000	1024
+trial	cap-tiny	cap-free	4	1319553	1720	1500000000	1024
+trial	cap-tiny	cap-owned	4	1306851	1656	1500000000	1024
+trial	cap-tiny	cap-hint	4	1245056	1836	1500000000	1024
+trial	cap-tiny	python	5	20830704	12900	1500000000	1024
+trial	cap-tiny	lua	5	1805595	2644	1500000000	1024
+trial	cap-tiny	cap-base	5	1352630	1720	1500000000	1024
+trial	cap-tiny	cap-free	5	1338289	1720	1500000000	1024
+trial	cap-tiny	cap-owned	5	1325808	1720	1500000000	1024
+trial	cap-tiny	cap-hint	5	1308184	1720	1500000000	1024
+trial	cap-tiny	cap-exact	5	1326533	1652	1500000000	1024
+median	cap-tiny	cap-base	1.35	1.68
+median	cap-tiny	cap-free	1.32	1.68
+median	cap-tiny	cap-owned	1.33	1.62
+median	cap-tiny	cap-hint	1.32	1.78
+median	cap-tiny	cap-exact	1.33	1.68
+median	cap-tiny	python	20.97	12.60
+median	cap-tiny	lua	1.80	2.58

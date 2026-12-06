@@ -1,0 +1,23 @@
+use env, fs, json
+
+struct Rec {
+    id: Int
+    name: Str
+    score: Float
+    ok: Bool
+    tags: List[Str]
+    meta: Map[Str, Float]
+    opt: Int?
+    kids: List[Rec]
+}
+
+fn main()! {
+    let recs: List[Rec] = json.decode(fs.read(env.args()[0])?)?
+    var t = 0.0
+    for r in recs {
+        t += r.score
+    }
+    print(recs.len())
+    let out = json.encode(recs)?
+    print(out.len())
+}

@@ -1,0 +1,5 @@
+use env, fs
+
+fn main()! {
+    print(fs.read(env.args()[0])?.len())
+}

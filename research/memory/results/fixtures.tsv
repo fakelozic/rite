@@ -1,0 +1,12 @@
+fixture	plain-known-duplicate	1	9 variants agree
+fixture	escaped-known-duplicate	1	9 variants agree
+fixture	escaped-unknown-duplicate	1	9 variants agree
+fixture	escaped-key-near-error	1	9 variants agree
+fixture	escaped-siblings	0	9 variants agree
+fixture	escaped-surrogate	1	9 variants agree
+fixture	escaped-skip-depth	1	9 variants agree
+fixture	invalid-file-utf8	1	9 variants agree
+fixture	raw-file-empty	0	9 variants agree
+fixture	short-list-growth	0	9 variants agree
+fixture	list-release-on-error	1	9 variants agree
+fixture	multi-entry-map-and-cache-collisions	0	5 variants agree
