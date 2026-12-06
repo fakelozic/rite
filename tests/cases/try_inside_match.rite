@@ -1,0 +1,16 @@
+# expect-exit: 1
+# A `?` inside a `match` subject hands the error up; the `err` arm doesn't catch it.
+fn bad() -> Int! {
+    fail("inner")
+}
+fn outer(x: Int) -> Int! {
+    return x
+}
+fn main()! {
+    print("before")
+    match outer(bad()?) {
+        ok(v) => print("ok {v}")
+        err(e) => print("caught {e.message}")
+    }
+    print("never")
+}

@@ -1,0 +1,11 @@
+# A slice bound that changes the list slices the list as it was read (left to right).
+fn main() {
+    var xs = [10, 20, 30]
+    print(xs[0..(xs.pop() ?? 0) - 27])
+    print(xs)
+    var ys = [1, 2, 3, 4]
+    print(ys[(ys.pop() ?? 0) - 3..])
+    print(ys)
+    let s = "hello"
+    print(s[1..3])
+}

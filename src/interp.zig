@@ -1,7 +1,10 @@
 //! The reference interpreter: walks the checked tree directly. It is the correctness oracle for the
 //! fast VM, so it is written to be obviously right, not fast.
 //!
-//! - Errors (`fail`) travel as the Zig error `Fail`; `?` just lets it pass, `??` and `match` catch it.
+//! - Errors: `fail(...)` and `?` raise the Zig error `HandUp`, which leaves the running function
+//!   untouched by any `??` or `match` on the way; `callFn` turns it into `Fail` when the function
+//!   returns. `??` and `match` catch only `Fail`, so they only ever catch the call they handle,
+//!   never an error that a `?` inside their operand is handing up.
 //! - Bugs (bad index, missing key, overflow, ...) are the Zig error `Panic` and are never caught.
 
 const std = @import("std");
@@ -18,6 +21,8 @@ const Value = V.Value;
 const Allocator = std.mem.Allocator;
 
 pub const Error = error{ Fail, Panic, OutOfMemory, WriteFailed };
+/// Inside the interpreter: `HandUp` is an error on its way out of the running function.
+pub const EvalError = Error || error{HandUp};
 const Flow = enum { normal, brk, cont, ret };
 
 pub const Frame = struct { name: []const u8, call: Span };
@@ -52,7 +57,7 @@ pub const Interp = struct {
 
     pub fn run(it: *Interp) Error!void {
         it.consts = try it.a.alloc(Value, it.prog.consts.len);
-        for (it.prog.consts, 0..) |k, i| it.consts[i] = try it.eval(k.value);
+        for (it.prog.consts, 0..) |k, i| it.consts[i] = it.eval(k.value) catch |e| return handedUp(e);
         _ = try it.callFn(it.prog.main, &.{}, null, .{ .start = 0, .end = 0 });
     }
 
@@ -75,14 +80,22 @@ pub const Interp = struct {
             // `var self`: copy-in, copy-out (also when the method fails)
             if (f.decl.self_mutable) self_ptr.?.* = slots[0];
         }
-        it.ret_val = .unit;
-        _ = try it.execBlock(f.decl.body);
-        return it.ret_val;
+        const fl = it.execBlock(f.decl.body) catch |e| return handedUp(e);
+        // falling off the end gives nothing, not whatever a nested call left in `ret_val`
+        return if (fl == .ret) it.ret_val else .unit;
+    }
+
+    /// An error handed up out of a function becomes an ordinary `Fail` for its caller.
+    fn handedUp(e: EvalError) Error {
+        return switch (e) {
+            error.HandUp => error.Fail,
+            else => |x| x,
+        };
     }
 
     // ---------- statements ----------
 
-    fn execBlock(it: *Interp, b: ast.Block) Error!Flow {
+    fn execBlock(it: *Interp, b: ast.Block) EvalError!Flow {
         for (b.stmts) |s| {
             const fl = try it.exec(s);
             if (fl != .normal) return fl;
@@ -90,7 +103,7 @@ pub const Interp = struct {
         return .normal;
     }
 
-    fn exec(it: *Interp, s: *Stmt) Error!Flow {
+    fn exec(it: *Interp, s: *Stmt) EvalError!Flow {
         switch (s.kind) {
             .let => |l| it.slots[l.slot] = try it.evalStore(l.value),
             .assign => |a| try it.assign(a.target, a.op, a.value),
@@ -165,7 +178,7 @@ pub const Interp = struct {
         return .normal;
     }
 
-    fn execMatch(it: *Interp, subject: *Expr, arms: []ast.Arm) Error!Flow {
+    fn execMatch(it: *Interp, subject: *Expr, arms: []ast.Arm) EvalError!Flow {
         const sty = it.prog.types.get(subject.ty);
         if (sty == .fallible) {
             const v = it.eval(subject) catch |e| switch (e) {
@@ -222,7 +235,7 @@ pub const Interp = struct {
     }
 
     /// the `some(v)` / `ok(v)` arm
-    fn matchSome(it: *Interp, arms: []ast.Arm, v: Value) Error!Flow {
+    fn matchSome(it: *Interp, arms: []ast.Arm, v: Value) EvalError!Flow {
         for (arms) |arm| switch (arm.pattern.kind) {
             .wildcard => return it.execBlock(arm.body),
             .variant => |pv| if (arm.pattern.index == 0) {
@@ -234,7 +247,7 @@ pub const Interp = struct {
         unreachable;
     }
 
-    fn assign(it: *Interp, target: *Expr, op: ast.AssignOp, value: *Expr) Error!void {
+    fn assign(it: *Interp, target: *Expr, op: ast.AssignOp, value: *Expr) EvalError!void {
         const v = try it.evalStore(value);
         const p = try it.placePtr(target, op == .set);
         if (op == .set) {
@@ -254,7 +267,7 @@ pub const Interp = struct {
 
     /// Where a place lives, so it can be changed in place. Index and key are evaluated before
     /// the container is reached, so nothing can move it in between.
-    pub fn placePtr(it: *Interp, e: *Expr, insert: bool) Error!*Value {
+    pub fn placePtr(it: *Interp, e: *Expr, insert: bool) EvalError!*Value {
         switch (e.kind) {
             .ident, .self_ => return &it.slots[e.res.local],
             .field => |f| {
@@ -284,7 +297,7 @@ pub const Interp = struct {
         }
     }
 
-    pub fn checkIndex(it: *Interp, s: Span, i: i64, len: usize) Error!usize {
+    pub fn checkIndex(it: *Interp, s: Span, i: i64, len: usize) EvalError!usize {
         if (i < 0 or i >= @as(i64, @intCast(len))) {
             if (len == 0) return it.panicAt(s, "index {d} is out of range: the list is empty", .{i});
             return it.panicAt(s, "index {d} is out of range for a list of length {d} (valid: 0 to {d})", .{ i, len, len - 1 });
@@ -292,7 +305,7 @@ pub const Interp = struct {
         return @intCast(i);
     }
 
-    fn missingKey(it: *Interp, s: Span, key: Value) Error {
+    fn missingKey(it: *Interp, s: Span, key: Value) EvalError {
         var aw: std.Io.Writer.Allocating = .init(it.a);
         V.write(&aw.writer, &it.prog.types, key, false) catch {};
         return it.panicAt(s, "key {s} is not in the map (use `m.get(k) ?? default`, or check `m.has(k)` first)", .{aw.written()});
@@ -308,13 +321,42 @@ pub const Interp = struct {
         };
     }
 
+    /// True when evaluating `e` can't change any variable: it has no calls (only a call to a
+    /// method that changes its receiver can change a variable in the middle of an expression).
+    /// Conservative: any call counts.
+    pub fn isPure(e: *Expr) bool {
+        return switch (e.kind) {
+            .int, .float, .bool_, .none_, .ident, .self_ => true,
+            .string => |parts| for (parts) |p| switch (p) {
+                .lit => {},
+                .expr => |x| if (!isPure(x)) break false,
+            } else true,
+            .list => |items| for (items) |x| {
+                if (!isPure(x)) break false;
+            } else true,
+            .map => |entries| for (entries) |en| {
+                if (!isPure(en.key) or !isPure(en.value)) break false;
+            } else true,
+            .struct_lit => |sl| for (sl.fields) |f| {
+                if (!isPure(f.value)) break false;
+            } else true,
+            .unary => |u| isPure(u.operand),
+            .binary => |b| isPure(b.lhs) and isPure(b.rhs),
+            .field => |f| isPure(f.obj),
+            .index => |ix| isPure(ix.obj) and isPure(ix.index),
+            .slice => |sl| isPure(sl.obj) and (if (sl.lo) |x| isPure(x) else true) and (if (sl.hi) |x| isPure(x) else true),
+            .default => |d| isPure(d.lhs) and isPure(d.rhs),
+            .call, .try_, .fail, .closure => false,
+        };
+    }
+
     /// Evaluate for storing somewhere new: values read from a place are copied.
-    pub fn evalStore(it: *Interp, e: *Expr) Error!Value {
+    pub fn evalStore(it: *Interp, e: *Expr) EvalError!Value {
         const v = try it.eval(e);
         return if (isPlace(e)) try V.deepCopy(it.heap, v) else v;
     }
 
-    pub fn eval(it: *Interp, e: *Expr) Error!Value {
+    pub fn eval(it: *Interp, e: *Expr) EvalError!Value {
         switch (e.kind) {
             .int => |n| return .{ .int = n },
             .float => |x| return .{ .float = x },
@@ -365,7 +407,9 @@ pub const Interp = struct {
             .binary => |b| {
                 if (b.op == .@"and") return if (!(try it.eval(b.lhs)).bool_) .{ .bool_ = false } else it.eval(b.rhs);
                 if (b.op == .@"or") return if ((try it.eval(b.lhs)).bool_) .{ .bool_ = true } else it.eval(b.rhs);
-                const l = try it.eval(b.lhs);
+                // values are copies: a right side that changes the left (`xs == [xs.pop() ?? 0]`)
+                // must not change what the left side already read
+                const l = if (isPure(b.rhs)) try it.eval(b.lhs) else try it.evalStore(b.lhs);
                 const r = try it.eval(b.rhs);
                 switch (b.op) {
                     .eq => return .{ .bool_ = V.eql(l, r) },
@@ -403,7 +447,11 @@ pub const Interp = struct {
                 }
             },
             .slice => |sl| return builtins.slice(it, e, sl.obj, sl.lo, sl.hi),
-            .try_ => |inner| return it.eval(inner),
+            // the error a `?` hands up must pass every `??` and `match` until its function returns
+            .try_ => |inner| return it.eval(inner) catch |err| switch (err) {
+                error.Fail => error.HandUp,
+                else => err,
+            },
             .default => |d| {
                 if (it.prog.types.get(d.lhs.ty) == .fallible) {
                     return it.eval(d.lhs) catch |err| switch (err) {
@@ -431,18 +479,18 @@ pub const Interp = struct {
                 it.fail_msg = (try it.eval(msg)).str;
                 it.fail_span = e.span;
                 it.fail_fn = if (it.stack.items.len > 0) it.stack.items[it.stack.items.len - 1].name else "";
-                return error.Fail;
+                return error.HandUp;
             },
         }
     }
 
-    fn makeVariant(it: *Interp, enum_ty: u32, tag: u32, fields: []Value) Error!Value {
+    fn makeVariant(it: *Interp, enum_ty: u32, tag: u32, fields: []Value) EvalError!Value {
         const ev = try it.a.create(V.EnumVal);
         ev.* = .{ .ty = it.prog.types.get(enum_ty).enum_, .tag = tag, .fields = fields };
         return .{ .enum_ = ev };
     }
 
-    fn evalCall(it: *Interp, e: *Expr, callee: *Expr, args: []*Expr) Error!Value {
+    fn evalCall(it: *Interp, e: *Expr, callee: *Expr, args: []*Expr) EvalError!Value {
         switch (callee.res) {
             .func => |fid| {
                 const vals = try it.a.alloc(Value, args.len);
@@ -498,7 +546,7 @@ pub const Interp = struct {
         }
     }
 
-    pub fn arith(it: *Interp, op: ast.BinOp, l: Value, r: Value, s: Span) Error!Value {
+    pub fn arith(it: *Interp, op: ast.BinOp, l: Value, r: Value, s: Span) EvalError!Value {
         switch (l) {
             .int => |a| {
                 const b = r.int;

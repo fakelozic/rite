@@ -1,0 +1,30 @@
+# The receiver of sort_by_key is found once, and a key may change other things.
+struct Cursor {
+    i: Int
+    fn next(var self) -> Int {
+        self.i += 1
+        return self.i - 1
+    }
+}
+struct Grid {
+    rows: List[List[Int]]
+    fn grow(var self) -> Int {
+        self.rows.push([0])
+        return 0
+    }
+}
+fn main() {
+    var rows = [[2, 1], [4, 3]]
+    var c = Cursor { i: 0 }
+    rows[c.next()].sort_by_key(|x| x)
+    print(rows)
+    print(c.i)
+    # a key that grows the outer list moves the inner one's place; the sort still lands
+    var g = Grid { rows: [[5, 3, 1, 4, 2, 9, 7, 8, 6]] }
+    g.rows[0].sort_by_key(|x| x + g.grow())
+    print(g.rows[0])
+    print(g.rows.len())
+    var people = [[5, 1], [2, 2], [5, 0]]
+    people.sort_by_key(|p| p[0])
+    print(people)
+}
