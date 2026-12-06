@@ -170,14 +170,16 @@ pub const Interp = struct {
     /// (a `var self` method puts its changed `self` back there, also when it fails).
     pub fn callFn(it: *Interp, fid: u32, args: []const Value, self_ptr: ?*Value, call: Span) Error!Value {
         const f = &it.prog.funcs[fid];
-        if (it.stack.items.len >= it.max_depth) {
-            return it.panicAt(call, "more than {d} calls deep; does the recursion in `{s}` reach its base case?", .{ it.max_depth, f.decl.name });
-        }
-        if (rc.stackLow()) {
-            return it.panicAt(call, "the calls go too deep for the stack ({d} deep); does the recursion in `{s}` reach its base case?", .{ it.stack.items.len, f.decl.name });
-        }
-        const slots = try it.heap.alloc(Value, f.decl.locals);
-        @memset(slots, .unit);
+        // everything that can fail comes before the slots take over `args` and `self`; on a
+        // failure here they are dropped, since the caller has handed them over
+        const slots = it.enterFn(f, call) catch |e| {
+            for (args) |v| it.release(v);
+            if (f.decl.has_self and !f.decl.self_mutable) {
+                it.release(self_ptr.?.*);
+                self_ptr.?.* = .unit;
+            }
+            return e;
+        };
         if (f.decl.has_self) {
             slots[0] = self_ptr.?.*;
             self_ptr.?.* = .unit;
@@ -185,7 +187,7 @@ pub const Interp = struct {
         for (f.decl.params, args) |p, v| slots[p.slot] = v;
         const saved = it.slots;
         it.slots = slots;
-        try it.stack.append(it.a, .{ .name = f.decl.name, .call = call, .file = it.file });
+        it.stack.appendAssumeCapacity(.{ .name = f.decl.name, .call = call, .file = it.file });
         const saved_file = it.file;
         it.file = f.file;
         defer {
@@ -206,6 +208,21 @@ pub const Interp = struct {
         const r = it.ret_val;
         it.ret_val = .unit;
         return r;
+    }
+
+    /// The checks and allocations before a call: the depth limits, room for its frame on
+    /// `stack`, and its slots (all `.unit`).
+    fn enterFn(it: *Interp, f: *const check.FnInfo, call: Span) Error![]Value {
+        if (it.stack.items.len >= it.max_depth) {
+            return it.panicAt(call, "more than {d} calls deep; does the recursion in `{s}` reach its base case?", .{ it.max_depth, f.decl.name });
+        }
+        if (rc.stackLow()) {
+            return it.panicAt(call, "the calls go too deep for the stack ({d} deep); does the recursion in `{s}` reach its base case?", .{ it.stack.items.len, f.decl.name });
+        }
+        try it.stack.ensureUnusedCapacity(it.a, 1);
+        const slots = try it.heap.alloc(Value, f.decl.locals);
+        @memset(slots, .unit);
+        return slots;
     }
 
     /// An error handed up out of a function becomes an ordinary `Fail` for its caller.

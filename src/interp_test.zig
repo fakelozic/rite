@@ -5,6 +5,7 @@ const parser = @import("parser.zig");
 const check = @import("check.zig");
 const diag = @import("diag.zig");
 const interp = @import("interp.zig");
+const rc = @import("rc.zig");
 
 test {
     _ = @import("builtins.zig");
@@ -155,4 +156,49 @@ test "copies: a right side, argument or slice bound that changes the left side" 
     );
     try r.result;
     try std.testing.expectEqualStrings("true\n[1, 2, 2]\ntrue\n[10, 20, 30]\n", r.out);
+}
+
+fn runOnSmallStack(it: *interp.Interp, result: *interp.Error!void, stack_size: usize) void {
+    // as `rite run` does: deep walks stop this far above the end of the stack
+    rc.stack_floor = @frameAddress() - stack_size + stack_size / 2;
+    defer rc.stack_floor = 0;
+    result.* = it.run();
+}
+
+test "a value too deep to print, then a real write error: each is reported as itself" {
+    var a = std.heap.ArenaAllocator.init(std.heap.page_allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    // 1: printing a chain 100k levels deep stops with the "too deep" panic
+    const deep = try checked(arena,
+        \\enum Chain {
+        \\    end
+        \\    link(next: Chain)
+        \\}
+        \\fn main() {
+        \\    var c = Chain.end
+        \\    for i in 0..100000 {
+        \\        c = Chain.link(c)
+        \\    }
+        \\    print(c)
+        \\}
+    );
+    var out1: std.Io.Writer.Allocating = .init(arena);
+    var it1: interp.Interp = .{ .a = arena, .heap = arena, .tmp = arena, .prog = deep, .out = &out1.writer };
+    var r1: interp.Error!void = {};
+    const stack_size = 8 << 20;
+    const th = try std.Thread.spawn(.{ .stack_size = stack_size }, runOnSmallStack, .{ &it1, &r1, stack_size });
+    th.join();
+    try std.testing.expectError(error.Panic, r1);
+    try std.testing.expect(std.mem.indexOf(u8, it1.panic_msg, "nested too deeply to print") != null);
+    // 2: later in the same process, output that can't be written is a write error, not "too deep"
+    const hello = try checked(arena,
+        \\fn main() {
+        \\    print("hello")
+        \\}
+    );
+    var buf: [2]u8 = undefined;
+    var full: std.Io.Writer = .fixed(&buf);
+    var it2: interp.Interp = .{ .a = arena, .heap = arena, .tmp = arena, .prog = hello, .out = &full };
+    try std.testing.expectError(error.WriteFailed, it2.run());
 }

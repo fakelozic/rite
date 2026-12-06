@@ -161,6 +161,7 @@ pub fn newList(heap: Allocator) Allocator.Error!Value {
 
 pub fn newListCap(heap: Allocator, n: usize) Allocator.Error!Value {
     const v = try newList(heap);
+    errdefer release(heap, v);
     try v.list.ensureTotalCapacityPrecise(heap, n);
     return v;
 }
@@ -172,17 +173,23 @@ pub fn newMap(heap: Allocator) Allocator.Error!Value {
 /// A struct value of type `ty` with `n` fields, all `.unit` until the caller sets them.
 pub fn newObj(heap: Allocator, ty: u32, n: usize) Allocator.Error!*V.Obj {
     const fields = try heap.alloc(Value, n);
+    errdefer heap.free(fields);
     @memset(fields, .unit);
     return newBox(V.Obj, heap, .obj, .{ .ty = ty, .visible = @intCast(n), .fields = fields });
 }
 
-/// An enum value; it takes over `fields` (allocated from `heap`, or empty).
+/// An enum value; it takes over `fields` (allocated from `heap`, or empty), also when it fails.
 pub fn newEnum(heap: Allocator, ty: u32, tag: u32, fields: []Value) Allocator.Error!Value {
+    errdefer {
+        for (fields) |f| release(heap, f);
+        heap.free(fields);
+    }
     return .{ .enum_ = try newBox(V.EnumVal, heap, .enum_, .{ .ty = ty, .tag = tag, .fields = fields }) };
 }
 
-/// The `e` of `err(e)`; it takes over `message` (a Str).
+/// The `e` of `err(e)`; it takes over `message` (a Str), also when it fails.
 pub fn newErr(heap: Allocator, message: []const u8, kind: u8) Allocator.Error!Value {
+    errdefer release(heap, .{ .str = message });
     return .{ .err = try newBox(V.Err, heap, .err, .{ .message = message, .kind = kind }) };
 }
 
@@ -378,6 +385,7 @@ pub fn uniqueMap(heap: Allocator, p: *Value) Allocator.Error!*V.MapData {
     if (unique(p.*)) return p.map;
     const old = p.map;
     const n = try newMap(heap);
+    errdefer release(heap, n);
     try n.map.ensureTotalCapacity(heap, old.count());
     for (old.keys(), old.values()) |k, x| {
         if (k == .str) _ = retain(.{ .str = k.str });

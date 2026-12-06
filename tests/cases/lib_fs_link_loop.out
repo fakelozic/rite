@@ -1,0 +1,13 @@
+a: ErrorKind.loop
+self: ErrorKind.loop
+x: ErrorKind.loop
+l1: ErrorKind.loop
+wrote l1
+a fs.Kind.link b
+b fs.Kind.link a
+self fs.Kind.link self
+dl fs.Kind.link dl
+c41/l1 fs.Kind.link l2
+c41/l41 fs.Kind.link end.txt
+c40/l40 fs.Kind.link end.txt
+old new

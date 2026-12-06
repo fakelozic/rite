@@ -224,9 +224,10 @@ fn interpolate(it: *Interp, e: *Expr, parts: []const ast.StrPart) EvalError!Valu
         .expr => |x| {
             const v = try eval(it, x);
             defer it.release(v);
-            V.write(&aw.writer, &it.prog.types, v, true) catch |err| {
-                if (V.too_deep) return it.tooDeep(x.span, "print");
-                return err;
+            V.write(&aw.writer, &it.prog.types, v, true) catch |err| switch (err) {
+                error.TooDeep => return it.tooDeep(x.span, "print"),
+                // an allocating writer fails only when memory runs out
+                error.WriteFailed => return error.OutOfMemory,
             };
         },
     };
@@ -311,9 +312,10 @@ fn evalCall(it: *Interp, e: *Expr, callee: *Expr, args: []*Expr) EvalError!Value
                     defer it.release(v);
                     var aw: std.Io.Writer.Allocating = .init(it.heap);
                     defer aw.deinit();
-                    V.write(&aw.writer, &it.prog.types, v, true) catch |err| {
-                        if (V.too_deep) return it.tooDeep(args[0].span, "print");
-                        return err;
+                    V.write(&aw.writer, &it.prog.types, v, true) catch |err| switch (err) {
+                        error.TooDeep => return it.tooDeep(args[0].span, "print"),
+                        // an allocating writer fails only when memory runs out
+                        error.WriteFailed => return error.OutOfMemory,
                     };
                     return rc.newStr(it.heap, aw.written());
                 },

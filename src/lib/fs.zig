@@ -237,16 +237,26 @@ fn mkdirAll(c: *Ctx, p: []const u8) SysError!void {
 }
 
 /// Follow `path` while it is a symlink: `fs.write` changes the file a link points to.
-fn resolveLinks(c: *Ctx, path: []const u8) Allocator.Error![]const u8 {
+/// Like the kernel, it follows at most 40 links: more (a loop) fails with `LOOP`, so the write
+/// never lands on a link itself.
+fn resolveLinks(c: *Ctx, path: []const u8) SysError![]const u8 {
+    const max_links = 40; // the kernel's MAXSYMLINKS
     var cur = path;
     var buf: [4096]u8 = undefined;
-    for (0..40) |_| {
+    var hops: u32 = 0;
+    while (true) : (hops += 1) {
         const rc = linux.readlinkat(AT_FDCWD, try c.z(cur), &buf, buf.len);
-        if (linux.errno(rc) != .SUCCESS or rc == 0) return cur;
+        switch (linux.errno(rc)) {
+            .SUCCESS => if (rc == 0) return cur,
+            // a folder on the way loops: no file can be written there
+            .LOOP => return c.failErrno(.LOOP),
+            // not a link, or missing (a new file), or an error the write itself reports
+            else => return cur,
+        }
+        if (hops == max_links) return c.failErrno(.LOOP);
         const target = buf[0..rc];
         cur = if (target[0] == '/') try c.it.tmp.dupe(u8, target) else try join(c.it.tmp, dirOf(cur), target);
     }
-    return cur;
 }
 
 threadlocal var tmp_counter: u32 = 0;
@@ -262,12 +272,17 @@ fn atomicBegin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
     const zt = try c.z(target);
     var keep = mode;
     var st: linux.Statx = undefined;
-    if (linux.errno(linux.statx(AT_FDCWD, zt, 0, .{ .TYPE = true, .MODE = true }, &st)) == .SUCCESS) {
-        if (isDirMode(st.mode)) {
-            if (!std.mem.eql(u8, target, path)) c.at = target;
-            return c.failErrno(.ISDIR);
-        }
-        if (keep == null) keep = st.mode & 0o7777;
+    switch (linux.errno(linux.statx(AT_FDCWD, zt, 0, .{ .TYPE = true, .MODE = true }, &st))) {
+        .SUCCESS => {
+            if (isDirMode(st.mode)) {
+                if (!std.mem.eql(u8, target, path)) c.at = target;
+                return c.failErrno(.ISDIR);
+            }
+            if (keep == null) keep = st.mode & 0o7777;
+        },
+        // the target became a link loop after `resolveLinks`: never rename over it
+        .LOOP => return c.failErrno(.LOOP),
+        else => {},
     }
     const dir = dirOf(target);
     const base = std.fs.path.basenamePosix(target);

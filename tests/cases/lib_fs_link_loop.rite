@@ -1,0 +1,25 @@
+# fs.write through symlinks follows at most 40 of them, like the kernel: a loop (two links, a link
+# to itself, a folder on the way that loops) or a chain of 41 fails with kind `loop` and leaves
+# every link as it was; a chain of exactly 40 writes the file at its end.
+# setup: d=.zig-cache/rite-test/lib_fs_link_loop && rm -rf $d && mkdir -p $d/c40 $d/c41 && ln -s b $d/a && ln -s a $d/b && ln -s self $d/self && ln -s dl $d/dl && printf old > $d/c40/end.txt && printf old > $d/c41/end.txt && for i in $(seq 1 39); do ln -s l$((i+1)) $d/c40/l$i; done && ln -s end.txt $d/c40/l40 && for i in $(seq 1 40); do ln -s l$((i+1)) $d/c41/l$i; done && ln -s end.txt $d/c41/l41
+use fs
+
+fn try_write(p: Str) {
+    match fs.write(p, "new") {
+        ok(_) => print("wrote {fs.base(p)}")
+        err(e) => print("{fs.base(p)}: {e.kind}")
+    }
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_fs_link_loop"
+    for n in ["a", "self", "dl/x", "c41/l1", "c40/l1"] {
+        try_write(fs.join(d, n))
+    }
+    # the links are still links, the 41-link chain's file is untouched, the 40-link one's is written
+    for n in ["a", "b", "self", "dl", "c41/l1", "c41/l41", "c40/l40"] {
+        let i = fs.info(fs.join(d, n))?
+        print("{n} {i.kind} {i.target ?? "-"}")
+    }
+    print("{fs.read(fs.join(d, "c41/end.txt"))?} {fs.read(fs.join(d, "c40/end.txt"))?}")
+}

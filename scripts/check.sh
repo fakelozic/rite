@@ -16,7 +16,7 @@
 #   - `# env: NAME=VALUE` lines set environment variables for the run (e.g. a fake HOME)
 set -u
 cd "$(dirname "$0")/.."
-# every program that ends normally (or with an error reaching main) must free all its values
+# every program that ends normally (or with an error reaching main, or a panic) must free all its values
 export RITE_LEAKCHECK=1
 zig build test || { echo "unit tests FAILED"; exit 1; }
 zig build -Doptimize=ReleaseSafe || exit 1

@@ -1,0 +1,16 @@
+# A `var self` method stopped by the depth limit: every level's changed `self` goes back to its
+# caller and is freed with it (the leak check in scripts/check.sh also runs after a panic).
+# expect-exit: 2
+# expect-err: more than 2000 calls deep
+struct Node {
+    items: List[Str]
+    fn down(var self, tag: Str) -> Int {
+        self.items.push(tag)
+        return self.down("{tag}x")
+    }
+}
+
+fn main() {
+    var n = Node { items: [] }
+    print(n.down("t"))
+}

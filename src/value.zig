@@ -79,6 +79,8 @@ pub const Value = union(enum) {
 
 /// A value nested so deeply that comparing or printing it would run out of stack.
 pub const TooDeep = error{TooDeep};
+/// What `write` fails with: the writer's own error, or a value nested too deeply.
+pub const WriteError = std.Io.Writer.Error || TooDeep;
 
 pub fn eql(a: Value, b: Value) TooDeep!bool {
     if (rc.stackLow()) return error.TooDeep;
@@ -157,16 +159,10 @@ pub fn writeQuoted(w: *std.Io.Writer, s: []const u8) !void {
 }
 
 /// Write a value the way `print` shows it. At the top level a Str is written as is; inside a
-/// container it is quoted, so `["a b"]` and `["a", "b"]` never look alike.
-/// Set when `write` stopped because the value is nested too deeply (it then fails with
-/// `error.WriteFailed`).
-pub var too_deep = false;
-
-pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) std.Io.Writer.Error!void {
-    if (rc.stackLow()) {
-        too_deep = true;
-        return error.WriteFailed;
-    }
+/// container it is quoted, so `["a b"]` and `["a", "b"]` never look alike. A value nested
+/// deeper than the stack allows fails with `error.TooDeep`.
+pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) WriteError!void {
+    if (rc.stackLow()) return error.TooDeep;
     switch (v) {
         .unit => try w.writeAll("nothing"),
         .none => try w.writeAll("none"),

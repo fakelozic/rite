@@ -1,0 +1,20 @@
+# A method call stopped by the depth limit still frees the `self` and the arguments it was
+# handed; a `var self` method leaves `self` with its caller (the leak check in scripts/check.sh
+# also runs after a panic).
+# expect-exit: 2
+# expect-err: more than 2000 calls deep
+struct Node {
+    items: List[Str]
+    fn down(self, tag: Str) -> Int {
+        return self.down(tag)
+    }
+}
+
+fn main() {
+    let n = Node { items: ["x{n_items()}"] }
+    print(n.down("t{n_items()}"))
+}
+
+fn n_items() -> Int {
+    return 1
+}

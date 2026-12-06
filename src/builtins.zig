@@ -19,9 +19,9 @@ const ws = " \t\r\n\x0b\x0c";
 fn printTo(it: *Interp, w: *std.Io.Writer, x: *Expr) Error!void {
     const v = try it.eval(x);
     defer it.release(v);
-    V.write(w, &it.prog.types, v, true) catch |err| {
-        if (V.too_deep) return it.tooDeep(x.span, "print");
-        return err;
+    V.write(w, &it.prog.types, v, true) catch |err| switch (err) {
+        error.TooDeep => return it.tooDeep(x.span, "print"),
+        error.WriteFailed => return error.WriteFailed,
     };
     try w.writeByte('\n');
 }

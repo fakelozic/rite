@@ -165,12 +165,12 @@ fn run(init: std.process.Init) !u8 {
         break std.Thread.spawn(.{ .stack_size = size }, runInterp, .{ &it, &result, size }) catch continue;
     } else return error.OutOfMemory;
     th.join();
-    // RITE_LEAKCHECK=1 (for tests): after a normal end or an error that reached `main`, every
-    // value must have been freed once the constants are
+    // RITE_LEAKCHECK=1 (for tests): after a normal end, an error that reached `main` or a panic,
+    // every value must have been freed once the constants are (a panic unwinds every call)
     // the failure's text outlives the values (the leak check below frees them all)
     const fail_msg = try arena.dupe(u8, it.fail_msg);
     if (init.environ_map.get("RITE_LEAKCHECK") != null) {
-        const ended = if (result) |_| true else |e| e == error.Fail;
+        const ended = if (result) |_| true else |e| e == error.Fail or e == error.Panic;
         if (ended) {
             it.releaseAll();
             if (rc.live != 0) {
@@ -327,6 +327,7 @@ test {
     _ = @import("check_test.zig");
     _ = @import("interp_test.zig");
     _ = @import("value.zig");
+    _ = @import("rc_test.zig");
     _ = @import("docs.zig");
     _ = @import("stdlib_run.zig");
     _ = @import("regex/regex.zig");

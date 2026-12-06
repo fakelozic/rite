@@ -1,0 +1,12 @@
+# A call stopped by the depth limit still frees the arguments it was handed (the leak check in
+# scripts/check.sh also runs after a panic).
+# expect-exit: 2
+# expect-err: more than 2000 calls deep
+fn down(xs: List[Int], s: Str) -> Int {
+    return down(xs, s)
+}
+
+fn main() {
+    let xs = [1, 2, 3]
+    print(down(xs, "a{xs.len()}"))
+}

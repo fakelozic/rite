@@ -103,29 +103,29 @@ pub fn sealedAssign(c: *Checker, span: Span, obj_ty: T.Id) bool {
 
 fn sealedFix(name: []const u8) []const u8 {
     if (std.mem.eql(u8, name, "regex.Pattern")) return "make one with `regex.compile(pattern)?`";
-    return "get one from `re.find(text)` or `re.find_all(text)?`";
+    return "get one from `re.find(text)?` or `re.find_all(text)?`";
 }
 
 /// A fix for a method another language has under another name (`re.search(...)`), or for a
 /// field called like a method (`m.start()`).
 pub fn methodAlias(recv: stdlib.Ty, name: []const u8) ?[]const u8 {
     const pairs = [_]struct { stdlib.Ty, []const u8, []const u8 }{
-        .{ .regex_pattern, "search", "use `re.find(text)`: the first match, a `regex.Match?`" },
-        .{ .regex_pattern, "match", "use `re.find(text)` with a pattern that starts with `^`" },
-        .{ .regex_pattern, "fullmatch", "compile `^(?:...)$`, then `re.is_match(text)`" },
-        .{ .regex_pattern, "test", "use `re.is_match(text)`" },
-        .{ .regex_pattern, "matches", "use `re.is_match(text)`" },
-        .{ .regex_pattern, "exec", "use `re.find(text)`" },
+        .{ .regex_pattern, "search", "use `re.find(text)?`: the first match, a `regex.Match?`" },
+        .{ .regex_pattern, "match", "use `re.find(text)?` with a pattern that starts with `^`" },
+        .{ .regex_pattern, "fullmatch", "compile `^(?:...)$`, then `re.is_match(text)?`" },
+        .{ .regex_pattern, "test", "use `re.is_match(text)?`" },
+        .{ .regex_pattern, "matches", "use `re.is_match(text)?`" },
+        .{ .regex_pattern, "exec", "use `re.find(text)?`" },
         .{ .regex_pattern, "findall", "use `re.find_all(text)?`" },
         .{ .regex_pattern, "finditer", "use `for m in re.find_all(text)? { ... }`" },
         .{ .regex_pattern, "find_iter", "use `for m in re.find_all(text)? { ... }`" },
-        .{ .regex_pattern, "captures", "use `re.find(text)`, then `m.group(1)`" },
+        .{ .regex_pattern, "captures", "use `re.find(text)?`, then `m.group(1)` (a `Str?`)" },
         .{ .regex_pattern, "sub", "use `re.replace(text, with)?` (plain text) or `re.replace_expand(text, \"$<1>\")?` (with groups)" },
         .{ .regex_pattern, "replace_all", "use `re.replace(text, with)?`: it replaces every match" },
-        .{ .regex_pattern, "replace_first", "take the first match with `re.find(text)` and join `text[0..m.start]`, the new text and `text[m.end..text.len()]`" },
+        .{ .regex_pattern, "replace_first", "take the first match with `re.find(text)?` and join `text[0..m.start]`, the new text and `text[m.end..text.len()]`" },
         .{ .regex_pattern, "groups", "count them in the pattern; read one with `m.group(i)`" },
-        .{ .regex_match, "start", "read the field: `m.start` (no `()`); a group's start is `m.span(i)`" },
-        .{ .regex_match, "end", "read the field: `m.end` (no `()`); a group's end is `m.span(i)`" },
+        .{ .regex_match, "start", "read the field: `m.start` (no `()`); group `i`'s start is in `m.span(i)`, a `regex.Span?`" },
+        .{ .regex_match, "end", "read the field: `m.end` (no `()`); group `i`'s end is in `m.span(i)`, a `regex.Span?`" },
         .{ .regex_match, "text", "read the field: `m.text` (no `()`)" },
         .{ .regex_match, "groups", "read each group with `m.group(i)` (a `Str?`)" },
         .{ .regex_match, "groupdict", "read a named group with `m.named(name)` (a `Str?`)" },
@@ -145,4 +145,68 @@ test "source offsets through escapes" {
     try std.testing.expectEqual(@as(u32, 8), sourceOffset(src, lit, 2)); // d
     try std.testing.expectEqual(@as(u32, 9), sourceOffset(src, lit, 3)); // `{{`
     try std.testing.expectEqual(@as(u32, 14), sourceOffset(src, lit, 6)); // x
+}
+
+/// Every call `re.name(...)`, `m.name(...)` or `regex.name(...)` written in a fix (between
+/// backticks): a call that can fail must be followed by `?`, or the fix, applied as written,
+/// gives E142. Returns how many such calls it checked.
+fn checkFixCalls(fix: []const u8) !usize {
+    var checked: usize = 0;
+    var parts = std.mem.splitScalar(u8, fix, '`');
+    var inside = false;
+    while (parts.next()) |code| : (inside = !inside) {
+        if (!inside) continue;
+        var pos: usize = 0;
+        while (std.mem.indexOfScalarPos(u8, code, pos, '(')) |open| : (pos = open + 1) {
+            var s = open;
+            while (s > 0 and (std.ascii.isAlphanumeric(code[s - 1]) or code[s - 1] == '_')) s -= 1;
+            if (s == 0 or code[s - 1] != '.') continue;
+            var r = s - 1;
+            while (r > 0 and std.ascii.isAlphanumeric(code[r - 1])) r -= 1;
+            const recv = code[r .. s - 1];
+            const name = code[s..open];
+            const f: *const stdlib.Fn = if (std.mem.eql(u8, recv, "re"))
+                stdlib.findMethod(.regex_pattern, name) orelse return error.UnknownMethod
+            else if (std.mem.eql(u8, recv, "m"))
+                stdlib.findMethod(.regex_match, name) orelse return error.UnknownMethod
+            else if (std.mem.eql(u8, recv, "regex")) blk: {
+                for (&stdlib.fns) |*x| if (x.module == .regex and x.recv == null and std.mem.eql(u8, x.name, name)) break :blk x;
+                return error.UnknownFunction;
+            } else continue;
+            var depth: usize = 0;
+            const close = for (code[open..], open..) |ch, i| {
+                if (ch == '(') depth += 1;
+                if (ch == ')') {
+                    depth -= 1;
+                    if (depth == 0) break i;
+                }
+            } else return error.Unclosed;
+            if (f.fallible) {
+                if (close + 1 >= code.len or code[close + 1] != '?') return error.MissingQuestionMark;
+                checked += 1;
+            }
+        }
+    }
+    return checked;
+}
+
+test "every regex fix applies as written: a call that can fail has its `?`" {
+    var n: usize = 0;
+    inline for (.{ stdlib.Ty.regex_pattern, stdlib.Ty.regex_match }) |recv| {
+        const names = [_][]const u8{ "search", "match", "fullmatch", "test", "matches", "exec", "findall", "finditer", "find_iter", "captures", "sub", "replace_all", "replace_first", "groups", "start", "end", "text", "groupdict", "get", "name" };
+        for (names) |name| if (methodAlias(recv, name)) |fix| {
+            n += checkFixCalls(fix) catch |e| {
+                std.debug.print("the fix for `{s}` doesn't apply as written: {s}\n", .{ name, fix });
+                return e;
+            };
+        };
+    }
+    for ([_][]const u8{ "regex.Pattern", "regex.Match" }) |ty| n += checkFixCalls(sealedFix(ty)) catch |e| {
+        std.debug.print("the fix for building a `{s}` doesn't apply as written: {s}\n", .{ ty, sealedFix(ty) });
+        return e;
+    };
+    // the checker above really looks: a fix without its `?` is caught
+    try std.testing.expectError(error.MissingQuestionMark, checkFixCalls("use `re.find(text)`"));
+    try std.testing.expectEqual(@as(usize, 1), try checkFixCalls("use `re.replace(text, f(x))?`"));
+    try std.testing.expect(n >= 15);
 }
