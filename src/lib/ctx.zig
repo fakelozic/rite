@@ -65,7 +65,7 @@ pub const Ctx = struct {
     }
 
     pub fn head(c: *Ctx, w: *std.Io.Writer) !void {
-        const f = stdlib.fns[@intFromEnum(c.id)];
+        const f = stdlib.fns[@backingInt(c.id)];
         var args = c.args;
         if (f.recv) |r| {
             // a method of a builder shows how the builder started: `proc.cmd(["make"]).run()`
@@ -218,7 +218,7 @@ pub fn openRead(c: *Ctx, path: []const u8) SysError!linux.fd_t {
 }
 
 pub fn tooBig(c: *Ctx) I.EvalError {
-    return c.fail(.io, "the file is bigger than 1 GiB, the most `fs.{s}` reads at once", .{stdlib.fns[@intFromEnum(c.id)].name});
+    return c.fail(.io, "the file is bigger than 1 GiB, the most `fs.{s}` reads at once", .{stdlib.fns[@backingInt(c.id)].name});
 }
 
 /// The whole file, from its start; more than `max_read` bytes fail.

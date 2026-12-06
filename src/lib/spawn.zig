@@ -177,7 +177,7 @@ pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
     };
     const status = reap(pid);
     if (linux.W.IFSIGNALED(status)) {
-        done.signal = @intFromEnum(linux.W.TERMSIG(status));
+        done.signal = @backingInt(linux.W.TERMSIG(status));
         done.code = 128 + done.signal;
     } else {
         done.code = linux.W.EXITSTATUS(status);
@@ -190,7 +190,7 @@ pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
 /// The child's side: set up, then become the program. Only system calls from here on.
 fn child(spec: Spec, std_fds: [3]linux.fd_t, report: linux.fd_t, parent: linux.pid_t) noreturn {
     _ = linux.setpgid(0, 0);
-    _ = linux.prctl(@intFromEnum(linux.PR.SET_PDEATHSIG), @intFromEnum(linux.SIG.KILL), 0, 0, 0);
+    _ = linux.prctl(@backingInt(linux.PR.SET_PDEATHSIG), @backingInt(linux.SIG.KILL), 0, 0, 0);
     // rite may have died before the line above
     if (linux.getppid() != parent) linux.exit_group(127);
     const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
@@ -227,7 +227,7 @@ fn child(spec: Spec, std_fds: [3]linux.fd_t, report: linux.fd_t, parent: linux.p
 fn fail(report: linux.fd_t, tag: u8, en: E) noreturn {
     var b: [5]u8 = undefined;
     b[0] = tag;
-    std.mem.writeInt(u32, b[1..5], @intFromEnum(en), .little);
+    std.mem.writeInt(u32, b[1..5], @backingInt(en), .little);
     _ = linux.write(report, &b, b.len);
     linux.exit_group(127);
 }
@@ -247,7 +247,7 @@ fn readReport(fd: linux.fd_t) ?@FieldType(Outcome, "no_start") {
         n += rc;
     }
     if (n < b.len) return null;
-    const en: E = @enumFromInt(std.mem.readInt(u32, b[1..5], .little));
+    const en: E = @fromBackingInt(@intCast(std.mem.readInt(u32, b[1..5], .little)));
     return .{ .step = switch (b[0]) {
         'D' => .dir,
         'E' => .exec,

@@ -85,14 +85,14 @@ pub const Token = struct {
 };
 
 const keywords = std.StaticStringMap(Tag).initComptime(.{
-    .{ "fn", .kw_fn },         .{ "let", .kw_let },         .{ "var", .kw_var },
-    .{ "const", .kw_const },   .{ "if", .kw_if },           .{ "else", .kw_else },
-    .{ "while", .kw_while },   .{ "for", .kw_for },         .{ "in", .kw_in },
+    .{ "fn", .kw_fn },         .{ "let", .kw_let },           .{ "var", .kw_var },
+    .{ "const", .kw_const },   .{ "if", .kw_if },             .{ "else", .kw_else },
+    .{ "while", .kw_while },   .{ "for", .kw_for },           .{ "in", .kw_in },
     .{ "break", .kw_break },   .{ "continue", .kw_continue }, .{ "return", .kw_return },
-    .{ "struct", .kw_struct }, .{ "enum", .kw_enum },       .{ "match", .kw_match },
-    .{ "true", .kw_true },     .{ "false", .kw_false },     .{ "none", .kw_none },
-    .{ "and", .kw_and },       .{ "or", .kw_or },           .{ "not", .kw_not },
-    .{ "use", .kw_use },       .{ "allow", .kw_allow },     .{ "self", .kw_self },
+    .{ "struct", .kw_struct }, .{ "enum", .kw_enum },         .{ "match", .kw_match },
+    .{ "true", .kw_true },     .{ "false", .kw_false },       .{ "none", .kw_none },
+    .{ "and", .kw_and },       .{ "or", .kw_or },             .{ "not", .kw_not },
+    .{ "use", .kw_use },       .{ "allow", .kw_allow },       .{ "self", .kw_self },
     .{ "pub", .kw_pub },       .{ "_", .underscore },
 });
 
@@ -104,8 +104,23 @@ pub fn isKeyword(name: []const u8) bool {
 /// Can a statement end right after this token? Decides whether a newline is significant.
 fn endsStatement(tag: Tag) bool {
     return switch (tag) {
-        .ident, .int, .float, .string, .r_paren, .r_bracket, .r_brace, .question, .bang,
-        .kw_true, .kw_false, .kw_none, .kw_self, .kw_break, .kw_continue, .kw_return, .underscore,
+        .ident,
+        .int,
+        .float,
+        .string,
+        .r_paren,
+        .r_bracket,
+        .r_brace,
+        .question,
+        .bang,
+        .kw_true,
+        .kw_false,
+        .kw_none,
+        .kw_self,
+        .kw_break,
+        .kw_continue,
+        .kw_return,
+        .underscore,
         => true,
         else => false,
     };
@@ -392,8 +407,9 @@ test "newlines only where a statement can end" {
     const tags = try tagsOf(gpa, "let x = 1 +\n  2\nfoo(a,\n b)\n");
     defer gpa.free(tags);
     try std.testing.expectEqualSlices(Tag, &.{
-        .kw_let, .ident, .eq,      .int,  .plus, .int,     .newline,
-        .ident,  .l_paren, .ident, .comma, .ident, .r_paren, .newline, .eof,
+        .kw_let, .ident,   .eq,    .int,   .plus,  .int,     .newline,
+        .ident,  .l_paren, .ident, .comma, .ident, .r_paren, .newline,
+        .eof,
     }, tags);
 }
 
@@ -402,8 +418,8 @@ test "ranges, floats and operators" {
     const tags = try tagsOf(gpa, "0..n 1.5 0..=3 a // b ?? c -> x! != y");
     defer gpa.free(tags);
     try std.testing.expectEqualSlices(Tag, &.{
-        .int, .dot_dot, .ident, .float, .int, .dot_dot_eq, .int, .ident, .slash_slash, .ident,
-        .question_question, .ident, .arrow, .ident, .bang, .bang_eq, .ident, .newline, .eof,
+        .int,               .dot_dot, .ident, .float, .int,  .dot_dot_eq, .int,   .ident,   .slash_slash, .ident,
+        .question_question, .ident,   .arrow, .ident, .bang, .bang_eq,    .ident, .newline, .eof,
     }, tags);
 }
 

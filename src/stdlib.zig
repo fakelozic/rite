@@ -152,7 +152,7 @@ pub const fns = [_]Fn{
 };
 
 comptime {
-    for (fns, 0..) |f, i| std.debug.assert(@intFromEnum(f.id) == i);
+    for (fns, 0..) |f, i| std.debug.assert(@backingInt(f.id) == i);
 }
 
 /// A type a module declares (`fs.Info`): its name inside the module.

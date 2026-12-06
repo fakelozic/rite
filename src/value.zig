@@ -243,7 +243,7 @@ pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) std.
 test "floats print like Python" {
     var buf: [64]u8 = undefined;
     const cases = [_]struct { f64, []const u8 }{
-        .{ 3.0, "3.0" },     .{ 0.1, "0.1" },         .{ 1e16, "1e+16" }, .{ 1.5e-7, "1.5e-07" },
+        .{ 3.0, "3.0" },        .{ 0.1, "0.1" },     .{ 1e16, "1e+16" }, .{ 1.5e-7, "1.5e-07" },
         .{ 2.5e-5, "2.5e-05" }, .{ 100.0, "100.0" }, .{ -0.0, "-0.0" },  .{ 123456789.125, "123456789.125" },
         .{ 0.0001, "0.0001" },
     };

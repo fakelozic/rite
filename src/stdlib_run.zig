@@ -20,7 +20,7 @@ pub fn call(it: *I.Interp, e: *ast.Expr, id: stdlib.Id, args: []const V.Value) I
     var c: lib.Ctx = .{ .it = it, .e = e, .id = id, .args = args };
     // a path with a NUL byte can't reach the system: a function that can fail says so (the
     // others only work on the text)
-    const f = stdlib.fns[@intFromEnum(id)];
+    const f = stdlib.fns[@backingInt(id)];
     for (f.params, args[@intFromBool(f.recv != null)..]) |pa, a| {
         if (!pa.path or std.mem.indexOfScalar(u8, a.str, 0) == null) continue;
         if (f.fallible) return c.fail(.invalid, "a path can't contain a NUL byte (\\0)", .{});
@@ -32,7 +32,7 @@ pub fn call(it: *I.Interp, e: *ast.Expr, id: stdlib.Id, args: []const V.Value) I
 }
 
 fn run(c: *lib.Ctx) lib.RunError!V.Value {
-    return switch (stdlib.fns[@intFromEnum(c.id)].module) {
+    return switch (stdlib.fns[@backingInt(c.id)].module) {
         .fs => @import("lib/fs.zig").run(c),
         .env => @import("lib/env.zig").run(c),
         .hash => @import("lib/hash.zig").run(c),

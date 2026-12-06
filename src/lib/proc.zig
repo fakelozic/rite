@@ -48,7 +48,7 @@ pub fn run(c: *Ctx) RunError!Value {
 }
 
 fn field(comptime f: CmdField) usize {
-    return @intFromEnum(f);
+    return @backingInt(f);
 }
 
 fn newCmd(c: *Ctx, argv: []const Value) RunError!Value {
@@ -89,7 +89,7 @@ fn withEnv(c: *Ctx, name: []const u8, value: []const u8) RunError!Value {
 
 /// The command a run function was called with.
 fn cmdOf(c: *Ctx) RunError!start.Cmd {
-    if (stdlib.fns[@intFromEnum(c.id)].recv == null) return .{ .argv = c.args[0].list.items };
+    if (stdlib.fns[@backingInt(c.id)].recv == null) return .{ .argv = c.args[0].list.items };
     const f = c.args[0].struct_.fields;
     return .{
         .argv = f[field(.argv)].list.items,
@@ -123,7 +123,7 @@ fn runOk(c: *Ctx, f: Finished) RunError![]const u8 {
     var aw: std.Io.Writer.Allocating = .init(a);
     const w = &aw.writer;
     if (f.signal != 0) {
-        const name = std.enums.tagName(std.os.linux.SIG, @enumFromInt(f.signal)) orelse "?";
+        const name = std.enums.tagName(std.os.linux.SIG, @fromBackingInt(@intCast(f.signal))) orelse "?";
         w.print("was killed by signal {d} (SIG{s})", .{ f.signal, name }) catch {};
     } else w.print("exited with code {d}", .{f.code}) catch {};
     var text = f.err;
@@ -158,10 +158,10 @@ fn oneLine(c: *Ctx, out: []const u8) RunError![]const u8 {
 fn result(c: *Ctx, f: Finished) RunError!Value {
     const it = c.it;
     const fields = try it.heap.alloc(Value, @typeInfo(ResultField).@"enum".field_names.len);
-    fields[@intFromEnum(ResultField.code)] = .{ .int = f.code };
-    fields[@intFromEnum(ResultField.signal)] = .{ .int = f.signal };
-    fields[@intFromEnum(ResultField.out)] = .{ .str = f.out };
-    fields[@intFromEnum(ResultField.err)] = .{ .str = f.err };
+    fields[@backingInt(ResultField.code)] = .{ .int = f.code };
+    fields[@backingInt(ResultField.signal)] = .{ .int = f.signal };
+    fields[@backingInt(ResultField.out)] = .{ .str = f.out };
+    fields[@backingInt(ResultField.err)] = .{ .str = f.err };
     const obj = try it.heap.create(V.Obj);
     obj.* = .{ .ty = it.prog.lib.proc_result_struct, .fields = fields };
     return .{ .struct_ = obj };

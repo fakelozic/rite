@@ -224,7 +224,7 @@ pub const Interp = struct {
             const v = it.eval(subject) catch |e| switch (e) {
                 error.Fail => {
                     const ev = try it.a.create(V.Err);
-                    ev.* = .{ .message = it.fail_msg, .kind = @intFromEnum(it.fail_kind) };
+                    ev.* = .{ .message = it.fail_msg, .kind = @backingInt(it.fail_kind) };
                     const msg: Value = .{ .err = ev };
                     for (arms) |arm| switch (arm.pattern.kind) {
                         .wildcard => return it.execBlock(arm.body),
@@ -521,7 +521,7 @@ pub const Interp = struct {
             .closure => unreachable, // only inside sort_by_key, which evaluates the body itself
             .fail => |fl| {
                 const msg = (try it.eval(fl.msg)).str;
-                const kind: stdlib.ErrorKind = if (fl.kind) |k| @enumFromInt((try it.eval(k)).enum_.tag) else .other;
+                const kind: stdlib.ErrorKind = if (fl.kind) |k| @fromBackingInt(@intCast((try it.eval(k)).enum_.tag)) else .other;
                 it.fail_msg = msg;
                 it.fail_kind = kind;
                 it.fail_span = e.span;
@@ -596,7 +596,7 @@ pub const Interp = struct {
                 const vals = try it.a.alloc(Value, args.len + @intFromBool(recv));
                 if (recv) vals[0] = try it.evalStore(callee.kind.field.obj);
                 for (args, vals[@intFromBool(recv)..]) |a, *v| v.* = try it.evalStore(a);
-                return stdlib_run.call(it, e, @enumFromInt(id), vals);
+                return stdlib_run.call(it, e, @fromBackingInt(@intCast(id)), vals);
             },
             else => unreachable,
         }

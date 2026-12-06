@@ -73,8 +73,13 @@ types, diagnostics (text + JSON), checker (E101-E305), reference interpreter, mo
 extension (grammar, snippets). Gate: unit tests, 41 case programs, module programs, 231 doc
 examples, process tests, docs server and UI, crash fuzzer. Pushed to `main` up to the review
 fixes (0d57281); A2, modules, L1, L1b and L2 are local until checkpoint 2's code review.
-Code layout: one file per job; the library is `src/lib/` (one file per module plus `ctx.zig`,
-`spawn.zig`, `proc_start.zig`, `civil.zig`, `zone.zig`); `src/stdlib.zig` holds the signatures.
+Code layout (user: "not bloating one file"): one job per file, none over ~650 lines. The checker
+is `check.zig` (shared state, entry points) plus one file per pass (`check_decl`, `check_stmt`,
+`check_match`, `check_expr`, `check_call`, `check_hints`); the parser is `parser.zig` plus
+`parse_decl`, `parse_stmt`, `parse_expr`, with tests in `parser_test.zig`; the library is
+`src/lib/` (one file per module plus `ctx`, `spawn`, `proc_start`, `civil`, `zone`) and
+`src/stdlib.zig` holds its signatures. A pass calls the others as `c.name(...)` through aliases
+in the struct (`pub const checkExpr = @import("check_expr.zig").checkExpr;`).
 
 ## 5. Architecture
 

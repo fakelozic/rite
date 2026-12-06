@@ -218,6 +218,7 @@ test {
     _ = @import("lexer.zig");
     _ = @import("loader.zig");
     _ = @import("parser.zig");
+    _ = @import("parser_test.zig");
     _ = @import("types.zig");
     _ = @import("check_test.zig");
     _ = @import("interp_test.zig");

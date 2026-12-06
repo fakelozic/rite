@@ -17,13 +17,15 @@ fail=0
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 
 # 1. every emitted code has a page, every page is a real code
-emitted=$(grep -ohE '"E[0-9]{3}"' src/lexer.zig src/parser.zig src/loader.zig src/check.zig src/main.zig | tr -d '"' | sort -u)
+# the compiler's sources (the checker and parser are split into several files; tests excluded)
+compiler=$(ls src/lexer.zig src/pars*.zig src/loader.zig src/check*.zig src/main.zig | grep -v '_test\.zig$')
+emitted=$(grep -ohE '"E[0-9]{3}"' $compiler | tr -d '"' | sort -u)
 pages=$(ls docs/errors/ | sed -n 's/^\(E[0-9]\{3\}\)\.md$/\1/p' | sort -u)
 for c in $(comm -23 <(echo "$emitted") <(echo "$pages")); do bad "$c has no page docs/errors/$c.md"; done
 for c in $(comm -13 <(echo "$emitted") <(echo "$pages")); do bad "docs/errors/$c.md: the compiler never emits $c"; done
 
 # 1b. every diagnostic comes with a fix: no literal `null` fix in the source
-nofix=$(grep -nE '(c\.err|p\.fail)\("E[0-9]+", [^,]+(\([^)]*\))?, null' src/parser.zig src/check.zig)
+nofix=$(grep -nE '(c\.err|p\.fail)\("E[0-9]+", [^,]+(\([^)]*\))?, null' $compiler)
 [[ -z $nofix ]] || bad "diagnostics without a fix: $nofix"
 
 # 2. split each page into one file per example: PAGE.N.WANT.rite (WANT = ok or a code)

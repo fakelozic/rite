@@ -60,7 +60,6 @@ fn readText(c: *Ctx, path: []const u8, lossy: bool) RunError![]const u8 {
     return data;
 }
 
-
 fn isDirMode(mode: u16) bool {
     return mode & linux.S.IFMT == linux.S.IFDIR;
 }
@@ -88,17 +87,17 @@ fn infoValue(c: *Ctx, path: []const u8, name: []const u8, st: *const linux.Statx
     const it = c.it;
     const lib = it.prog.lib;
     const kv = try it.a.create(V.EnumVal);
-    kv.* = .{ .ty = lib.fs_kind_enum, .tag = @intFromEnum(fsKind(st.mode)), .fields = &.{} };
+    kv.* = .{ .ty = lib.fs_kind_enum, .tag = @backingInt(fsKind(st.mode)), .fields = &.{} };
     const fields = try it.heap.alloc(Value, @typeInfo(stdlib.InfoField).@"enum".field_names.len);
-    fields[@intFromEnum(stdlib.InfoField.path)] = .{ .str = path };
-    fields[@intFromEnum(stdlib.InfoField.name)] = .{ .str = name };
-    fields[@intFromEnum(stdlib.InfoField.kind)] = .{ .enum_ = kv };
-    fields[@intFromEnum(stdlib.InfoField.size)] = .{ .int = @intCast(@min(st.size, std.math.maxInt(i64))) };
-    fields[@intFromEnum(stdlib.InfoField.mtime)] = .{ .int = st.mtime.sec };
-    fields[@intFromEnum(stdlib.InfoField.mode)] = .{ .int = st.mode & 0o7777 };
-    fields[@intFromEnum(stdlib.InfoField.inode)] = .{ .int = @bitCast(st.ino) };
-    fields[@intFromEnum(stdlib.InfoField.links)] = .{ .int = st.nlink };
-    fields[@intFromEnum(stdlib.InfoField.target)] = if (target) |t| .{ .str = t } else .none;
+    fields[@backingInt(stdlib.InfoField.path)] = .{ .str = path };
+    fields[@backingInt(stdlib.InfoField.name)] = .{ .str = name };
+    fields[@backingInt(stdlib.InfoField.kind)] = .{ .enum_ = kv };
+    fields[@backingInt(stdlib.InfoField.size)] = .{ .int = @intCast(@min(st.size, std.math.maxInt(i64))) };
+    fields[@backingInt(stdlib.InfoField.mtime)] = .{ .int = st.mtime.sec };
+    fields[@backingInt(stdlib.InfoField.mode)] = .{ .int = st.mode & 0o7777 };
+    fields[@backingInt(stdlib.InfoField.inode)] = .{ .int = @bitCast(st.ino) };
+    fields[@backingInt(stdlib.InfoField.links)] = .{ .int = st.nlink };
+    fields[@backingInt(stdlib.InfoField.target)] = if (target) |t| .{ .str = t } else .none;
     const obj = try it.heap.create(V.Obj);
     obj.* = .{ .ty = lib.fs_info_struct, .fields = fields };
     return .{ .struct_ = obj };
@@ -109,7 +108,6 @@ fn childPath(a: Allocator, dir: []const u8, name: []const u8) Allocator.Error![]
     if (std.mem.eql(u8, dir, ".")) return name;
     return join(a, dir, name);
 }
-
 
 /// `fs.dir`: the folder part; `.` for a bare name, `/` for the root.
 pub fn dirOf(p: []const u8) []const u8 {
@@ -338,7 +336,7 @@ fn atomicCommit(c: *Ctx, at: Atomic) SysError!void {
 }
 
 fn intoFolderWhy(c: *Ctx) Allocator.Error![]const u8 {
-    return c.it.a.print("it is a folder; fs.{s} doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))`", .{stdlib.fns[@intFromEnum(c.id)].name});
+    return c.it.a.print("it is a folder; fs.{s} doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))`", .{stdlib.fns[@backingInt(c.id)].name});
 }
 
 fn sameFile(a: *const linux.Statx, b: *const linux.Statx) bool {
