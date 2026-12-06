@@ -20,6 +20,7 @@ ErrorKind.invalid: json: line 1, column 10: expected a value, got `NaN`; JSON ha
 ErrorKind.invalid: json: line 1, column 38: expected the end of the text, got number 3
 [1.0,2.5,-0.0,0.000001,1e-7,1e+21,1e+300]
 {}
+[1, 2]
 -1
 "tab\t \"q\" \\ \u0000"
 json: [0].mean: NaN can't be written as JSON (JSON has no NaN or infinity)

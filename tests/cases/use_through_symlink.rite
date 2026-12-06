@@ -1,0 +1,13 @@
+# expect-exit: 3
+# expect-err: error[E304]: `word` is private to .zig-cache/rite-test/use_symlink/lib/util.rite
+# A file reached through a symlink finds its own `use` files next to where it really is, and
+# messages name them by a short path.
+# setup: d=.zig-cache/rite-test/use_symlink && rm -rf $d && mkdir -p $d/lib $d/bin
+# setup: printf 'use "./util.rite"\n\npub fn hello() -> Str {\n    return util.word()\n}\n' > .zig-cache/rite-test/use_symlink/lib/tool.rite
+# setup: printf 'fn word() -> Str {\n    return "from util"\n}\n' > .zig-cache/rite-test/use_symlink/lib/util.rite
+# setup: ln -s ../lib/tool.rite .zig-cache/rite-test/use_symlink/bin/tool.rite
+use "../../.zig-cache/rite-test/use_symlink/bin/tool.rite"
+
+fn main() {
+    print(tool.hello())
+}

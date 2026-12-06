@@ -69,6 +69,9 @@ pub const Interp = struct {
     /// string literals and variants without fields, made once each (never freed)
     lits: std.AutoHashMapUnmanaged(*const ast.Expr, []const u8) = .empty,
     plain_variants: std.AutoHashMapUnmanaged(u64, Value) = .empty,
+    /// set by `sort_by_key` while it finds its list: `placePtr` watches each box on the way
+    /// (rc.watch), so a key that changes any of them is caught
+    watching: bool = false,
 
     // what went wrong, for the driver to report
     /// a Str this interpreter owns (released when the next failure replaces it)
@@ -119,6 +122,12 @@ pub const Interp = struct {
     /// A value nested too deeply to compare or print (rc.stackLow).
     pub fn tooDeep(it: *Interp, s: Span, what: []const u8) Error {
         return it.panicAt(s, "this value is nested too deeply to {s} (its levels go deeper than the stack allows)", .{what});
+    }
+
+    /// `sort_by_key` is finding its list: watch box `v` on the way to it.
+    pub fn watchPath(it: *Interp, v: Value) Error!void {
+        if (!it.watching) return;
+        if (!rc.watch(v, false)) return it.panicAt(.{ .start = 0, .end = 0 }, "sort_by_key() calls inside its keys go too deep ({d} boxes watched)", .{rc.max_watched});
     }
 
     pub fn release(it: *Interp, v: Value) void {

@@ -168,6 +168,14 @@ const Loader = struct {
         l.diags.addHint(code, s, fix, fmt, args);
     }
 
+    /// `dir` (absolute) relative to the working folder when it is inside it, for messages.
+    fn shortDir(l: *Loader, dir: []const u8) []const u8 {
+        const cwd = l.provider.vtable.canonical(l.provider.ctx, l.arena, ".") orelse return dir;
+        if (std.mem.eql(u8, dir, cwd)) return ".";
+        if (std.mem.startsWith(u8, dir, cwd) and dir.len > cwd.len and dir[cwd.len] == '/') return dir[cwd.len + 1 ..];
+        return dir;
+    }
+
     fn add(l: *Loader, path: []const u8, canonical: []const u8, src: []const u8) !u32 {
         const idx: u32 = @intCast(l.files.items.len);
         const prev = l.diags.file;
@@ -228,7 +236,14 @@ const Loader = struct {
             l.err(from, "E300", s, try l.format("write the file's full name: `\"{s}.rite\"`", .{std.mem.trimEnd(u8, rel, "/")}), "a `use` path names a `.rite` file", .{});
             return null;
         }
-        const dir = std.fs.path.dirname(l.files.items[from].path) orelse ".";
+        const f = l.files.items[from];
+        var dir = std.fs.path.dirname(f.path) orelse ".";
+        // a file reached through a symlink: its `use` paths are relative to where it really is
+        // (the folder as written stays when it is the same, so messages keep the short path)
+        if (std.fs.path.dirname(f.canonical)) |real_dir| {
+            const here = l.provider.vtable.canonical(l.provider.ctx, l.arena, dir);
+            if (here == null or !std.mem.eql(u8, here.?, real_dir)) dir = l.shortDir(real_dir);
+        }
         const joined = try std.fs.path.resolvePosix(l.arena, &.{ dir, rel });
         const canonical = l.provider.vtable.canonical(l.provider.ctx, l.arena, joined) orelse {
             const near = l.nearFile(std.fs.path.dirname(joined) orelse ".", base);

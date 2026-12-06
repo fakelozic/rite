@@ -1,0 +1,13 @@
+# The fields of a proc.Cmd can be set directly; the builders' rules still hold when it runs.
+# expect-exit: 2
+# expect-err: a timeout can't be negative (0 means none)
+use proc
+
+fn main()! {
+    var ok = proc.cmd(["/bin/echo", "hi"])
+    ok.timeout_ms = 5000
+    print(ok.run_line()?)
+    var bad = proc.cmd(["/bin/true"])
+    bad.timeout_ms = -1
+    print(bad.exec()?)
+}

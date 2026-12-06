@@ -23,6 +23,7 @@ pub fn placePtr(it: *Interp, e: *Expr, insert: bool) EvalError!*Value {
         .field => |f| {
             const p = try placePtr(it, f.obj, false);
             const o = try rc.uniqueObj(it.heap, p);
+            try it.watchPath(p.*);
             return &o.fields[e.res.field];
         },
         .index => |ix| {
@@ -34,11 +35,16 @@ pub fn placePtr(it: *Interp, e: *Expr, insert: bool) EvalError!*Value {
             switch (p.*) {
                 .list => {
                     const l = try rc.uniqueList(it.heap, p);
+                    try it.watchPath(p.*);
                     const i = try checkIndex(it, ix.index.span, key.int, l.items.len);
                     return &l.items[i];
                 },
                 .map => {
                     const m = try rc.uniqueMap(it.heap, p);
+                    it.watchPath(p.*) catch |err| {
+                        it.release(key);
+                        return err;
+                    };
                     if (insert) {
                         const gop = m.getOrPut(it.heap, key.toKey()) catch |err| {
                             it.release(key);

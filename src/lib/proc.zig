@@ -99,6 +99,14 @@ fn withEnv(c: *Ctx, name: []const u8, value: []const u8) RunError!Value {
 fn cmdOf(c: *Ctx) RunError!start.Cmd {
     if (stdlib.fns[@backingInt(c.id)].recv == null) return .{ .argv = c.args[0].list.items };
     const f = c.args[0].struct_.fields;
+    // its fields can be set directly too (`cmd.timeout_ms = -1`): the builders' rules again
+    if (f[field(.timeout_ms)].int < 0) return c.panic("a timeout can't be negative (0 means none)", .{});
+    if (f[field(.dir)] == .str and std.mem.indexOfScalar(u8, f[field(.dir)].str, 0) != null) return c.fail(.invalid, "a path can't contain a NUL byte (\\0)", .{});
+    for (f[field(.env)].list.items) |kv| {
+        const eq = std.mem.indexOfScalar(u8, kv.str, '=') orelse 0;
+        if (eq == 0) return c.panic("an entry of `env` must be `NAME=value`, got {f}", .{cx.Quoted{ .s = kv.str }});
+        if (std.mem.indexOfScalar(u8, kv.str, 0) != null) return c.panic("an environment variable can't contain a NUL byte (\\0)", .{});
+    }
     return .{
         .argv = f[field(.argv)].list.items,
         .dir = if (f[field(.dir)] == .str) f[field(.dir)].str else null,

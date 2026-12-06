@@ -55,6 +55,8 @@ fn main()! {
     print(json.encode(fs_)?)
     let empty: Map[Str, List[Int]] = json.decode(" {{ }} ")?
     print(json.pretty(empty)?)
+    let fallback = json.decode("[1, 2]") ?? [0]
+    print(fallback)
     let maybe: Int? = json.decode("null")?
     print(maybe ?? -1)
     print(json.encode("tab\t \"q\" \\ \0")?)

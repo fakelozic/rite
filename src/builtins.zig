@@ -226,16 +226,34 @@ fn sub(heap: Allocator, whole: []const u8, part: []const u8) Allocator.Error!Val
 
 fn sortByKey(it: *Interp, e: *Expr, recv_expr: *Expr, closure: *Expr) Error!Value {
     const cl = &closure.kind.closure;
-    // Find the list once (`rows[next()].sort_by_key(...)` calls `next()` once). Keep the list
-    // itself, not the place holding it: a key that grows the outer list moves the place, but
-    // never the list. Each key is computed once, then a stable sort on the keys.
-    const list = try rc.uniqueList(it.heap, try it.placePtr(recv_expr, false));
+    // Find the list once (`rows[next()].sort_by_key(...)` calls `next()` once). While the keys
+    // are computed, the boxes on the way to it are watched (rc.watch) and the list itself is
+    // held: a key may read the list, keep a copy of it, or change what holds it, but changing the
+    // list is a bug. Each key is computed once, then a stable sort on the keys.
+    const base = rc.watched_len;
+    var watching = true;
+    defer if (watching) {
+        _ = rc.unwatch(it.heap, base);
+    };
+    it.watching = true;
+    const p = it.placePtr(recv_expr, false) catch |err| {
+        it.watching = false;
+        return err;
+    };
+    it.watching = false;
+    const list = try rc.uniqueList(it.heap, p);
+    const box: Value = .{ .list = list };
+    const list_at = rc.watched_len;
+    if (!rc.watch(box, true)) return it.panicAt(e.span, "sort_by_key() calls inside its keys go too deep ({d} boxes watched)", .{rc.max_watched});
     const pairs = try it.heap.alloc(Keyed, list.items.len);
     defer {
-        for (pairs) |pr| it.release(pr.key);
+        for (pairs) |pr| {
+            it.release(pr.key);
+            it.release(pr.val);
+        }
         it.heap.free(pairs);
     }
-    for (list.items, pairs) |v, *pr| pr.* = .{ .key = .unit, .val = v };
+    for (list.items, pairs) |v, *pr| pr.* = .{ .key = .unit, .val = rc.retain(v) };
     for (pairs) |*pr| {
         it.setSlot(cl.params[0].slot, rc.retain(pr.val));
         pr.key = try it.eval(cl.body);
@@ -243,11 +261,28 @@ fn sortByKey(it: *Interp, e: *Expr, recv_expr: *Expr, closure: *Expr) Error!Valu
             return it.panicAt(closure.span, "sort_by_key() got a NaN key, which has no order", .{});
         }
     }
-    if (list.items.len != pairs.len) {
-        return it.panicAt(e.span, "the list changed length (from {d} to {d}) while sort_by_key() computed its keys; compute the keys without changing the list", .{ pairs.len, list.items.len });
+    const list_changed = rc.watched_hit[list_at];
+    // read while the list is still held (so alive): 2 = the place and this sort
+    const holders = rc.refCount(box);
+    watching = false;
+    const path_changed = rc.unwatch(it.heap, base) and !list_changed;
+    if (list_changed) {
+        return it.panicAt(e.span, "the list changed while sort_by_key() computed its keys; compute the keys without changing it", .{});
+    }
+    // Nothing on the way changed: the place is where it was, and gets its own copy first if a
+    // key kept one. Something on the way changed (a key grew the outer list): the place may have
+    // moved, but the list box is the one it holds, sorted in place. Then a box that something
+    // else holds too, or that nothing holds any more, can't be told apart from the place: a bug.
+    if (path_changed and holders != 2) {
+        return it.panicAt(e.span, "a key changed what holds the list (and kept or replaced the list) while sort_by_key() computed its keys; compute the keys without changing them", .{});
     }
     std.mem.sort(Keyed, pairs, {}, keyedLess);
-    for (list.items, pairs) |*d, pr| d.* = pr.val;
+    const out = if (path_changed) list else try rc.uniqueList(it.heap, p);
+    for (out.items, pairs) |*d, *pr| {
+        it.release(d.*);
+        d.* = pr.val;
+        pr.val = .unit;
+    }
     return .unit;
 }
 

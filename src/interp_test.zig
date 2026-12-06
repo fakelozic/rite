@@ -134,7 +134,7 @@ test "a sort key that changes the list is a rite panic" {
         \\}
     );
     try std.testing.expectError(error.Panic, r.result);
-    try std.testing.expect(std.mem.indexOf(u8, r.it.panic_msg, "changed length") != null);
+    try std.testing.expect(std.mem.indexOf(u8, r.it.panic_msg, "the list changed while sort_by_key") != null);
 }
 
 test "copies: a right side, argument or slice bound that changes the left side" {

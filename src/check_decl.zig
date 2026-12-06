@@ -78,7 +78,12 @@ pub fn declareBuiltinModules(c: *Checker, u: ast.Use) !void {
     for (u.names, 0..) |n, ni| {
         const ns = if (ni < u.name_spans.len) u.name_spans[ni] else u.span;
         if (c.modules.get(n)) |prev| {
-            c.err("E101", ns, c.hint("remove this `use {s}`; one is enough", .{n}), "the module name `{s}` is already used on line {d}", .{ n, diag.position(c.diags_src, prev.span.start).line });
+            // a file named like a built-in module: two different modules, so rename the file's
+            const fix = if (prev.file != null)
+                c.hint("give the file another name: `use \"{s}\" as my_{s}`", .{ prev.path, n })
+            else
+                c.hint("remove this `use {s}`; one is enough", .{n});
+            c.err("E101", ns, fix, "the module name `{s}` is already used on line {d}", .{ n, diag.position(c.diags_src, prev.span.start).line });
             continue;
         }
         if (stdlib.moduleByName(n)) |bm| {
@@ -86,7 +91,7 @@ pub fn declareBuiltinModules(c: *Checker, u: ast.Use) !void {
             continue;
         }
         if (stdlib.isLater(n)) {
-            c.err("E105", ns, "it comes in a later version; the built-in modules now are `fs`, `env` and `hash`", "module `{s}` isn't available yet", .{n});
+            c.err("E105", ns, "it comes in a later version; the built-in modules now are `fs`, `env`, `hash`, `proc`, `time` and `json`", "module `{s}` isn't available yet", .{n});
         } else {
             const fix = if (pythonModule(n)) |h| h else if (diag.closest(n, &.{ "fs", "env", "hash" })) |b| c.hint("did you mean `use {s}`?", .{b}) else c.hint("the built-in modules are `fs`, `env` and `hash`; a file of your own is `use \"./{s}.rite\"`", .{n});
             c.err("E105", ns, fix, "there is no built-in module `{s}`", .{n});

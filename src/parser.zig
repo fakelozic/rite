@@ -156,7 +156,7 @@ pub const Parser = struct {
     /// Go one level deeper (see `max_nesting`); pair every successful call with `p.depth -= 1`.
     pub fn enter(p: *Parser) ParseError!void {
         if (p.depth >= max_nesting) {
-            return p.fail("E033", span(p.tok()), "split it up: put the inner part in a `let` or its own function (a long `else if` chain reads better as a `match`)", "this is nested too deeply (more than {d} levels)", .{max_nesting});
+            return p.fail("E033", span(p.tok()), "split it up: put the inner part in a `let` or its own function (a long `else if` chain reads better as a `match`)", "this is nested too deeply, or a chain of operators or `else if`s is too long (more than {d} levels)", .{max_nesting});
         }
         p.depth += 1;
     }

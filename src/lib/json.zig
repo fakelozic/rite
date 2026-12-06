@@ -434,7 +434,12 @@ const Dec = struct {
                 try d.path.append(d.tmp(), .{ .key = k.text });
                 obj.fields[i] = try d.value(info.field_types[i]);
                 _ = d.path.pop();
-            } else try d.skip();
+            } else {
+                // a key nothing reads still names its place in a message
+                try d.path.append(d.tmp(), .{ .key = k.text });
+                try d.skip();
+                _ = d.path.pop();
+            }
         }
         for (obj.fields, info.field_names, info.field_types) |*f, name, ft| {
             if (f.* != .unit) continue;
@@ -483,12 +488,20 @@ const Dec = struct {
             '{' => {
                 try d.open();
                 var first = true;
-                while (try d.nextKey(first)) |_| : (first = false) try d.skip();
+                while (try d.nextKey(first)) |k| : (first = false) {
+                    try d.path.append(d.tmp(), .{ .key = k.text });
+                    try d.skip();
+                    _ = d.path.pop();
+                }
             },
             '[' => {
                 try d.open();
                 var n: usize = 0;
-                while (try d.nextItem(n == 0)) : (n += 1) try d.skip();
+                while (try d.nextItem(n == 0)) : (n += 1) {
+                    try d.path.append(d.tmp(), .{ .index = n });
+                    try d.skip();
+                    _ = d.path.pop();
+                }
             },
             '"' => _ = try d.string(),
             '-', '0'...'9' => _ = try d.number(),
@@ -505,11 +518,13 @@ fn strictInt(s: []const u8) ?i64 {
     return std.fmt.parseInt(i64, s, 10) catch null;
 }
 
-/// Line and column (in characters) of byte `at`, from 1.
+/// Line and column (in characters) of byte `at`, from 1; a byte-order mark at the start takes
+/// no column.
 fn lineCol(s: []const u8, at: usize) [2]usize {
     var line: usize = 1;
     var col: usize = 1;
-    for (s[0..@min(at, s.len)]) |ch| {
+    const from: usize = if (std.mem.startsWith(u8, s, "\xEF\xBB\xBF")) @min(3, at) else 0;
+    for (s[from..@min(at, s.len)]) |ch| {
         if (ch == '\n') {
             line += 1;
             col = 1;
@@ -615,6 +630,7 @@ test "Int keys have one spelling; line and column count characters; cuts at 40 c
     for ([_][]const u8{ "01", "-0", "+1", "", "-", "1.0", "1e2", " 1", "99999999999999999999" }) |s| try t.expectEqual(@as(?i64, null), strictInt(s));
     try t.expectEqual([2]usize{ 1, 1 }, lineCol("abc", 0));
     try t.expectEqual([2]usize{ 2, 3 }, lineCol("a\néé", 5));
+    try t.expectEqual([2]usize{ 1, 2 }, lineCol("\xEF\xBB\xBF{x", 4));
     const xs: [50]u8 = @splat('x');
     try t.expectEqual(@as(usize, 40), cut(&xs).len);
     var es: [100]u8 = undefined;

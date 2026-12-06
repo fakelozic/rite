@@ -156,21 +156,24 @@ fn run(init: std.process.Init) !u8 {
     th.join();
     // RITE_LEAKCHECK=1 (for tests): after a normal end or an error that reached `main`, every
     // value must have been freed once the constants are
+    // the failure's text outlives the values (the leak check below frees them all)
+    const fail_msg = try arena.dupe(u8, it.fail_msg);
     if (init.environ_map.get("RITE_LEAKCHECK") != null) {
-        if (result) |_| {
+        const ended = if (result) |_| true else |e| e == error.Fail;
+        if (ended) {
             it.releaseAll();
             if (rc.live != 0) {
                 out.flush() catch {};
                 try errw.print("rite: leak check: {d} values were never freed\n", .{rc.live});
                 return 70;
             }
-        } else |_| {}
+        }
     }
     result catch |e| {
         out.flush() catch {};
         switch (e) {
             error.Fail => {
-                try report(errw, json, graph.files, "error", it.fail_msg, it.fail_file, it.fail_span, it.fail_fn, &.{}, @tagName(it.fail_kind));
+                try report(errw, json, graph.files, "error", fail_msg, it.fail_file, it.fail_span, it.fail_fn, &.{}, @tagName(it.fail_kind));
                 return 1;
             },
             error.Panic => {
@@ -179,6 +182,21 @@ fn run(init: std.process.Init) !u8 {
             },
             // `exit(code)`: what was printed is flushed above
             error.Exit => return it.exit_code,
+            // The output can't be written. A reader that stopped (`rite run x.rite | head`) is
+            // normal: end quietly with 141, as a shell reports a program SIGPIPE stopped.
+            error.WriteFailed => {
+                const why = if (out_fw.err) |x| x else if (err_fw.err) |x| x else return e;
+                if (why == error.BrokenPipe) return 141;
+                const text = switch (why) {
+                    error.NoSpaceLeft => "no space left on the device",
+                    error.DiskQuota => "the disk quota is used up",
+                    error.InputOutput => "an input/output error",
+                    error.AccessDenied, error.PermissionDenied => "permission denied",
+                    else => @errorName(why),
+                };
+                std.debug.print("rite: can't write the program's output: {s}\n", .{text});
+                return 1;
+            },
             else => return e,
         }
     };

@@ -65,6 +65,13 @@ pub fn itemValue(c: *Checker, e: *Expr, t: Id, what: []const u8) Id {
     return t;
 }
 
+/// `x.decode(...)` (`json.decode`, written with a module name): its type comes from its place.
+fn isDecodeCall(e: *const Expr) bool {
+    if (e.kind != .call) return false;
+    const callee = e.kind.call.callee;
+    return callee.kind == .field and callee.kind.field.obj.kind == .ident and std.mem.eql(u8, callee.kind.field.name, "decode");
+}
+
 pub fn checkExpr(c: *Checker, e: *Expr, want: ?Id) Id {
     const t = c.checkExprInner(e, want);
     e.ty = t;
@@ -315,25 +322,34 @@ pub fn checkExprInner(c: *Checker, e: *Expr, want: ?Id) Id {
             }
         },
         .default => |d| {
-            const lt = c.checkExpr(d.lhs, if (want) |w| c.types.fallible(w) catch null else null);
+            // `json.decode(s) ?? Config { ... }`: with no type from outside, the fallback's type
+            // says what to read, so the right side is checked first
+            var lw: ?Id = if (want) |w| c.types.fallible(w) catch null else null;
+            var rt_first: ?Id = null;
+            if (lw == null and isDecodeCall(d.lhs)) {
+                const rt0 = c.checkExpr(d.rhs, null);
+                rt_first = rt0;
+                if (rt0 != T.invalid and rt0 != T.never) lw = c.types.fallible(rt0) catch null;
+            }
+            const lt = c.checkExpr(d.lhs, lw);
             const inner: Id = switch (c.types.get(lt)) {
                 .optional => |o| o,
                 .fallible => |o| o,
                 .invalid => {
-                    _ = c.checkExpr(d.rhs, null);
+                    if (rt_first == null) _ = c.checkExpr(d.rhs, null);
                     return T.invalid;
                 },
                 .none_lit => {
                     c.err("E232", d.lhs.span, "write the right side directly", "`none ?? x` is just `x`", .{});
-                    return c.checkExpr(d.rhs, want);
+                    return rt_first orelse c.checkExpr(d.rhs, want);
                 },
                 else => {
-                    _ = c.checkExpr(d.rhs, null);
+                    if (rt_first == null) _ = c.checkExpr(d.rhs, null);
                     c.err("E232", e.span, "remove `?? ...`: the left side is never empty", "`??` needs an optional or a call that can fail on the left, but this is `{s}`", .{c.tname(lt)});
                     return lt;
                 },
             };
-            const rt = c.checkExpr(d.rhs, inner);
+            const rt = rt_first orelse c.checkExpr(d.rhs, inner);
             c.expectType(d.rhs, rt, inner, "the fallback after `??`");
             return inner;
         },

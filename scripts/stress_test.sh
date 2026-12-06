@@ -163,5 +163,20 @@ fn main()! {
 EOF2
 check json 5 120 0 "50000 user 49999"
 
+# a reader that stops early (`| head`) ends the program quietly (141, like SIGPIPE), and a full
+# disk is a plain message, not "a bug in rite"
+cat > "$d/pipe.rite" <<'EOF2'
+fn main() {
+    for i in 0..200000 {
+        print("line {i}")
+    }
+}
+EOF2
+"$rite" "$d/pipe.rite" 2>"$d/pipe.err" | head -1 > /dev/null
+codes=("${PIPESTATUS[@]}")
+if [[ ${codes[0]} == 141 && ! -s "$d/pipe.err" ]]; then pass=$((pass+1)); else echo "FAIL stress pipe: exit ${codes[0]}: $(head -c 200 "$d/pipe.err")"; fail=$((fail+1)); fi
+"$rite" "$d/pipe.rite" > /dev/full 2>"$d/full.err"; code=$?
+if [[ $code == 1 ]] && grep -q "no space left" "$d/full.err"; then pass=$((pass+1)); else echo "FAIL stress full: exit $code: $(head -c 200 "$d/full.err")"; fail=$((fail+1)); fi
+
 echo "stress: $pass passed, $fail failed"
 ((fail == 0))

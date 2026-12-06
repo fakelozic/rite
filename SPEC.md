@@ -51,8 +51,8 @@ fn greet(name: Str) {        # no `->`: returns nothing
 - **No shadowing:** a name can't be declared again while an outer one with that name is visible.
   Sibling blocks may reuse a name.
 - **Values are copied, never shared.** `let b = a`, passing `a` to a function and `for x in xs` all
-  work on copies, so changing one never changes another. (v0's interpreter really copies, and frees
-  little until a program ends; the planned VM copies only when something changes.)
+  work on copies, so changing one never changes another. (Under the hood a copy shares the value
+  until one side changes it; see "Exit codes" for how memory is freed.)
 - `let` means the value never changes, not even `xs.push(1)`. Use `var` for anything that changes:
   with `var xs = [1]` you may write `xs.push(2)` and `xs[0] = 5`; with `var p = ...`, `p.x = 3` and
   `p.tags.push("a")`.
@@ -413,7 +413,7 @@ A moment is an `Int` of Unix seconds (UTC).
 | Function | Gives | Notes |
 | --- | --- | --- |
 | `time.now()` | `Int` | seconds since 1970-01-01 UTC |
-| `time.now_ms()` | `Int` | milliseconds, for measuring how long something takes |
+| `time.now_ms()` | `Int` | milliseconds since 1970-01-01 UTC, for timing; it follows the system clock, so a clock change shifts it |
 | `time.iso(t)` | `Str` | `"2026-12-06T14:03:00Z"` (UTC) |
 | `time.local(t)` | `Str` | `"2026-12-06 19:33:00"` in the local time zone: `TZ` (a zone name like `Europe/Berlin`, a file, or a rule like `IST-5:30`), else `/etc/localtime`, else UTC |
 | `time.sleep(ms)` | nothing | negative stops the program |

@@ -1,0 +1,28 @@
+# A key may keep a copy of the list being sorted: the copy keeps the order it had, the list is
+# sorted. A key that also changes what holds the list (or replaces the list) stops the program.
+# expect-exit: 2
+# expect-err: a key changed what holds the list
+struct Saved {
+    rows: List[List[Int]]
+    fn save(var self, xs: List[Int], key: Int) -> Int {
+        self.rows.push(xs)
+        return key
+    }
+}
+struct Box {
+    items: List[Int]
+    fn wipe(var self) -> Int {
+        self.items = []
+        return 0
+    }
+}
+fn main() {
+    var xs = [3, 1, 2]
+    var saved = Saved { rows: [] }
+    xs.sort_by_key(|x| saved.save(xs, x))
+    print(xs)
+    print(saved.rows)
+    var b = Box { items: [3, 2, 1] }
+    b.items.sort_by_key(|x| x + b.wipe())
+    print(b.items)
+}

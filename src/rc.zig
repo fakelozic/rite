@@ -170,6 +170,11 @@ pub fn newErr(heap: Allocator, message: []const u8, kind: u8) Allocator.Error!Va
     return .{ .err = try newBox(V.Err, heap, .err, .{ .message = message, .kind = kind }) };
 }
 
+/// How many hold `v` (a box; immortal values give `immortal`, unboxed ones 1).
+pub fn refCount(v: Value) u32 {
+    return if (countOf(v)) |c| c.* else 1;
+}
+
 fn countOf(v: Value) ?*u32 {
     return switch (v) {
         .str => |s| if (s.ptr == emptyStr().ptr) null else &strHdr(s).rc,
@@ -297,8 +302,52 @@ fn destroy(comptime T: type, heap: Allocator, p: *const T) void {
 
 // ---------- copy-on-write ----------
 
+/// While `sort_by_key` computes its keys it watches the boxes on the way to the list it sorts:
+/// making one of them its place's own (`unique*`, the first step of every change) marks it in
+/// `watched_hit`. A held box has one more count meanwhile, so it can't be freed and a change
+/// copies it instead of touching it. Sorts inside a key stack their boxes on top.
+pub const max_watched = 256;
+pub var watched: [max_watched]Value = undefined;
+pub var watched_hit: [max_watched]bool = undefined;
+var watched_held: [max_watched]bool = undefined;
+pub var watched_len: usize = 0;
+
+/// Watch `v` (held: one more count until `unwatch`); false when the list is full.
+pub fn watch(v: Value, hold: bool) bool {
+    if (watched_len == max_watched) return false;
+    watched[watched_len] = if (hold) retain(v) else v;
+    watched_held[watched_len] = hold;
+    watched_hit[watched_len] = false;
+    watched_len += 1;
+    return true;
+}
+
+/// Stop watching the boxes from `base` on; true if any of them was changed meanwhile.
+pub fn unwatch(heap: Allocator, base: usize) bool {
+    var hit = false;
+    while (watched_len > base) {
+        watched_len -= 1;
+        hit = hit or watched_hit[watched_len];
+        if (watched_held[watched_len]) release(heap, watched[watched_len]);
+    }
+    return hit;
+}
+
+fn noteChange(box: *const anyopaque) void {
+    for (watched[0..watched_len], watched_hit[0..watched_len]) |w, *hit| {
+        const b: ?*const anyopaque = switch (w) {
+            .list => |x| x,
+            .map => |x| x,
+            .struct_ => |x| x,
+            else => null,
+        };
+        if (b == box) hit.* = true;
+    }
+}
+
 /// The list in place `p`, made its own first (copied if anything else holds it).
 pub fn uniqueList(heap: Allocator, p: *Value) Allocator.Error!*V.ListData {
+    if (watched_len > 0) noteChange(p.list);
     if (unique(p.*)) return p.list;
     const old = p.list;
     const n = try newListCap(heap, old.items.len);
@@ -309,6 +358,7 @@ pub fn uniqueList(heap: Allocator, p: *Value) Allocator.Error!*V.ListData {
 }
 
 pub fn uniqueMap(heap: Allocator, p: *Value) Allocator.Error!*V.MapData {
+    if (watched_len > 0) noteChange(p.map);
     if (unique(p.*)) return p.map;
     const old = p.map;
     const n = try newMap(heap);
@@ -323,6 +373,7 @@ pub fn uniqueMap(heap: Allocator, p: *Value) Allocator.Error!*V.MapData {
 }
 
 pub fn uniqueObj(heap: Allocator, p: *Value) Allocator.Error!*V.Obj {
+    if (watched_len > 0) noteChange(p.struct_);
     if (unique(p.*)) return p.struct_;
     const old = p.struct_;
     const o = try newObj(heap, old.ty, old.fields.len);
