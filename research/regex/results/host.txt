@@ -1,0 +1,44 @@
+rustc 1.100.1 (20ddd0171 2026-11-25)
+aho-corasick v1.1.3
+memchr v2.7.6
+memchr v2.7.6
+regex-automata v0.4.13
+aho-corasick v1.1.3 (*)
+memchr v2.7.6
+regex-syntax v0.8.8
+regex-syntax v0.8.8
+backend=pike stripped_elf_bytes=1203096
+backend=lazy stripped_elf_bytes=1244200
+fresh process per case/mode/backend; one warm-up before seven timed scans
+backend=pike case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=34569 cache_heap_bytes=512 scan_ns=[287028089, 302866393, 320091077, 283304145, 282661827, 283878878, 283891101]
+backend=pike case=rare-literal mode=none peak_rss_kib=17980
+backend=lazy case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=27685 cache_heap_bytes=1893 scan_ns=[21185015, 22262645, 22539089, 21537440, 21543333, 22866984, 22357482]
+backend=lazy case=rare-literal mode=none peak_rss_kib=18040
+backend=pike case=rare-literal mode=prefix lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=35896 cache_heap_bytes=512 scan_ns=[773018, 690111, 678891, 604072, 559318, 571090, 540022]
+backend=pike case=rare-literal mode=prefix peak_rss_kib=17968
+backend=lazy case=rare-literal mode=prefix lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=35763 cache_heap_bytes=1893 scan_ns=[662536, 575924, 588792, 585460, 596293, 582958, 662033]
+backend=lazy case=rare-literal mode=prefix peak_rss_kib=18020
+backend=pike case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=65621 cache_heap_bytes=2048 scan_ns=[284923957, 281478375, 288337896, 282415116, 282415179, 286071885, 284501063]
+backend=pike case=fields mode=none peak_rss_kib=17936
+backend=lazy case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=70723 cache_heap_bytes=27140 scan_ns=[21679571, 21513367, 21313426, 21266880, 21341322, 21318343, 21390316]
+backend=lazy case=fields mode=none peak_rss_kib=17972
+backend=pike case=fields mode=prefix lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=62233 cache_heap_bytes=2048 scan_ns=[26484505, 26270581, 26244978, 26424761, 26550391, 26283153, 26256623]
+backend=pike case=fields mode=prefix peak_rss_kib=18044
+backend=lazy case=fields mode=prefix lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=78942 cache_heap_bytes=27140 scan_ns=[2182195, 2125230, 2091878, 2050540, 2034250, 2064277, 2088864]
+backend=lazy case=fields mode=prefix peak_rss_kib=17948
+backend=pike case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=53852 cache_heap_bytes=2336 scan_ns=[274289778, 302773562, 272151922, 273822798, 279464047, 276360620, 282244226]
+backend=pike case=anchored mode=none peak_rss_kib=17948
+backend=lazy case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=74598 cache_heap_bytes=30375 scan_ns=[22406984, 22107910, 21635449, 21572128, 21363489, 21290301, 21329440]
+backend=lazy case=anchored mode=none peak_rss_kib=17984
+backend=pike case=anchored mode=prefix lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=55087 cache_heap_bytes=2336 scan_ns=[93942657, 93683414, 92786407, 90769173, 90623321, 90581487, 91516061]
+backend=pike case=anchored mode=prefix peak_rss_kib=18104
+backend=lazy case=anchored mode=prefix lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=66025 cache_heap_bytes=30375 scan_ns=[21066969, 21006473, 21015718, 21879603, 21792877, 21092940, 21062199]
+backend=lazy case=anchored mode=prefix peak_rss_kib=17884
+backend=pike case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=147027 cache_heap_bytes=2336 scan_ns=[405968613, 409317473, 406230617, 410835687, 410484249, 423462968, 412193055]
+backend=pike case=absent mode=none peak_rss_kib=18256
+backend=lazy case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=155486 cache_heap_bytes=14671 scan_ns=[21104962, 21789520, 21087381, 21437131, 21590382, 21170287, 21164844]
+backend=lazy case=absent mode=none peak_rss_kib=18324
+backend=pike case=absent mode=prefix lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=145957 cache_heap_bytes=2336 scan_ns=[286213322, 282219340, 283502403, 284468539, 284801800, 285458389, 283054718]
+backend=pike case=absent mode=prefix peak_rss_kib=18144
+backend=lazy case=absent mode=prefix lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=157212 cache_heap_bytes=14671 scan_ns=[11744160, 11773219, 11654275, 11657980, 11648947, 11732844, 11690831]
+backend=lazy case=absent mode=prefix peak_rss_kib=18184

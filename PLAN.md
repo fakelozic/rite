@@ -16,7 +16,7 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
   for plus). Claude is expected to be the heaviest user, so "what helps Claude most" decides ties.
 - **Platform (user decision):** Linux 7.0+ on x86_64 only, no libc. Reviewers noted the features used
   exist from 5.13-6.6; the 7.0+ floor is kept on purpose for simpler code with no fallbacks.
-- **Non-goals (for now):** GUI, web, package registry, C FFI, other OSes/CPUs, user generics,
+- **Non-goals (for now):** GUI, web, a central package registry, C FFI, other OSes/CPUs, user generics,
   classes/inheritance, async/await, a Go-style M:N scheduler (see section 6).
 
 ## 2. AI-first principles
@@ -277,9 +277,12 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
    **First code push after this gate.**
 2. **Complete the language** (user decision 2026-12-06, the next work after checkpoint 3): the
    rest of the library (`csv`, `regex`), permissions (`allow` effects, §7), the v0.1 language
-   additions (§3), packages (what this covers is still to decide: fetching other people's packages
-   is a non-goal in §1 and §10), raw strings, a dynamic `json.Value`, and the rest of 1b/2.
-   Gate: all 11 bench tasks plus held-out Linux tasks; escape tests pass; AI test ≥ Python baseline on
+   additions (§3), raw strings, a dynamic `json.Value`, thread pool concurrency (§6; user decision
+   2026-12-06: "yeah lets do multithreading"), and the rest of 1b/2. Packages: local `use` of files
+   and folders only for now; fetching other people's packages comes later, the Go way (user
+   2026-12-06: "i want the go way to do it no caro or npm too big fo me"), see §10.
+   Gate: all 11 bench tasks plus held-out Linux tasks; escape tests pass; `parallel for` over
+   commands scales with cores, no orphans after cancellation, deterministic-scheduler tests; AI test ≥ Python baseline on
    correct output within 3 repair rounds. No measurement or VM work before milestone 3 (the user:
    "spec freeze will be good point to measure not before").
 3. **"Spec freeze" point = the language is complete.** Nothing is actually frozen: breaking changes
@@ -301,10 +304,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
    Go as the stretch aim). The goal, in the user's words: "if we can't make it fastest while taking
    lowest resources not point in making".
 6. **Machine-code tier**, after the VM.
-7. **Thread pool concurrency** (§6; the user hasn't placed it in the new order, so it stays after the
-   VM). Gate: `parallel for` over commands scales with cores; no orphans after cancellation;
-   deterministic-scheduler tests.
-8. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
+7. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
 
 ## 10. Decisions log
 
@@ -354,7 +354,8 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   or the working directory), no config file, cycles are a check error. Built-in modules stay bare
   (`use fs`). Rejected: Go-style folder = package (unrelated scripts in one folder would join one
   package; you can't tell which file a name is in) and JS-style named imports (bare names hide where
-  they come from; renaming syntax). Packages from other people (fetching, versions) stay a non-goal.
+  they come from; renaming syntax). Packages from other people (fetching, versions): later, the Go
+  way (2026-12-06, see §9 milestone 2): no central registry or npm/cargo-style package manager.
 - Built (2026-12-06): library piece L1 (§7): `use fs`/`use env`/`use hash`, `ErrorKind` and
   `e.kind`, `eprint`, `exit`. The checker types module calls from a data table (`src/stdlib.zig`);
   `src/stdlib_run.zig` runs them with raw Linux syscalls, so each errno becomes a kind. Choices the
@@ -463,9 +464,10 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
     without cleanup. The flag is opt-in rather than `--no-open` changing behavior: a person running
     `rite --docs --no-open </dev/null` must not see it exit at once.
   Checked: every Opus repro re-run (f17 no longer crashes, f05/f11/f18 now right), the capped fuzzer
-  (13.2M requests, no crash), `lsp_test.sh` (4 new cases), `serve_test.sh`. Not run: the VS Code
-  e2e suites (Electron doesn't start under the 1.5 GB address-space cap the tests run with).
-- **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
+  (13.2M requests, no crash), `lsp_test.sh` (4 new cases), `serve_test.sh`. VS Code e2e (fake 7/7,
+  real 9/9) run under a 3 GB cgroup cap (`systemd-run --user --scope -p MemoryMax=3G`): Electron
+  doesn't start under `prlimit --as`, which caps address space, not RAM. Pushed as 487bfc9.
+- **Open, to settle when that part is built** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);
   closures (§3 says v0.1, but `sort_by_key` in v0 already takes one); `List[T?]` being an error.
@@ -473,7 +475,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
 ## 11. Working rules
 
 - Read the Zig knowledge bank before Zig work; add verified lessons after.
-- Plan changes are reviewed as text first; code review comes after.
+- Research first (`research/`, user rule 38): measure the options for a part before building it.
 - When Python bites during any work, add the issue to `notes/python-issues.md`.
 - Short steps: no single write over ~300 lines; a progress line every few minutes.
 - Test binaries run with core dumps off (`ulimit -c 0`).
