@@ -1,0 +1,12 @@
+# kernel=7.3.7-300.fc45.x86_64, libc=glibc 2.44
+# Python Python 3.15.2; Bun 1.4.5
+# Go go version go1.27.4 linux/amd64; Rust rustc 1.100.1 (20ddd0171 2026-11-25)
+# Width 1 samples are spawn+wait; larger-width samples are launches only.
+# Peak and resident KiB are /proc/self/status VmHWM and VmRSS.
+kind	parent_mib	n	width	method	trial	ns	peak_kib	resident_kib	p50_ns	p95_ns	check	detail
+launch	1024	1000	1	Bun	1	902483556	1052124	1051236	979006	1419983	1000	-
+launch	1024	1000	1	Bun	2	677261479	1052716	1051248	607284	1328480	1000	-
+launch	1024	1000	1	Bun	3	871799191	1052252	1051220	979291	1400019	1000	-
+launch	1024	1000	1000	Bun	1	82865246	1052908	1051220	76123	107324	1000	-
+launch	1024	1000	1000	Bun	2	83150220	1052916	1051220	75741	112120	1000	-
+launch	1024	1000	1000	Bun	3	83347048	1052884	1051232	76366	111499	1000	-

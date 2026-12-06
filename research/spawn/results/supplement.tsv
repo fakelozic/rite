@@ -1,0 +1,36 @@
+# kernel=7.3.7-300.fc45.x86_64, libc=glibc 2.44
+# Python Python 3.15.2; Bun 1.4.5
+# Go go version go1.27.4 linux/amd64; Rust rustc 1.100.1 (20ddd0171 2026-11-25)
+# Width 1 samples are spawn+wait; larger-width samples are launches only.
+# Peak and resident KiB are /proc/self/status VmHWM and VmRSS.
+kind	parent_mib	n	width	method	trial	ns	peak_kib	resident_kib	p50_ns	p95_ns	check	detail
+capture	0	1	1	Go/exact	1	60958244	105692	2444	-	-	104857600	-
+capture	0	1	1	Go/exact	2	61984715	105680	2444	-	-	104857600	-
+capture	0	1	1	Go/exact	3	62048488	105700	2444	-	-	104857600	-
+wait	2	1000	1	fork/epoll	1	330756741	2188	2048	312970	466647	1000	-
+wait	2	1000	1	clone3-pidfd/epoll	1	244403225	2124	2048	237090	307585	1000	-
+wait	2	1000	1	clone3-pidfd/epoll	2	239917198	2124	2048	232674	300202	1000	-
+wait	2	1000	1	fork/epoll	2	317345268	2188	2048	309613	403837	1000	-
+wait	2	1000	1	clone3-pidfd/epoll	3	300472006	2124	2048	247154	621564	1000	-
+wait	2	1000	1	fork/epoll	3	685040298	2188	2048	582082	1497727	1000	-
+wait	2	1000	1000	fork/epoll	1	87604668	2192	2048	61734	165933	1000	-
+wait	2	1000	1000	clone3-pidfd/epoll	1	64317439	2128	2048	59794	81467	1000	-
+wait	2	1000	1000	fork/epoll	2	54355300	2256	2048	50030	63115	1000	-
+wait	2	1000	1000	clone3-pidfd/epoll	2	63635329	2128	2048	59493	84702	1000	-
+wait	2	1000	1000	fork/epoll	3	58540867	2128	2048	51223	70897	1000	-
+wait	2	1000	1000	clone3-pidfd/epoll	3	67994090	2128	2048	62126	90834	1000	-
+wait-ready	2	1000	1000	waitpid	1	1156291	2244	2048	-	-	1000	-
+wait-ready	2	1000	1000	poll	1	2621423	2184	2048	-	-	1000	-
+wait-ready	2	1000	1000	epoll	1	3634668	2244	2048	-	-	1000	-
+wait-ready	2	1000	1000	waitid	1	1103970	2116	2048	-	-	1000	-
+wait-ready	2	1000	1000	pidfd	1	2609263	2244	2048	-	-	1000	-
+wait-ready	2	1000	1000	waitid	2	1121490	2180	2048	-	-	1000	-
+wait-ready	2	1000	1000	pidfd	2	2598841	2244	2048	-	-	1000	-
+wait-ready	2	1000	1000	epoll	2	3618299	2180	2048	-	-	1000	-
+wait-ready	2	1000	1000	poll	2	3237513	2184	2048	-	-	1000	-
+wait-ready	2	1000	1000	waitpid	2	1061134	2180	2048	-	-	1000	-
+wait-ready	2	1000	1000	waitid	3	1103126	2244	2048	-	-	1000	-
+wait-ready	2	1000	1000	pidfd	3	2742804	2180	2048	-	-	1000	-
+wait-ready	2	1000	1000	waitpid	3	1184046	2180	2048	-	-	1000	-
+wait-ready	2	1000	1000	poll	3	2621516	2248	2048	-	-	1000	-
+wait-ready	2	1000	1000	epoll	3	3676868	2116	2048	-	-	1000	-
