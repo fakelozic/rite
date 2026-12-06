@@ -41,4 +41,16 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const docgen_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("tools/docgen/md_test.zig"), .target = b.graph.host }) });
     test_step.dependOn(&b.addRunArtifact(docgen_tests).step);
+    // the editor's crash guard: parse + analyze every prefix of every example (tools/prefix_test.zig)
+    const prefix_tests = b.addTest(.{ .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/prefix_test.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "rite", .module = core }},
+    }) });
+    const prefix_run = b.addRunArtifact(prefix_tests);
+    prefix_run.setCwd(b.path("."));
+    // it reads tests/cases and docs, which the build system doesn't track
+    prefix_run.has_side_effects = true;
+    test_step.dependOn(&prefix_run.step);
 }

@@ -42,6 +42,18 @@ if MODE == "rand":
                 i = random.randint(0, len(t))
                 t = t[:i] + random.choice(snips) + t[i:]
             inputs.add(t)
+# deep nesting and long chains: the parser's limit (E033) must stop them before the stack runs out
+for pre, op, mid, cl, post in [
+    ("fn main() {\n    let x = ", "(", "1", ")", "\n}\n"), ("fn main() {\n    let x = ", "[", "1", "]", "\n}\n"),
+    ("fn main() {\n", "if true {\n", "print(1)\n", "}\n", "}\n"), ("fn main() {\n", "{\n", "", "}\n", "}\n"),
+    ("fn main() {\n    print(", "not ", "true", "", ")\n}\n"), ("fn main() {\n    print(", "-", "1", "", ")\n}\n"),
+    ("fn main() {\n    print(1", " + 1", "", "", ")\n}\n"), ("fn main() {\n    print(s", ".trim()", "", "", ")\n}\n"),
+    ("fn main() {\n    print(a", " ?? a", "", "", ")\n}\n"), ("fn main() {\n    let f = ", "|x| ", "x", "", "\n}\n"),
+    ("fn main() {\n    if x == 0 {\n    }", " else if x == 1 {\n    }", "", "", "\n}\n"),
+    ("fn f(x: ", "List[", "Int", "]", ") {\n}\n"), ("fn main() {\n    print(\"", "{\"", "x", "\"}", "\")\n}\n"),
+]:
+    for n in (255, 256, 257, 20000):
+        inputs.add(pre + op * n + mid + cl * n + post)
 inputs = sorted(inputs)
 print(len(srcs), "programs,", len(inputs), "inputs", flush=True)
 def run(args):

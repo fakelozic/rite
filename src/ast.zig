@@ -211,6 +211,9 @@ pub const FnDecl = struct {
     locals: u32 = 0,
     /// index in the checker's function table
     id: u32 = 0,
+    /// Editor recovery only (`parser.parseRecover`): the signature parsed but the body didn't, so
+    /// `body` is empty. The checker types calls to it from the signature and skips the body.
+    broken: bool = false,
 };
 
 /// `decl_span`: the name to the end of the type
@@ -227,6 +230,17 @@ pub const EnumDecl = struct { name: []const u8, span: Span, decl_span: Span, var
 
 pub const Allow = struct { kind: []const u8, target: []const u8, span: Span };
 
+/// Editor recovery only (`parser.parseRecover`): a top-level declaration that didn't parse.
+/// `span` is the name when it was read (else the first token), `decl_span` runs from the first
+/// token to the last one before the next declaration. The checker treats `name` as declared but
+/// of unknown type, so uses of it give no further errors.
+pub const Broken = struct {
+    kind: enum { func, struct_, enum_, const_, other },
+    name: ?[]const u8,
+    span: Span,
+    decl_span: Span,
+};
+
 pub const Decl = union(enum) {
     func: *FnDecl,
     struct_: *StructDecl,
@@ -235,6 +249,8 @@ pub const Decl = union(enum) {
     const_: struct { name: []const u8, span: Span, decl_span: Span, value: *Expr },
     use: struct { names: [][]const u8, span: Span },
     allow: Allow,
+    /// only from `parser.parseRecover`, never from `parser.parse`
+    broken: Broken,
 };
 
 pub const Program = struct {

@@ -72,6 +72,9 @@ pub const Checker = struct {
     diags_src: []const u8 = "",
     /// unknown names already reported, so a misspelled name gives one error, not one per use
     unknown_seen: std.StringHashMapUnmanaged(void) = .empty,
+    /// names of declarations that didn't parse (`ast.Decl.broken`, editor recovery only): a use
+    /// of one has an unknown type and gives no error, since the syntax error already said why
+    broken: std.StringHashMapUnmanaged(void) = .empty,
 
     fn err(c: *Checker, code: []const u8, s: Span, fix: ?[]const u8, comptime fmt: []const u8, args: anytype) void {
         c.diags.addHint(code, s, fix, fmt, args);
@@ -100,6 +103,10 @@ pub const Checker = struct {
         // passes never mistake it for the type that owns the name
         const dup_type = try c.arena.alloc(bool, prog.decls.len);
         @memset(dup_type, false);
+        for (prog.decls) |d| switch (d) {
+            .broken => |b| if (b.name) |n| try c.broken.put(c.arena, n, {}),
+            else => {},
+        };
         // 1. type names
         for (prog.decls, 0..) |d, di| switch (d) {
             .struct_ => |s| {
@@ -261,6 +268,7 @@ pub const Checker = struct {
                 if (std.mem.eql(u8, n, "Bool")) return T.bool_;
                 if (std.mem.eql(u8, n, "Str")) return T.str;
                 if (c.type_by_name.get(n)) |id| return id;
+                if (c.broken.contains(n)) return T.invalid;
                 if (std.mem.eql(u8, n, "List") or std.mem.eql(u8, n, "Map")) {
                     c.err("E110", te.span, c.hint("write `{s}[...]` with the element type", .{n}), "`{s}` needs type parameters", .{n});
                     return T.invalid;
@@ -269,7 +277,7 @@ pub const Checker = struct {
                 if (py) |p| {
                     c.err("E110", te.span, c.hint("write `{s}`", .{p}), "unknown type `{s}`", .{n});
                 } else {
-                    c.err("E110", te.span, c.suggest(n, typeCandidates(c)), "unknown type `{s}`", .{n});
+                    c.err("E110", te.span, c.suggest(n, typeCandidates(c)) orelse c.typeFix(), "unknown type `{s}`", .{n});
                 }
                 return T.invalid;
             },
@@ -370,7 +378,8 @@ pub const Checker = struct {
         for (f.decl.params, 0..) |*p, i| p.slot = c.declare(p.name, p.span, f.params[i], .param);
         c.checkBlockNoScope(f.decl.body);
         c.popScope();
-        if (f.ret != T.unit and !blockExits(f.decl.body)) {
+        // a body that didn't parse (editor recovery) is empty: nothing to say about its returns
+        if (f.ret != T.unit and !f.decl.broken and !blockExits(f.decl.body)) {
             c.err("E130", f.decl.span, c.hint("end every path with `return <{s}>`", .{c.tname(f.ret)}), "function `{s}` can reach its end without returning a value", .{f.decl.name});
         }
         f.decl.locals = c.next_slot;
@@ -552,6 +561,9 @@ pub const Checker = struct {
                 } else if (c.const_by_name.get(name) != null) {
                     c.err("E160", target.span, "use a `var` inside the function", "`{s}` is a constant and can't be changed", .{name});
                     return;
+                } else if (c.broken.contains(name)) {
+                    _ = c.checkExpr(value, null);
+                    return;
                 } else {
                     c.err("E161", target.span, c.hint("declare it first: `var {s} = ...`", .{name}), "`{s}` isn't declared", .{name});
                     // declare it as if `var` had been written, so later uses don't repeat the error
@@ -678,7 +690,7 @@ pub const Checker = struct {
                                 }
                                 for (v.binds, 0..) |*b, j| b.slot = c.declare(b.name, b.span, if (j < fields.len) fields[j] else T.invalid, .bind);
                             } else {
-                                c.err("E182", arm.pattern.span, c.suggest(v.name, variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, v.name });
+                                c.err("E182", arm.pattern.span, c.suggest(v.name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, v.name });
                             }
                         },
                         else => c.err("E183", arm.pattern.span, "use a pattern of the value's type: variants for an enum, numbers for an Int, strings for a Str", "this pattern doesn't fit a `{s}`", .{info.name}),
@@ -892,6 +904,7 @@ pub const Checker = struct {
                     c.err("E212", e.span, "build a value of it: `Name { field: ... }` for a struct, `Name.variant` for an enum", "`{s}` is a type, not a value", .{name});
                     return T.invalid;
                 }
+                if (c.broken.contains(name)) return T.invalid;
                 c.unknownName(name, e.span);
                 return T.invalid;
             },
@@ -1108,7 +1121,7 @@ pub const Checker = struct {
             },
             .struct_lit => |sl| {
                 const sid = c.type_by_name.get(sl.name) orelse {
-                    c.err("E240", e.span, c.suggest(sl.name, typeCandidates(c)), "unknown struct `{s}`", .{sl.name});
+                    if (!c.broken.contains(sl.name)) c.err("E240", e.span, c.suggest(sl.name, typeCandidates(c)) orelse c.typeFix(), "unknown struct `{s}`", .{sl.name});
                     for (sl.fields) |f| _ = c.checkExpr(f.value, null);
                     return T.invalid;
                 };
@@ -1197,7 +1210,7 @@ pub const Checker = struct {
                     .enum_ => |ei| {
                         const info = c.types.enums.items[ei];
                         const vi = variantIndex(info, name) orelse {
-                            c.err("E182", name_span, c.suggest(name, variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, name });
+                            c.err("E182", name_span, c.suggest(name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, name });
                             return T.invalid;
                         };
                         if (info.variants[vi].field_types.len > 0) {
@@ -1326,7 +1339,9 @@ pub const Checker = struct {
                     for (args) |a| _ = c.checkExpr(a, null);
                     return T.invalid;
                 }
-                if (builtinFreeHint(name)) |h| {
+                if (c.broken.contains(name)) {
+                    // declared, but didn't parse: the syntax error already covers it
+                } else if (builtinFreeHint(name)) |h| {
                     c.err("E274", callee.span, h, "rite has no `{s}(...)` function", .{name});
                 } else {
                     c.unknownName(name, callee.span);
@@ -1341,7 +1356,7 @@ pub const Checker = struct {
                         if (c.types.get(tid) == .enum_) {
                             const info = c.types.enums.items[c.types.get(tid).enum_];
                             const vi = variantIndex(info, f.name) orelse {
-                                c.err("E182", f.name_span, c.suggest(f.name, variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, f.name });
+                                c.err("E182", f.name_span, c.suggest(f.name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, f.name });
                                 for (args) |a| _ = c.checkExpr(a, null);
                                 return T.invalid;
                             };
@@ -1538,6 +1553,14 @@ pub const Checker = struct {
         const all = [_][]const u8{ "len", "upper_ascii", "lower_ascii", "trim", "starts_with", "ends_with", "contains", "find", "split", "lines", "replace", "to_int", "to_float", "push", "pop", "first", "last", "sort", "sort_by_key", "reverse", "join", "get", "has", "remove", "keys", "values" };
         for (all) |m| if (c.methodSig(recv, m) != null) names.append(c.arena, m) catch {};
         return c.suggest(name, names.items);
+    }
+
+    /// The fix for an unknown type name when no declared one is close.
+    fn typeFix(c: *Checker) ?[]const u8 {
+        var names: std.ArrayList(u8) = .empty;
+        var it = c.type_by_name.keyIterator();
+        while (it.next()) |k| names.print(c.arena, ", `{s}`", .{k.*}) catch return null;
+        return c.hint("use one of `Int`, `Float`, `Bool`, `Str`, `List[T]`, `Map[K, V]`{s}, or declare it with `struct` or `enum`", .{names.items});
     }
 
     /// "its fields are: `a`, `b`" (or "it has no fields"), for a fix when nothing is close

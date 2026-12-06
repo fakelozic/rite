@@ -118,6 +118,19 @@ pub const Result = struct {
 
 /// Tokenize all of `src`. On a lexical error, `err` is set and tokens end with `eof` at that point.
 pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) !Result {
+    return tokenizeOpts(gpa, src, .{});
+}
+
+pub const Options = struct {
+    /// Editor mode (`parser.parseRecover`): `fn`, `struct`, `enum`, `const`, `use` or `allow` at
+    /// the start of a line closes every open `(` and `[`, so a `(` left open while typing doesn't
+    /// swallow the newlines of the rest of the file. None of these keywords can appear inside
+    /// `(`/`[` in a valid program, and the parser fails at or before such a keyword anyway, so
+    /// the first error is the same as without this.
+    editor: bool = false,
+};
+
+pub fn tokenizeOpts(gpa: std.mem.Allocator, src: []const u8, opts: Options) !Result {
     var list: std.ArrayList(Token) = .empty;
     errdefer list.deinit(gpa);
     // Depth of ( and [ only: inside them newlines never end anything. `{` is a block or a map
@@ -155,6 +168,10 @@ pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) !Result {
         if (isIdentStart(c)) {
             while (i < n and isIdentChar(src[i])) i += 1;
             tag = keywords.get(src[start..i]) orelse .ident;
+            if (opts.editor and (start == 0 or src[start - 1] == '\n')) switch (tag) {
+                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow => depth = 0,
+                else => {},
+            };
         } else if (std.ascii.isDigit(c)) {
             tag = .int;
             if (c == '0' and i + 1 < n and (src[i + 1] == 'x' or src[i + 1] == 'X')) {

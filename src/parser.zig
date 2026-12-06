@@ -1,5 +1,10 @@
 //! Recursive-descent parser with precedence climbing for expressions. Stops at the first syntax
 //! error (the checker, by contrast, reports every problem it finds).
+//!
+//! `parseRecover` is the editor's entry: on a syntax error it skips to the next top-level
+//! declaration and goes on, so the declarations that did parse can still be checked. It still
+//! reports only the first error (one mistake, one error), and that error is always the one
+//! `parse` would report for the same text.
 
 const std = @import("std");
 const ast = @import("ast.zig");
@@ -14,6 +19,13 @@ const Stmt = ast.Stmt;
 
 pub const ParseError = error{ Syntax, OutOfMemory };
 
+/// How deep expressions, blocks and types may nest (E033). Every step that makes the tree one
+/// level deeper counts: a `(`, a block, an `if`, a type parameter, and each operator, call, `.`,
+/// index or `?` in a chain like `a + b + c`. The checker and interpreter walk the tree
+/// recursively, so this keeps them, and the parser itself, far from the end of the stack on any
+/// input (an editor checks whatever text is in the buffer).
+pub const max_nesting = 256;
+
 pub const Parser = struct {
     arena: std.mem.Allocator,
     src: []const u8,
@@ -22,6 +34,14 @@ pub const Parser = struct {
     diags: *diag.List,
     /// `Name {` is a struct literal except in `if`/`while`/`for`/`match` headers, where `{` opens the body.
     no_struct_lit: bool = false,
+    /// current nesting (see `max_nesting`)
+    depth: u32 = 0,
+    /// editor mode (`parseRecover`): a declaration that fails becomes a stub and parsing goes on
+    recover: bool = false,
+    /// set after the first error in editor mode: later failures add no diagnostics
+    silent: bool = false,
+    /// editor mode: a function whose signature parsed but whose body didn't (kept as its stub)
+    sig_fn: ?*ast.FnDecl = null,
 
     // ---------- token helpers ----------
 
@@ -89,8 +109,16 @@ pub const Parser = struct {
     }
 
     fn fail(p: *Parser, code: []const u8, s: Span, hint: ?[]const u8, comptime fmt: []const u8, args: anytype) ParseError {
-        p.diags.addHint(code, s, hint, fmt, args);
+        if (!p.silent) p.diags.addHint(code, s, hint, fmt, args);
         return error.Syntax;
+    }
+
+    /// Go one level deeper (see `max_nesting`); pair every successful call with `p.depth -= 1`.
+    fn enter(p: *Parser) ParseError!void {
+        if (p.depth >= max_nesting) {
+            return p.fail("E033", span(p.tok()), "split it up: put the inner part in a `let` or its own function (a long `else if` chain reads better as a `match`)", "this is nested too deeply (more than {d} levels)", .{max_nesting});
+        }
+        p.depth += 1;
     }
 
     fn expect(p: *Parser, tag: Tag, what: []const u8) ParseError!Token {
@@ -133,10 +161,76 @@ pub const Parser = struct {
         var decls: std.ArrayList(ast.Decl) = .empty;
         p.skipNewlines();
         while (p.peek() != .eof) {
-            try decls.append(p.arena, try p.parseDecl());
+            if (!p.recover) {
+                try decls.append(p.arena, try p.parseDecl());
+                p.skipNewlines();
+                continue;
+            }
+            const start = p.pos;
+            p.sig_fn = null;
+            p.depth = 0;
+            p.no_struct_lit = false;
+            const d = p.parseDecl() catch |e| switch (e) {
+                error.OutOfMemory => return e,
+                error.Syntax => blk: {
+                    p.silent = true;
+                    p.pos = p.syncPoint(start);
+                    break :blk try p.stub(start);
+                },
+            };
+            try decls.append(p.arena, d);
             p.skipNewlines();
         }
         return .{ .decls = try decls.toOwnedSlice(p.arena) };
+    }
+
+    /// Editor mode: where to go on after a declaration starting at token `start` failed: the next
+    /// `fn`, `struct`, `enum`, `const`, `use` or `allow` at the very start of a line (top-level
+    /// code isn't indented, methods are), or the end of the file.
+    fn syncPoint(p: *Parser, start: u32) u32 {
+        const last: u32 = @intCast(p.tokens.len - 1); // eof
+        var i = start + 1;
+        while (i < last) : (i += 1) {
+            const t = p.tokens[i];
+            switch (t.tag) {
+                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow => {
+                    if (t.start == 0 or p.src[t.start - 1] == '\n') return i;
+                },
+                else => {},
+            }
+        }
+        return last;
+    }
+
+    /// Editor mode: the stub for the declaration from token `start` up to `p.pos` (the sync point).
+    /// A function whose signature parsed keeps it (with an empty body); anything else keeps only
+    /// its name, when the name was read.
+    fn stub(p: *Parser, start: u32) ParseError!ast.Decl {
+        const first = p.tokens[start];
+        var end = p.pos;
+        while (end > start + 1 and p.tokens[end - 1].tag == .newline) end -= 1;
+        const decl_span = span(first).to(span(p.tokens[end - 1]));
+        if (first.tag == .kw_fn) if (p.sig_fn) |f| {
+            f.decl_span = decl_span;
+            return .{ .func = f };
+        };
+        const name_tok = p.tokens[start + 1];
+        const named = name_tok.tag == .ident and switch (first.tag) {
+            .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_let, .kw_var => true,
+            else => false,
+        };
+        return .{ .broken = .{
+            .kind = switch (first.tag) {
+                .kw_fn => .func,
+                .kw_struct => .struct_,
+                .kw_enum => .enum_,
+                .kw_const, .kw_let, .kw_var => .const_,
+                else => .other,
+            },
+            .name = if (named) p.text(name_tok) else null,
+            .span = if (named) span(name_tok) else span(first),
+            .decl_span = decl_span,
+        } };
     }
 
     fn parseDecl(p: *Parser) ParseError!ast.Decl {
@@ -185,6 +279,8 @@ pub const Parser = struct {
     }
 
     fn parseType(p: *Parser) ParseError!*ast.TypeExpr {
+        try p.enter();
+        defer p.depth -= 1;
         const name_tok = try p.expectIdent("a type");
         var te = try p.create(ast.TypeExpr, .{ .span = span(name_tok), .kind = .{ .name = p.text(name_tok) } });
         if (p.peek() == .l_bracket) {
@@ -253,7 +349,22 @@ pub const Parser = struct {
         } else if (p.peek() == .colon) {
             return p.fail("E011", span(p.tok()), "write `-> Type`", "the return type comes after `->`", .{});
         }
-        const body = try p.parseBlock();
+        const body_at = p.tok();
+        const body = p.parseBlock() catch |e| {
+            if (e == error.Syntax and p.recover) p.sig_fn = try p.create(ast.FnDecl, .{
+                .name = p.text(name),
+                .span = span(name),
+                .decl_span = span(kw).to(span(body_at)),
+                .params = try params.toOwnedSlice(p.arena),
+                .has_self = has_self,
+                .self_mutable = self_mutable,
+                .ret = ret,
+                .fallible = fallible,
+                .body = .{ .stmts = &.{}, .span = span(body_at) },
+                .broken = true,
+            });
+            return e;
+        };
         return p.create(ast.FnDecl, .{
             .name = p.text(name),
             .span = span(name),
@@ -328,6 +439,8 @@ pub const Parser = struct {
     // ---------- statements ----------
 
     fn parseBlock(p: *Parser) ParseError!ast.Block {
+        try p.enter();
+        defer p.depth -= 1;
         const open = try p.expect(.l_brace, "to open the block");
         var stmts: std.ArrayList(*Stmt) = .empty;
         p.skipNewlines();
@@ -430,6 +543,9 @@ pub const Parser = struct {
     }
 
     fn parseIf(p: *Parser) ParseError!*Stmt {
+        // counted on top of its blocks: an `else if` chain nests one `if` inside the last `else`
+        try p.enter();
+        defer p.depth -= 1;
         const t = p.advance();
         if (p.peek() == .kw_let) {
             _ = p.advance();
@@ -621,6 +737,8 @@ pub const Parser = struct {
     // ---------- expressions ----------
 
     pub fn parseExpr(p: *Parser) ParseError!*Expr {
+        try p.enter();
+        defer p.depth -= 1;
         return p.parseDefault();
     }
 
@@ -628,6 +746,8 @@ pub const Parser = struct {
         const lhs = try p.parseOr();
         if (p.peek() == .question_question) {
             _ = p.advance();
+            try p.enter();
+            defer p.depth -= 1;
             const rhs = try p.parseDefault(); // right-associative
             return p.newExpr(lhs.span.to(rhs.span), .{ .default = .{ .lhs = lhs, .rhs = rhs } });
         }
@@ -636,7 +756,10 @@ pub const Parser = struct {
 
     fn parseOr(p: *Parser) ParseError!*Expr {
         var lhs = try p.parseAnd();
+        const base = p.depth;
+        defer p.depth = base;
         while (p.peek() == .kw_or) {
+            try p.enter();
             _ = p.advance();
             const rhs = try p.parseAnd();
             lhs = try p.newExpr(lhs.span.to(rhs.span), .{ .binary = .{ .op = .@"or", .lhs = lhs, .rhs = rhs } });
@@ -646,7 +769,10 @@ pub const Parser = struct {
 
     fn parseAnd(p: *Parser) ParseError!*Expr {
         var lhs = try p.parseNot();
+        const base = p.depth;
+        defer p.depth = base;
         while (p.peek() == .kw_and) {
+            try p.enter();
             _ = p.advance();
             const rhs = try p.parseNot();
             lhs = try p.newExpr(lhs.span.to(rhs.span), .{ .binary = .{ .op = .@"and", .lhs = lhs, .rhs = rhs } });
@@ -656,6 +782,8 @@ pub const Parser = struct {
 
     fn parseNot(p: *Parser) ParseError!*Expr {
         if (p.peek() == .kw_not) {
+            try p.enter();
+            defer p.depth -= 1;
             const t = p.advance();
             const operand = try p.parseNot();
             return p.newExpr(span(t).to(operand.span), .{ .unary = .{ .op = .not, .operand = operand } });
@@ -692,12 +820,15 @@ pub const Parser = struct {
 
     fn parseAdd(p: *Parser) ParseError!*Expr {
         var lhs = try p.parseMul();
+        const base = p.depth;
+        defer p.depth = base;
         while (true) {
             const op: ast.BinOp = switch (p.peek()) {
                 .plus => .add,
                 .minus => .sub,
                 else => return lhs,
             };
+            try p.enter();
             _ = p.advance();
             const rhs = try p.parseMul();
             lhs = try p.newExpr(lhs.span.to(rhs.span), .{ .binary = .{ .op = op, .lhs = lhs, .rhs = rhs } });
@@ -706,6 +837,8 @@ pub const Parser = struct {
 
     fn parseMul(p: *Parser) ParseError!*Expr {
         var lhs = try p.parseUnary();
+        const base = p.depth;
+        defer p.depth = base;
         while (true) {
             const op: ast.BinOp = switch (p.peek()) {
                 .star => .mul,
@@ -714,6 +847,7 @@ pub const Parser = struct {
                 .slash_slash => return p.fail("E031", span(p.tok()), "write `a / b`: on two Ints `/` already gives a whole number (`7 / 2 == 3`)", "rite has no `//`", .{}),
                 else => return lhs,
             };
+            try p.enter();
             _ = p.advance();
             const rhs = try p.parseUnary();
             lhs = try p.newExpr(lhs.span.to(rhs.span), .{ .binary = .{ .op = op, .lhs = lhs, .rhs = rhs } });
@@ -731,6 +865,8 @@ pub const Parser = struct {
                     return p.newExpr(span(t).to(span(digits)), .{ .int = std.math.minInt(i64) });
                 }
             }
+            try p.enter();
+            defer p.depth -= 1;
             const operand = try p.parseUnary();
             // fold `-<literal>` into one literal
             switch (operand.kind) {
@@ -749,7 +885,10 @@ pub const Parser = struct {
 
     fn parsePostfix(p: *Parser) ParseError!*Expr {
         var e = try p.parsePrimary();
+        const base = p.depth;
+        defer p.depth = base;
         while (true) {
+            if (isPostfixTag(p.peek())) try p.enter();
             switch (p.peek()) {
                 .l_paren => {
                     _ = p.advance();
@@ -1046,7 +1185,7 @@ pub const Parser = struct {
             if (tk.tag == .newline) continue;
             try toks.append(p.arena, .{ .tag = tk.tag, .start = tk.start + start, .end = tk.end + start });
         }
-        var sub: Parser = .{ .arena = p.arena, .src = p.src, .tokens = toks.items, .diags = p.diags };
+        var sub: Parser = .{ .arena = p.arena, .src = p.src, .tokens = toks.items, .diags = p.diags, .depth = p.depth, .recover = p.recover, .silent = p.silent };
         const e = try sub.parseExpr();
         if (sub.peek() != .eof) {
             return p.fail("E029", span(sub.tok()), "put one expression inside `{...}`; for literal braces write `{{` and `}}`", "unexpected {s} inside `{{...}}`", .{describe(sub.peek())});
@@ -1071,6 +1210,56 @@ pub fn parse(arena: std.mem.Allocator, src: []const u8, diags: *diag.List) Parse
     }
     var p: Parser = .{ .arena = arena, .src = src, .tokens = r.tokens, .diags = diags };
     return p.parseProgram();
+}
+
+/// The editor's parse: never fails on bad input. Gives every declaration that parsed, plus a stub
+/// (`ast.Decl.broken`, or a `FnDecl` with `broken = true` when the signature parsed) for each one
+/// that didn't. At most one diagnostic is added, and it is exactly what `parse` would report.
+///
+/// Lexer errors: the lexer stops at a bad character (or an unclosed string). Its error is the one
+/// reported, as in `parse`; the parser then sees the tokens before it, an `invalid` token where it
+/// stopped (so the declaration around it breaks there instead of running into the next one), and
+/// the tokens from the next line that starts a top-level declaration, lexed again from there.
+pub fn parseRecover(arena: std.mem.Allocator, src: []const u8, diags: *diag.List) error{OutOfMemory}!ast.Program {
+    var toks: std.ArrayList(Token) = .empty;
+    var lex_failed = false;
+    var off: u32 = 0;
+    while (true) {
+        const r = try lexer.tokenizeOpts(arena, src[off..], .{ .editor = true });
+        for (r.tokens[0 .. r.tokens.len - 1]) |t| {
+            try toks.append(arena, .{ .tag = t.tag, .start = t.start + off, .end = t.end + off });
+        }
+        const e = r.err orelse break;
+        const at = off + e.pos;
+        if (!lex_failed) diags.addHint("E000", .{ .start = at, .end = at + 1 }, e.fix, "{s}", .{e.message});
+        lex_failed = true;
+        try toks.append(arena, .{ .tag = .invalid, .start = at, .end = @min(at + 1, @as(u32, @intCast(src.len))) });
+        off = nextDeclLine(src, at) orelse break;
+    }
+    const n: u32 = @intCast(src.len);
+    try toks.append(arena, .{ .tag = .eof, .start = n, .end = n });
+    var p: Parser = .{ .arena = arena, .src = src, .tokens = toks.items, .diags = diags, .recover = true, .silent = lex_failed };
+    return p.parseProgram() catch |e| switch (e) {
+        error.OutOfMemory => error.OutOfMemory,
+        error.Syntax => unreachable, // editor mode turns every syntax error into a stub
+    };
+}
+
+/// The start of the first line after `pos` that begins with a top-level keyword, if any.
+fn nextDeclLine(src: []const u8, pos: u32) ?u32 {
+    const starts = [_][]const u8{ "fn", "struct", "enum", "const", "use", "allow" };
+    var i: usize = pos;
+    while (std.mem.findScalarPos(u8, src, i, '\n')) |nl| {
+        i = nl + 1;
+        for (starts) |kw| {
+            if (std.mem.startsWith(u8, src[i..], kw) and (i + kw.len == src.len or !isIdentByte(src[i + kw.len]))) return @intCast(i);
+        }
+    }
+    return null;
+}
+
+fn isIdentByte(c: u8) bool {
+    return std.ascii.isAlphanumeric(c) or c == '_';
 }
 
 // ---------- tests ----------
@@ -1227,4 +1416,144 @@ test "i64's minimum can be written" {
     try parseErr("const A = 9223372036854775808\n", "E025");
     try parseErr("const A = --9223372036854775808\n", "E025");
     try parseErr("const A = -9223372036854775809\n", "E025");
+}
+
+/// `parseRecover` must give exactly the diagnostic `parse` gives (or none when `parse` succeeds).
+fn expectSameFirstError(src: []const u8) !void {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var d1: diag.List = .{ .gpa = arena };
+    var d2: diag.List = .{ .gpa = arena };
+    const ok = if (parse(arena, src, &d1)) |_| true else |_| false;
+    _ = try parseRecover(arena, src, &d2);
+    try std.testing.expectEqual(d1.items.items.len, d2.items.items.len);
+    try std.testing.expectEqual(ok, d2.items.items.len == 0);
+    if (!ok) {
+        const a = d1.items.items[0];
+        const b = d2.items.items[0];
+        try std.testing.expectEqualStrings(a.code, b.code);
+        try std.testing.expectEqualStrings(a.message, b.message);
+        try std.testing.expectEqual(a.span, b.span);
+    }
+}
+
+test "parseRecover: skips a broken declaration and keeps the rest" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const src =
+        \\let top = 1
+        \\fn a(n: Int) -> Int {
+        \\    let x = (n +
+        \\}
+        \\fn b() -> Int {
+        \\    return 1
+        \\}
+        \\struct P {
+        \\    x: Int
+        \\    y Int
+        \\    fn m(self) {
+        \\    }
+        \\}
+        \\fn main() {
+        \\    print(b())
+        \\}
+        \\
+    ;
+    var diags: diag.List = .{ .gpa = arena };
+    const prog = try parseRecover(arena, src, &diags);
+    const t = std.testing;
+    try t.expectEqual(@as(usize, 1), diags.items.items.len);
+    try t.expectEqual(@as(usize, 5), prog.decls.len);
+    // `let` at the top level is an error (E005, the one reported) but keeps its name
+    try t.expectEqualStrings("E005", diags.items.items[0].code);
+    try t.expectEqualStrings("top", prog.decls[0].broken.name.?);
+    // the signature parsed, so `a` keeps it, with an empty body
+    const a = prog.decls[1].func;
+    try t.expect(a.broken);
+    try t.expectEqualStrings("a", a.name);
+    try t.expectEqual(@as(usize, 1), a.params.len);
+    try t.expectEqual(@as(usize, 0), a.body.stmts.len);
+    try t.expectEqualStrings("fn a(n: Int) -> Int {\n    let x = (n +\n}", src[a.decl_span.start..a.decl_span.end]);
+    try t.expectEqualStrings("b", prog.decls[2].func.name);
+    try t.expect(!prog.decls[2].func.broken);
+    // a struct keeps only its name; the method inside it is not a sync point (it's indented)
+    const p = prog.decls[3].broken;
+    try t.expectEqual(.struct_, p.kind);
+    try t.expectEqualStrings("P", p.name.?);
+    try t.expectEqualStrings("P", src[p.span.start..p.span.end]);
+    try t.expect(std.mem.endsWith(u8, src[p.decl_span.start..p.decl_span.end], "    }\n}"));
+    try t.expectEqualStrings("main", prog.decls[4].func.name);
+    // the first error is the one `parse` reports
+    try expectSameFirstError(src);
+}
+
+test "parseRecover: the first error is always the one `parse` reports" {
+    const cases = [_][]const u8{
+        "fn main() {\n    print(1)\n}\n",
+        "",
+        "fn",
+        "fn main(",
+        "fn main() {\n    let x =\n}\nfn f() {\n    let = 2\n}\n",
+        "struct S {\n    x Int\n}\nfn main() {\n    let s = S { x: 1 }\n}\n",
+        "print(1)\nprint(2)\nfn main() {\n}\n",
+        "fn main() {\n    let s = \"abc\n}\nfn f() {\n    let y = )\n}\n",
+        "fn main() {\n    let x = 1;\n}\nfn f() {\n    @\n}\n",
+        "fn main() {\n    let s = \"a {1 +} b\"\n}\n",
+        "fn main() {\n    let s = \"a {\"\n}\n",
+        "enum E {\n}\nfn main() {\n}\n",
+        "fn f(x) {\n}\nfn main() {\n}\n",
+        "const A: Int = 1\nconst B = 2\n",
+        "use\nallow read\nallow foo \"x\"\n",
+        "fn main() {\n    if true {\n        print(1)\n",
+    };
+    for (cases) |c| try expectSameFirstError(c);
+}
+
+test "parseRecover: a lexer error keeps the declarations after it" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    const src = "fn a() {\n    let s = \"abc\n    print(s)\n}\nfn b() {\n    let x = 1;\n}\nfn main() {\n}\n";
+    var diags: diag.List = .{ .gpa = arena };
+    const prog = try parseRecover(arena, src, &diags);
+    try std.testing.expectEqual(@as(usize, 1), diags.items.items.len);
+    try std.testing.expectEqualStrings("E000", diags.items.items[0].code);
+    try std.testing.expectEqual(@as(usize, 3), prog.decls.len);
+    try std.testing.expect(prog.decls[0].func.broken);
+    try std.testing.expect(prog.decls[1].func.broken);
+    try std.testing.expect(!prog.decls[2].func.broken);
+    try expectSameFirstError(src);
+}
+
+test "nesting deeper than max_nesting is E033, not a stack overflow" {
+    const gpa = std.testing.allocator;
+    const n = 10_000;
+    const shapes = [_]struct { open: []const u8, mid: []const u8, close: []const u8, pre: []const u8, post: []const u8 }{
+        .{ .pre = "fn main() {\n    let x = ", .open = "(", .mid = "1", .close = ")", .post = "\n}\n" },
+        .{ .pre = "fn main() {\n    let x = ", .open = "[", .mid = "1", .close = "]", .post = "\n}\n" },
+        .{ .pre = "fn main() {\n", .open = "if true {\n", .mid = "print(1)\n", .close = "}\n", .post = "}\n" },
+        .{ .pre = "fn main() {\n", .open = "{\n", .mid = "print(1)\n", .close = "}\n", .post = "}\n" },
+        .{ .pre = "fn main() {\n    print(", .open = "not ", .mid = "true", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(", .open = "-", .mid = "x", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(1", .open = " + 1", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(true", .open = " or true", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(a", .open = " ?? a", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(s", .open = ".len()", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    let f = ", .open = "|x| ", .mid = "x", .close = "", .post = "\n}\n" },
+        .{ .pre = "fn main() {\n    if x == 0 {\n    }", .open = " else if x == 1 {\n    }", .mid = "", .close = "", .post = "\n}\n" },
+        .{ .pre = "fn f(x: ", .open = "List[", .mid = "Int", .close = "]", .post = ") {\n}\n" },
+    };
+    for (shapes) |sh| {
+        var buf: std.ArrayList(u8) = .empty;
+        defer buf.deinit(gpa);
+        try buf.appendSlice(gpa, sh.pre);
+        for (0..n) |_| try buf.appendSlice(gpa, sh.open);
+        try buf.appendSlice(gpa, sh.mid);
+        for (0..n) |_| try buf.appendSlice(gpa, sh.close);
+        try buf.appendSlice(gpa, sh.post);
+        try parseErr(buf.items, "E033");
+        try expectSameFirstError(buf.items);
+    }
 }

@@ -490,3 +490,127 @@ test "literal forms that used to be refused" {
     try expectErr("fn main() {\n    print(--9223372036854775808)\n}\n", "E025", null);
     try expectErr("fn main() {\n    print(-9223372036854775809)\n}\n", "E025", null);
 }
+
+/// parseRecover + analyze; returns the diagnostics.
+fn analyzeRecovered(arena: std.mem.Allocator, src: []const u8) !check.Analysis {
+    var diags: diag.List = .{ .gpa = arena };
+    const prog = try parser.parseRecover(arena, src, &diags);
+    return check.analyze(arena, src, prog, &diags);
+}
+
+test "analyze on a recovered program: broken declarations cause no further errors" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    const src =
+        \\fn half(n: Int) -> Int {
+        \\    return n /
+        \\}
+        \\fn gone(
+        \\struct P {
+        \\    x Int
+        \\}
+        \\enum Shape {
+        \\    circle(r Float)
+        \\}
+        \\const K = (1 +
+        \\fn use_them(p: P, s: Shape) -> Int {
+        \\    let q = P { x: 1 }
+        \\    let c = Shape.circle(1.0)
+        \\    match s {
+        \\        circle(r) => print(r)
+        \\        _ => print(0)
+        \\    }
+        \\    gone(1, 2)
+        \\    print(q.x + p.x + K)
+        \\    return half(4) + gone()
+        \\}
+        \\fn main() {
+        \\    let h = half(2)
+        \\    print(h)
+        \\    let w = half("no")
+        \\}
+        \\
+    ;
+    const an = try analyzeRecovered(arena, src);
+    const t = std.testing;
+    // the syntax error, then only the real mistake in a declaration that parsed
+    try t.expectEqual(@as(usize, 2), an.diags.len);
+    try t.expectEqualStrings("E001", an.diags[0].code);
+    try t.expectEqualStrings("E201", an.diags[1].code);
+    // `half` kept its signature, so `h` is an Int
+    const main_fn = an.funcs[an.main.?].decl;
+    try t.expectEqualStrings("Int", an.types.name(arena, main_fn.body.stmts[0].kind.let.value.ty));
+}
+
+test "analyze on a recovered program: a lexer error, then the rest still checks" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    const an = try analyzeRecovered(arena, "fn f() -> Int {\n    let s = \"open\n    return 1\n}\nfn main() {\n    print(f())\n    print(nope)\n}\n");
+    try std.testing.expectEqual(@as(usize, 2), an.diags.len);
+    try std.testing.expectEqualStrings("E000", an.diags[0].code);
+    try std.testing.expectEqualStrings("E290", an.diags[1].code);
+}
+
+test "the deepest nesting the parser allows still checks without running out of stack" {
+    const gpa = std.testing.allocator;
+    const Shape = struct { pre: []const u8, open: []const u8, mid: []const u8, close: []const u8, post: []const u8 };
+    const shapes = [_]Shape{
+        .{ .pre = "fn main() {\n    let x = ", .open = "(", .mid = "1", .close = ")", .post = "\n    print(x)\n}\n" },
+        .{ .pre = "fn main() {\n    let x = ", .open = "[", .mid = "1", .close = "]", .post = "\n    print(x)\n}\n" },
+        .{ .pre = "fn main() {\n", .open = "if true {\n", .mid = "print(1)\n", .close = "}\n", .post = "}\n" },
+        .{ .pre = "fn main() {\n    let x = 1\n", .open = "for x > 0 {\n", .mid = "print(1)\n", .close = "}\n", .post = "}\n" },
+        .{ .pre = "fn main() {\n    print(", .open = "not ", .mid = "true", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    let x = 1\n    print(", .open = "-", .mid = "x", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    print(1", .open = " + 1", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    let a: Int? = 1\n    print(a", .open = " ?? a", .mid = "", .close = "", .post = " ?? 0)\n}\n" },
+        .{ .pre = "fn main() {\n    let s = \"a\"\n    print(s", .open = ".trim()", .mid = "", .close = "", .post = ")\n}\n" },
+        .{ .pre = "fn main() {\n    let x = 3\n    if x == 0 {\n    }", .open = " else if x == 1 {\n    }", .mid = "", .close = "", .post = "\n}\n" },
+        .{ .pre = "fn f(x: ", .open = "List[", .mid = "Int", .close = "]", .post = ") {\n}\nfn main() {\n}\n" },
+        .{ .pre = "fn main() {\n    let x = ", .open = "{1: ", .mid = "1", .close = "}", .post = "\n    print(x)\n}\n" },
+    };
+    for (shapes) |sh| {
+        var deepest: ?[]u8 = null;
+        defer if (deepest) |d| gpa.free(d);
+        var n: usize = 1;
+        while (n < 2 * parser.max_nesting) : (n += 1) {
+            var buf: std.ArrayList(u8) = .empty;
+            errdefer buf.deinit(gpa);
+            try buf.appendSlice(gpa, sh.pre);
+            for (0..n) |_| try buf.appendSlice(gpa, sh.open);
+            try buf.appendSlice(gpa, sh.mid);
+            for (0..n) |_| try buf.appendSlice(gpa, sh.close);
+            try buf.appendSlice(gpa, sh.post);
+            var ar = std.heap.ArenaAllocator.init(gpa);
+            defer ar.deinit();
+            var diags: diag.List = .{ .gpa = ar.allocator() };
+            if (parser.parse(ar.allocator(), buf.items, &diags)) |_| {
+                if (deepest) |d| gpa.free(d);
+                deepest = try buf.toOwnedSlice(gpa);
+            } else |_| {
+                buf.deinit(gpa);
+                try std.testing.expectEqualStrings("E033", diags.items.items[0].code);
+                break;
+            }
+        } else return error.NestingLimitNeverHit;
+        // check it
+        var ar = std.heap.ArenaAllocator.init(gpa);
+        defer ar.deinit();
+        const r = try run(ar.allocator(), deepest.?);
+        if (r.diags.len > 0) {
+            std.debug.print("{s}: {s}\n", .{ r.diags[0].code, r.diags[0].message });
+            return error.UnexpectedDiagnostics;
+        }
+    }
+}
+
+test "unknown types and variants with no close name still get a fix" {
+    // these had no fix when no declared name was close (found by the prefix test)
+    try expectErr("struct Point {\n    x: Int\n}\nfn f() -> Qqqqq {\n}\nfn main() {\n}\n", "E110", "`Point`, or declare it");
+    try expectErr("fn main() {\n    let q = Qqqqq { x: 1 }\n}\n", "E240", "declare it with `struct`");
+    const shape = "enum Shape {\n    circle(r: Float)\n    empty\n}\n";
+    try expectErr(shape ++ "fn main() {\n    let s = Shape.zzzzzz\n}\n", "E182", "its variants are: `circle`, `empty`");
+    try expectErr(shape ++ "fn main() {\n    let s = Shape.zzzzzz(1.0)\n}\n", "E182", "its variants are");
+    try expectErr(shape ++ "fn main() {\n    match Shape.empty {\n        zzzzzz => print(1)\n        _ => print(2)\n    }\n}\n", "E182", "its variants are");
+}

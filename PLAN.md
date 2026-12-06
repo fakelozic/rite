@@ -61,7 +61,8 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 | Printing | top-level Str raw; containers as rite literals; Floats like Python repr. v0.1: `eprint`, `json.encode` |
 | Exit codes | 0 ok, 1 error reached main, 2 panic, 3 check/syntax error, 64 usage; v0.1 adds `exit(n)` and revisits these numbers so they don't collide with user codes |
 | Config files | **decided when the first one exists (user decision)**; machine output is JSON |
-| Not in v0/v0.1 | user generics, interfaces, `match` as expression, modules written by users |
+| Not in v0/v0.1 | user generics, interfaces, `match` as expression |
+| Your own modules | next chunk after the LSP (see §10, 2026-12-06): a file is a module |
 
 ## 4. Status
 
@@ -250,6 +251,14 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   and a Flatpak browser gets only the one file it is handed, not the CSS, JS and other pages next to it.
   `--print-path` still writes the files to the cache for tools; `--no-open` serves without a browser.
   `scripts/serve_test.sh` (in check.sh) covers it.
+- Decided (2026-12-06, user asked how packages work; chose "after the LSP"; asked which design is
+  better, I recommended this one): **a file is a module.** `use "./util.rite"` makes `util`; every
+  use is qualified (`util.slug(x)`), so each name shows which file it comes from. Only `pub` items
+  are visible outside a file. Paths are relative to the file that writes them (never a search path
+  or the working directory), no config file, cycles are a check error. Built-in modules stay bare
+  (`use fs`). Rejected: Go-style folder = package (unrelated scripts in one folder would join one
+  package; you can't tell which file a name is in) and JS-style named imports (bare names hide where
+  they come from; renaming syntax). Packages from other people (fetching, versions) stay a non-goal.
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);
