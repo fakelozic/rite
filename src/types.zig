@@ -152,21 +152,33 @@ pub const Table = struct {
 
     /// Can values of this type be compared with `==`?
     pub fn isEquatable(t: *const Table, id: Id) bool {
-        return switch (t.get(id)) {
-            .int, .float, .bool_, .str, .unit => true,
-            .list => |e| t.isEquatable(e),
-            .map => |m| t.isEquatable(m.k) and t.isEquatable(m.v),
-            .optional => |e| t.isEquatable(e),
-            .struct_ => |i| blk: {
-                for (t.structs.items[i].field_types) |f| if (!t.isEquatable(f)) break :blk false;
-                break :blk true;
+        return t.equatableOn(id, null);
+    }
+
+    /// A struct or enum whose fields are being checked, and the one that led to it. A recursive
+    /// type (`struct Node { next: Node? }`) reaches itself again: that repeat adds nothing new, so
+    /// it counts as equatable and the answer comes from the other fields.
+    const Path = struct { id: Id, up: ?*const Path };
+
+    fn equatableOn(t: *const Table, id: Id, path: ?*const Path) bool {
+        switch (t.get(id)) {
+            .int, .float, .bool_, .str, .unit => return true,
+            .list => |e| return t.equatableOn(e, path),
+            .map => |m| return t.equatableOn(m.k, path) and t.equatableOn(m.v, path),
+            .optional => |e| return t.equatableOn(e, path),
+            .struct_, .enum_ => {
+                var p = path;
+                while (p) |q| : (p = q.up) if (q.id == id) return true;
+                const here: Path = .{ .id = id, .up = path };
+                switch (t.get(id)) {
+                    .struct_ => |i| for (t.structs.items[i].field_types) |f| if (!t.equatableOn(f, &here)) return false,
+                    .enum_ => |i| for (t.enums.items[i].variants) |v| for (v.field_types) |f| if (!t.equatableOn(f, &here)) return false,
+                    else => unreachable,
+                }
+                return true;
             },
-            .enum_ => |i| blk: {
-                for (t.enums.items[i].variants) |v| for (v.field_types) |f| if (!t.isEquatable(f)) break :blk false;
-                break :blk true;
-            },
-            else => false,
-        };
+            else => return false,
+        }
     }
 
     pub fn isOrdered(t: *const Table, id: Id) bool {

@@ -1,0 +1,11 @@
+# expect-exit: 3
+# expect-code: E142
+# `bad() + fail("x")` skipped the operand check because the right side is `Never`.
+fn bad() -> Int! {
+    fail("bad")
+}
+
+fn main()! {
+    print("ran")
+    print(bad() + fail("x"))
+}

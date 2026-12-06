@@ -1,0 +1,9 @@
+# expect-exit: 3
+# expect-code: E101
+# A function named `print` compiled, and every `print` call then went to it.
+fn print(x: Int) {
+}
+
+fn main() {
+    print(1)
+}

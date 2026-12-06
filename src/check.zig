@@ -108,6 +108,7 @@ pub const Checker = struct {
                     dup_type[di] = true;
                     continue;
                 }
+                c.refuseBuiltinName(s.name, s.span);
                 const idx: u32 = @intCast(c.types.structs.items.len);
                 try c.types.structs.append(c.arena, .{ .name = s.name, .field_names = &.{}, .field_types = &.{} });
                 try c.type_by_name.put(c.arena, s.name, try c.types.structType(idx));
@@ -119,6 +120,7 @@ pub const Checker = struct {
                     dup_type[di] = true;
                     continue;
                 }
+                c.refuseBuiltinName(e.name, e.span);
                 const idx: u32 = @intCast(c.types.enums.items.len);
                 try c.types.enums.append(c.arena, .{ .name = e.name, .variants = &.{} });
                 try c.type_by_name.put(c.arena, e.name, try c.types.enumType(idx));
@@ -173,9 +175,8 @@ pub const Checker = struct {
                     c.err("E101", f.span, "give each one its own name; rite has no overloading", "`{s}` is already declared", .{f.name});
                     continue;
                 }
-                if (builtinFreeHint(f.name) != null and std.mem.eql(u8, f.name, "print")) {
-                    c.err("E101", f.span, "choose another name", "`print` is built in", .{});
-                }
+                // still declared, so its calls resolve to it and give no further errors
+                c.refuseBuiltinName(f.name, f.span);
                 const fid = try c.addFn(f, null);
                 try c.func_by_name.put(c.arena, f.name, fid);
             },
@@ -232,6 +233,17 @@ pub const Checker = struct {
         f.id = id;
         try c.funcs.append(c.arena, .{ .decl = f, .params = params, .ret = ret, .fallible = f.fallible, .owner = owner });
         return id;
+    }
+
+    /// `fn print`, `struct Str`, `enum List`, ...: the name is taken by a built-in function or type,
+    /// and one of the two would silently win.
+    fn refuseBuiltinName(c: *Checker, name: []const u8, s: Span) void {
+        const builtins = [_][]const u8{ "print", "fail", "Int", "Float", "Str", "Bool", "List", "Map" };
+        for (builtins) |b| if (std.mem.eql(u8, name, b)) {
+            const kind = if (std.ascii.isUpper(b[0])) "type" else "function";
+            c.err("E101", s, c.hint("pick another name; `{s}` is built in", .{name}), "`{s}` is already a built-in {s}", .{ name, kind });
+            return;
+        };
     }
 
     fn declaredAnywhere(c: *Checker, name: []const u8) ?Span {
@@ -809,6 +821,22 @@ pub const Checker = struct {
         c.err("E201", e.span, h orelse c.hint("give a `{s}` here", .{c.tname(want)}), "{s} should be `{s}`, but this is `{s}`", .{ what, c.tname(want), c.tname(got) });
     }
 
+    /// An item of a list literal, or a key or value of a map literal, must be a value: a call
+    /// that can fail must be handled first (E142) and a call that returns nothing has no value
+    /// (E141). Gives the type the item counts as from here on, so one mistake gives one error.
+    fn itemValue(c: *Checker, e: *Expr, t: Id, what: []const u8) Id {
+        if (t == T.unit) {
+            c.err("E141", e.span, "call it as a statement on its own line, and put a value here", "this returns nothing, so there's no value to put in the {s}", .{what});
+            return T.invalid;
+        }
+        if (c.isFallible(t)) {
+            c.err("E142", e.span, "add `?` to hand the error up, `?? default` to use a fallback, or `match` on ok/err", "this call can fail and the error isn't handled", .{});
+            const inner = c.types.get(t).fallible;
+            return if (inner == T.unit) T.invalid else inner;
+        }
+        return t;
+    }
+
     pub fn checkExpr(c: *Checker, e: *Expr, want: ?Id) Id {
         const t = c.checkExprInner(e, want);
         e.ty = t;
@@ -875,7 +903,7 @@ pub const Checker = struct {
                     return T.invalid;
                 }
                 for (items) |it| {
-                    const t = c.checkExpr(it, elem);
+                    const t = c.itemValue(it, c.checkExpr(it, elem), "list");
                     if (t == T.invalid) continue;
                     if (elem) |el| {
                         c.expectType(it, t, el, "every item of the list");
@@ -899,12 +927,12 @@ pub const Checker = struct {
                     return T.invalid;
                 }
                 for (entries) |en| {
-                    const k = c.checkExpr(en.key, kt);
+                    const k = c.itemValue(en.key, c.checkExpr(en.key, kt), "map");
                     if (kt) |x| c.expectType(en.key, k, x, "every key") else if (k != T.invalid) {
                         if (!c.types.isMapKey(k)) c.err("E111", en.key.span, "use Int, Str or Bool keys", "a map key can't be `{s}`", .{c.tname(k)});
                         kt = k;
                     }
-                    const v = c.checkExpr(en.value, vt);
+                    const v = c.itemValue(en.value, c.checkExpr(en.value, vt), "map");
                     if (vt) |x| c.expectType(en.value, v, x, "every value") else if (v != T.invalid) {
                         if (v == T.none_lit or c.types.get(v) == .optional) {
                             c.err("E112", en.value.span, "leave the key out for a missing value; `m.get(k)` gives `none` for it", "map values can't be optional: `m.get(k)` would give an optional of an optional", .{});
@@ -944,6 +972,10 @@ pub const Checker = struct {
                         const lo = c.types.get(lt) == .optional;
                         const ro = c.types.get(rt) == .optional;
                         if ((lo and rt == T.none_lit) or (ro and lt == T.none_lit)) return T.bool_;
+                        if (lt == T.none_lit and rt == T.none_lit) {
+                            c.err("E221", e.span, c.hint("write `{s}`; to test a value, compare an optional with `none`: `x == none`", .{if (b.op == .eq) "true" else "false"}), "comparing `none` with `none` is always {s}", .{if (b.op == .eq) "true" else "false"});
+                            return T.bool_;
+                        }
                         if (lt == T.none_lit or rt == T.none_lit) {
                             c.err("E221", e.span, "only optionals (`T?`) can be `none`", "comparing a `{s}` with `none` is always {s}", .{ c.tname(if (lt == T.none_lit) rt else lt), if (b.op == .eq) "false" else "true" });
                             return T.bool_;
@@ -1125,9 +1157,15 @@ pub const Checker = struct {
     }
 
     fn arith(c: *Checker, op: ast.BinOp, lt: Id, rt: Id, s: Span, lhs: *Expr, rhs: *Expr) Id {
-        _ = lhs;
-        _ = rhs;
-        if (lt == T.never or rt == T.never) return T.never;
+        if (lt == T.never or rt == T.never) {
+            // `bad() + fail("x")`: the result never exists, but `bad()` still runs first, and its
+            // error must be handled
+            const other, const other_t = if (lt == T.never) .{ rhs, rt } else .{ lhs, lt };
+            if (c.isFallible(other_t)) {
+                c.err("E142", other.span, "add `?` to hand the error up, `?? default` to use a fallback, or `match` on ok/err", "this call can fail and the error isn't handled", .{});
+            }
+            return T.never;
+        }
         if (op == .add and lt == T.str and rt == T.str) return T.str;
         if (op == .add and lt == rt and c.types.get(lt) == .list) return lt;
         // `/` on Ints truncates toward zero and `%` is the matching remainder (Go, Rust, C);
@@ -1578,7 +1616,6 @@ fn builtinFreeHint(name: []const u8) ?[]const u8 {
     if (eq(u8, name, "null") or eq(u8, name, "nil") or eq(u8, name, "None")) return "write `none`";
     if (eq(u8, name, "True")) return "write `true`";
     if (eq(u8, name, "False")) return "write `false`";
-    if (eq(u8, name, "print")) return null;
     return null;
 }
 

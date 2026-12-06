@@ -483,7 +483,7 @@ pub const Parser = struct {
         if (p.peek() != .l_paren) return false;
         var k: u32 = 1;
         while (true) : (k += 2) {
-            if (p.peekAt(k) != .ident) return false;
+            if (p.peekAt(k) != .ident and p.peekAt(k) != .underscore) return false;
             switch (p.peekAt(k + 1)) {
                 .comma => {},
                 .r_paren => return p.peekAt(k + 2) == .kw_in,
@@ -505,7 +505,8 @@ pub const Parser = struct {
         var names: std.ArrayList(ast.Param) = .empty;
         if (p.eat(.l_paren)) {
             while (true) {
-                const n = try p.expectIdent("a loop variable");
+                // `_` skips the key or the value: `for (_, v) in m`
+                const n = if (p.peek() == .underscore) p.advance() else try p.expectIdent("a loop variable");
                 try names.append(p.arena, .{ .name = p.text(n), .span = span(n), .ty = null });
                 if (!p.eat(.comma)) break;
             }
@@ -722,10 +723,22 @@ pub const Parser = struct {
     fn parseUnary(p: *Parser) ParseError!*Expr {
         if (p.peek() == .minus) {
             const t = p.advance();
+            // `-9223372036854775808`: i64's minimum, whose digits alone don't fit in an i64
+            if (p.peek() == .int and !isPostfixTag(p.peekAt(1))) {
+                const digits = p.tok();
+                if ((std.fmt.parseInt(u64, p.text(digits), 0) catch 0) == @as(u64, 1) << 63) {
+                    _ = p.advance();
+                    return p.newExpr(span(t).to(span(digits)), .{ .int = std.math.minInt(i64) });
+                }
+            }
             const operand = try p.parseUnary();
-            // fold `-<literal>` so i64's minimum value can be written
+            // fold `-<literal>` into one literal
             switch (operand.kind) {
-                .int => |v| return p.newExpr(span(t).to(operand.span), .{ .int = -v }),
+                .int => |v| {
+                    // `--9223372036854775808` is 2^63
+                    if (v == std.math.minInt(i64)) return p.fail("E025", span(t).to(operand.span), "use a Float (e.g. `1e20`), which keeps about 16 digits", "this number doesn't fit in a 64-bit Int", .{});
+                    return p.newExpr(span(t).to(operand.span), .{ .int = -v });
+                },
                 .float => |v| return p.newExpr(span(t).to(operand.span), .{ .float = -v }),
                 else => {},
             }
@@ -858,6 +871,10 @@ pub const Parser = struct {
             },
             .l_bracket => {
                 _ = p.advance();
+                // inside `[...]` a struct literal is fine again, even in an `if`/`for` header
+                const saved = p.no_struct_lit;
+                p.no_struct_lit = false;
+                defer p.no_struct_lit = saved;
                 var items: std.ArrayList(*Expr) = .empty;
                 while (p.peek() != .r_bracket) {
                     try items.append(p.arena, try p.parseExpr());
@@ -868,6 +885,9 @@ pub const Parser = struct {
             },
             .l_brace => {
                 _ = p.advance();
+                const saved = p.no_struct_lit;
+                p.no_struct_lit = false;
+                defer p.no_struct_lit = saved;
                 var entries: std.ArrayList(ast.MapEntry) = .empty;
                 p.skipNewlines();
                 while (p.peek() != .r_brace) {
@@ -1035,6 +1055,14 @@ pub const Parser = struct {
     }
 };
 
+/// A token that continues the expression before it as a call, index, field or `?`.
+fn isPostfixTag(tag: Tag) bool {
+    return switch (tag) {
+        .l_paren, .l_bracket, .dot, .question => true,
+        else => false,
+    };
+}
+
 pub fn parse(arena: std.mem.Allocator, src: []const u8, diags: *diag.List) ParseError!ast.Program {
     const r = try lexer.tokenize(arena, src);
     if (r.err) |e| {
@@ -1178,4 +1206,25 @@ test "declarations keep their name span and their full span" {
     const f = prog.decls[3].func;
     try t.expectEqualStrings("main", cut(src, f.span));
     try t.expectEqualStrings("fn main() {\n}", cut(src, f.decl_span));
+}
+
+test "struct literals inside list and map literals in headers; `_` in map loops" {
+    try parseOk("fn main() {\n    for x in [C { n: 1 }] {\n    }\n    if {\"a\": C { n: 1 }}.len() > 0 {\n    }\n}\n");
+    try parseOk("fn main() {\n    for (_, v) in m {\n    }\n    for (k, _) in m {\n    }\n}\n");
+    // a bare struct literal in a header is still the body's `{`
+    try parseErr("fn main() {\n    if c == C { n: 1 } {\n    }\n}\n", "E001");
+}
+
+test "i64's minimum can be written" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const arena = arena_state.allocator();
+    var diags: diag.List = .{ .gpa = arena };
+    const prog = try parse(arena, "const A = -9223372036854775808\nconst B = -0x8000_0000_0000_0000\n", &diags);
+    try std.testing.expectEqual(std.math.minInt(i64), prog.decls[0].const_.value.kind.int);
+    try std.testing.expectEqual(std.math.minInt(i64), prog.decls[1].const_.value.kind.int);
+    try parseOk("fn main() {\n    match n {\n        -9223372036854775808 => print(1)\n        _ => print(2)\n    }\n}\n");
+    try parseErr("const A = 9223372036854775808\n", "E025");
+    try parseErr("const A = --9223372036854775808\n", "E025");
+    try parseErr("const A = -9223372036854775809\n", "E025");
 }
