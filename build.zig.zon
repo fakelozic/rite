@@ -1,0 +1,7 @@
+.{
+    .name = .rite,
+    .version = "0.0.1",
+    .fingerprint = 0xd1ff6e81c021b541,
+    .minimum_zig_version = "0.17.1",
+    .paths = .{ "build.zig", "build.zig.zon", "src", "SPEC.md" },
+}

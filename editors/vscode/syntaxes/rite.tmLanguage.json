@@ -1,0 +1,544 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "rite",
+  "scopeName": "source.rite",
+  "fileTypes": [
+    "rite"
+  ],
+  "patterns": [
+    {
+      "include": "#shebang"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "shebang": {
+      "name": "comment.line.shebang.rite",
+      "match": "\\A(#!).*$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.comment.rite"
+        }
+      }
+    },
+    "comment": {
+      "name": "comment.line.number-sign.rite",
+      "match": "(#).*$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.comment.rite"
+        }
+      }
+    },
+    "code": {
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#match"
+        },
+        {
+          "include": "#declaration"
+        },
+        {
+          "include": "#keyword"
+        },
+        {
+          "include": "#closure"
+        },
+        {
+          "include": "#builtin-function"
+        },
+        {
+          "include": "#function-call"
+        },
+        {
+          "include": "#enum-variant"
+        },
+        {
+          "include": "#method-call"
+        },
+        {
+          "include": "#property"
+        },
+        {
+          "include": "#constant"
+        },
+        {
+          "include": "#type"
+        },
+        {
+          "include": "#self"
+        },
+        {
+          "include": "#wildcard"
+        },
+        {
+          "include": "#operator"
+        },
+        {
+          "include": "#block"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "string": {
+      "name": "string.quoted.double.rite",
+      "begin": "\"",
+      "end": "(\")|$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.string.begin.rite"
+        }
+      },
+      "endCaptures": {
+        "1": {
+          "name": "punctuation.definition.string.end.rite"
+        }
+      },
+      "patterns": [
+        {
+          "name": "constant.character.escape.rite",
+          "match": "\\\\[ntr0\\\\\\\"{}]"
+        },
+        {
+          "name": "invalid.illegal.unknown-escape.rite",
+          "match": "\\\\."
+        },
+        {
+          "name": "constant.character.escape.brace.rite",
+          "match": "\\{\\{|\\}\\}"
+        },
+        {
+          "name": "meta.interpolation.rite",
+          "contentName": "meta.embedded.line.rite",
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.begin.rite"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.interpolation.end.rite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#code"
+            }
+          ]
+        }
+      ]
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.integer.hexadecimal.rite",
+          "match": "\\b0[xX][0-9A-Fa-f_]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.rite",
+          "match": "\\b[0-9][0-9_]*(?:\\.[0-9][0-9_]*(?:[eE][+-]?[0-9]+)?|[eE][+-]?[0-9]+)\\b"
+        },
+        {
+          "name": "constant.numeric.integer.decimal.rite",
+          "match": "\\b[0-9][0-9_]*\\b"
+        }
+      ]
+    },
+    "match": {
+      "comment": "`match subject { pattern => statement ... }`: arm patterns get their own scopes.",
+      "begin": "\\b(match)\\b(?=.*\\{)",
+      "end": "(?<=\\})",
+      "beginCaptures": {
+        "1": {
+          "name": "keyword.control.conditional.rite"
+        }
+      },
+      "patterns": [
+        {
+          "begin": "\\{",
+          "end": "\\}",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.braces.begin.rite"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.braces.end.rite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#comment"
+            },
+            {
+              "include": "#match-arm"
+            },
+            {
+              "include": "#code"
+            }
+          ]
+        },
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "match-arm": {
+      "name": "meta.pattern.rite",
+      "begin": "^\\s*(?![}#])(?=.*?=>)",
+      "end": "=>",
+      "endCaptures": {
+        "0": {
+          "name": "keyword.operator.arrow.fat.rite"
+        }
+      },
+      "patterns": [
+        {
+          "name": "keyword.other.pattern.rite",
+          "match": "\\b(?:some|ok|err)\\b"
+        },
+        {
+          "include": "#keyword"
+        },
+        {
+          "include": "#wildcard"
+        },
+        {
+          "include": "#enum-variant"
+        },
+        {
+          "begin": "\\(",
+          "end": "\\)",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.begin.rite"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.section.parens.end.rite"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#wildcard"
+            },
+            {
+              "name": "variable.parameter.pattern.rite",
+              "match": "\\b[a-z_][A-Za-z0-9_]*\\b"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ]
+        },
+        {
+          "name": "variable.other.enummember.rite",
+          "match": "\\b[a-z_][A-Za-z0-9_]*\\b"
+        },
+        {
+          "include": "#string"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#operator"
+        },
+        {
+          "include": "#punctuation"
+        }
+      ]
+    },
+    "declaration": {
+      "patterns": [
+        {
+          "match": "\\b(fn)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.function.rite storage.type.function.rite"
+            },
+            "2": {
+              "name": "entity.name.function.rite"
+            }
+          }
+        },
+        {
+          "match": "\\b(struct)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.struct.rite storage.type.struct.rite"
+            },
+            "2": {
+              "name": "entity.name.type.struct.rite"
+            }
+          }
+        },
+        {
+          "match": "\\b(enum)\\b(?:\\s+([A-Za-z_][A-Za-z0-9_]*))?",
+          "captures": {
+            "1": {
+              "name": "keyword.declaration.enum.rite storage.type.enum.rite"
+            },
+            "2": {
+              "name": "entity.name.type.enum.rite"
+            }
+          }
+        },
+        {
+          "name": "keyword.declaration.variable.rite storage.type.rite",
+          "match": "\\b(?:let|var|const)\\b"
+        }
+      ]
+    },
+    "keyword": {
+      "patterns": [
+        {
+          "name": "keyword.control.conditional.rite",
+          "match": "\\b(?:if|else|match)\\b"
+        },
+        {
+          "name": "keyword.control.loop.rite",
+          "match": "\\b(?:for|in|while)\\b"
+        },
+        {
+          "name": "keyword.control.flow.rite",
+          "match": "\\b(?:break|continue|return)\\b"
+        },
+        {
+          "name": "keyword.other.rite",
+          "match": "\\b(?:use|allow)\\b"
+        },
+        {
+          "name": "keyword.operator.logical.rite",
+          "match": "\\b(?:and|or|not)\\b"
+        },
+        {
+          "name": "constant.language.boolean.rite",
+          "match": "\\b(?:true|false)\\b"
+        },
+        {
+          "name": "constant.language.none.rite",
+          "match": "\\bnone\\b"
+        }
+      ]
+    },
+    "closure": {
+      "comment": "`|x| expr`, only ever an argument, so it follows `(` or `,`.",
+      "match": "(?<=[(,])\\s*(\\|)\\s*([a-z_][A-Za-z0-9_]*(?:\\s*,\\s*[a-z_][A-Za-z0-9_]*)*)\\s*(\\|)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.parameters.begin.rite"
+        },
+        "2": {
+          "patterns": [
+            {
+              "name": "variable.parameter.closure.rite",
+              "match": "\\b[a-z_][A-Za-z0-9_]*\\b"
+            },
+            {
+              "include": "#punctuation"
+            }
+          ]
+        },
+        "3": {
+          "name": "punctuation.definition.parameters.end.rite"
+        }
+      }
+    },
+    "builtin-function": {
+      "match": "\\b(print|fail|Int|Float|Str)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "support.function.builtin.rite"
+        }
+      }
+    },
+    "function-call": {
+      "match": "\\b([a-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.rite"
+        }
+      }
+    },
+    "enum-variant": {
+      "match": "\\b([A-Z][A-Za-z0-9_]*)\\s*(\\.)\\s*([a-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "1": {
+          "name": "entity.name.type.rite"
+        },
+        "2": {
+          "name": "punctuation.accessor.rite"
+        },
+        "3": {
+          "name": "variable.other.enummember.rite"
+        }
+      }
+    },
+    "method-call": {
+      "match": "(\\.)\\s*([a-z_][A-Za-z0-9_]*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "punctuation.accessor.rite"
+        },
+        "2": {
+          "name": "entity.name.function.method.rite"
+        }
+      }
+    },
+    "property": {
+      "match": "(\\.)\\s*([a-z_][A-Za-z0-9_]*)\\b",
+      "captures": {
+        "1": {
+          "name": "punctuation.accessor.rite"
+        },
+        "2": {
+          "name": "variable.other.property.rite"
+        }
+      }
+    },
+    "constant": {
+      "name": "variable.other.constant.rite",
+      "match": "\\b[A-Z][A-Z0-9_]+\\b"
+    },
+    "type": {
+      "patterns": [
+        {
+          "name": "support.type.builtin.rite",
+          "match": "\\b(?:Int|Float|Bool|Str|List|Map)\\b"
+        },
+        {
+          "name": "entity.name.type.rite",
+          "match": "\\b[A-Z][A-Za-z0-9_]*\\b"
+        }
+      ]
+    },
+    "self": {
+      "name": "variable.language.self.rite",
+      "match": "\\bself\\b"
+    },
+    "wildcard": {
+      "name": "variable.language.wildcard.rite",
+      "match": "\\b_\\b"
+    },
+    "operator": {
+      "patterns": [
+        {
+          "name": "keyword.operator.arrow.rite",
+          "match": "->"
+        },
+        {
+          "name": "keyword.operator.arrow.fat.rite",
+          "match": "=>"
+        },
+        {
+          "name": "keyword.operator.coalesce.rite",
+          "match": "\\?\\?"
+        },
+        {
+          "name": "keyword.operator.question.rite",
+          "match": "\\?"
+        },
+        {
+          "name": "keyword.operator.range.rite",
+          "match": "\\.\\.=?"
+        },
+        {
+          "name": "keyword.operator.comparison.rite",
+          "match": "==|!=|<=|>=|<|>"
+        },
+        {
+          "name": "keyword.operator.assignment.compound.rite",
+          "match": "[-+*/%]="
+        },
+        {
+          "name": "keyword.operator.assignment.rite",
+          "match": "="
+        },
+        {
+          "name": "keyword.operator.fallible.rite",
+          "match": "!"
+        },
+        {
+          "name": "keyword.operator.arithmetic.rite",
+          "match": "[-+*/%]"
+        }
+      ]
+    },
+    "block": {
+      "begin": "\\{",
+      "end": "\\}",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.begin.rite"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.section.braces.end.rite"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#code"
+        }
+      ]
+    },
+    "punctuation": {
+      "patterns": [
+        {
+          "name": "punctuation.separator.comma.rite",
+          "match": ","
+        },
+        {
+          "name": "punctuation.separator.colon.rite",
+          "match": ":"
+        },
+        {
+          "name": "punctuation.accessor.rite",
+          "match": "\\."
+        },
+        {
+          "name": "punctuation.section.parens.begin.rite",
+          "match": "\\("
+        },
+        {
+          "name": "punctuation.section.parens.end.rite",
+          "match": "\\)"
+        },
+        {
+          "name": "punctuation.section.brackets.begin.rite",
+          "match": "\\["
+        },
+        {
+          "name": "punctuation.section.brackets.end.rite",
+          "match": "\\]"
+        },
+        {
+          "name": "punctuation.separator.pipe.rite",
+          "match": "\\|"
+        }
+      ]
+    }
+  }
+}

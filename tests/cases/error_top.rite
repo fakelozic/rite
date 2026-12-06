@@ -1,0 +1,10 @@
+# expect-exit: 1
+fn parse(s: Str) -> Int! {
+    return s.to_int() ?? fail("not a number: {s}")
+}
+
+fn main()! {
+    print(parse("12")?)
+    print(parse("x1")?)
+    print("never")
+}

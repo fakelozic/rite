@@ -1,0 +1,8 @@
+# expect-exit: 2
+fn main() {
+    var n = 1
+    for i in 0..70 {
+        n *= 2
+    }
+    print(n)
+}

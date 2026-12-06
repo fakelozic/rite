@@ -1,0 +1,194 @@
+//! rite: a strictly checked scripting language for operating Linux.
+//!
+//!   rite run [--json] file.rite     check, then run (also: `rite file.rite`, for `#!/usr/bin/env rite`)
+//!   rite check [--json] file.rite   check only
+//!   rite spec                     print the language spec
+//!   rite --docs [PAGE]            serve the docs on 127.0.0.1 and open a browser (also `rite docs`)
+//!
+//! Exit codes: 0 ok, 1 an error reached `main`, 2 a bug stopped the program (panic),
+//! 3 the program has check or syntax errors and did not run, 64 bad usage.
+
+const std = @import("std");
+const parser = @import("parser.zig");
+const check = @import("check.zig");
+const diag = @import("diag.zig");
+const interp = @import("interp.zig");
+const V = @import("value.zig");
+const docs = @import("docs.zig");
+
+const spec_text = @embedFile("spec");
+
+const usage =
+    \\usage: rite run [--json] FILE.rite     check, then run
+    \\       rite check [--json] FILE.rite   check only
+    \\       rite spec                     print the language spec
+    \\       rite --docs [PAGE]            open the docs in your browser (`--no-open`, `--print-path`)
+    \\
+;
+
+pub fn main(init: std.process.Init) !u8 {
+    const arena = init.arena.allocator();
+    const io = init.io;
+    const args = try init.minimal.args.toSlice(arena);
+
+    var out_buf: [64 * 1024]u8 = undefined;
+    var out_fw: std.Io.File.Writer = .init(.stdout(), io, &out_buf);
+    const out = &out_fw.interface;
+    var err_buf: [16 * 1024]u8 = undefined;
+    var err_fw: std.Io.File.Writer = .init(.stderr(), io, &err_buf);
+    const errw = &err_fw.interface;
+    defer {
+        out.flush() catch {};
+        errw.flush() catch {};
+    }
+
+    if (args.len < 2) {
+        try errw.writeAll(usage);
+        return 64;
+    }
+    var cmd: []const u8 = args[1];
+    var rest = args[2..];
+    if (std.mem.eql(u8, cmd, "--docs") or std.mem.eql(u8, cmd, "docs")) {
+        return docs.cmd(arena, io, init.environ_map, rest, out, errw);
+    }
+    if (std.mem.endsWith(u8, cmd, ".rite") or std.mem.indexOfScalar(u8, cmd, '/') != null) {
+        // `rite file.rite` means `rite run file.rite`. A shebang script may have no extension
+        // (`./deploy` runs `rite ./deploy`), so any path with a `/` is a file too.
+        cmd = "run";
+        rest = args[1..];
+    }
+    if (std.mem.eql(u8, cmd, "spec")) {
+        try out.writeAll(spec_text);
+        return 0;
+    }
+    if (!std.mem.eql(u8, cmd, "run") and !std.mem.eql(u8, cmd, "check")) {
+        try errw.print("rite: unknown command `{s}`\n{s}", .{ cmd, usage });
+        return 64;
+    }
+    var json = false;
+    var path: ?[]const u8 = null;
+    for (rest) |a| {
+        if (std.mem.eql(u8, a, "--json")) {
+            json = true;
+        } else if (path == null) {
+            path = a;
+        } else {
+            try errw.print("rite: unexpected argument `{s}`\n{s}", .{ a, usage });
+            return 64;
+        }
+    }
+    const file = path orelse {
+        try errw.writeAll(usage);
+        return 64;
+    };
+    const src = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(64 << 20)) catch |e| {
+        try errw.print("rite: can't read {s}: {s}\n", .{ file, @errorName(e) });
+        return 64;
+    };
+
+    var diags: diag.List = .{ .gpa = arena };
+    const checked: ?check.Checked = blk: {
+        const prog = parser.parse(arena, src, &diags) catch |e| switch (e) {
+            error.Syntax => break :blk null,
+            else => return e,
+        };
+        break :blk try check.check(arena, src, prog, &diags);
+    };
+    if (checked == null or diags.items.items.len > 0) {
+        for (diags.items.items) |d| {
+            if (json) try diag.renderJson(errw, file, src, d) else try diag.render(errw, file, src, d);
+        }
+        if (!json) try errw.print("{d} problem(s); the program did not run\n", .{diags.items.items.len});
+        return 3;
+    }
+    if (std.mem.eql(u8, cmd, "check")) return 0;
+
+    const prog = checked.?;
+    var it: interp.Interp = .{ .a = arena, .heap = std.heap.smp_allocator, .prog = &prog, .out = out };
+    // A big stack (reserved, only touched pages cost memory) so the interpreter's own call-depth
+    // limit always fires before the real stack runs out.
+    var result: interp.Error!void = {};
+    const th = try std.Thread.spawn(.{ .stack_size = 1 << 30 }, runInterp, .{ &it, &result });
+    th.join();
+    result catch |e| {
+        out.flush() catch {};
+        switch (e) {
+            error.Fail => {
+                try report(errw, json, file, src, "error", it.fail_msg, it.fail_span, it.fail_fn, &.{});
+                return 1;
+            },
+            error.Panic => {
+                try report(errw, json, file, src, "panic", it.panic_msg, it.panic_span, "", it.panic_trace);
+                return 2;
+            },
+            else => return e,
+        }
+    };
+    return 0;
+}
+
+fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
+    result.* = it.run();
+}
+
+/// `error: msg` (exit 1) or `file:line:col: panic: msg` with the calls that led there (exit 2).
+/// Runs of the same call (deep recursion) are folded into one line with a count.
+fn report(w: *std.Io.Writer, json: bool, file: []const u8, src: []const u8, kind: []const u8, msg: []const u8, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame) !void {
+    const p = diag.position(src, span.start);
+    if (json) {
+        try w.print("{{\"kind\":\"{s}\",\"file\":", .{kind});
+        try std.json.Stringify.value(file, .{}, w);
+        try w.print(",\"line\":{d},\"col\":{d},\"message\":", .{ p.line, p.col });
+        try std.json.Stringify.value(msg, .{}, w);
+        if (in_fn.len > 0) {
+            try w.writeAll(",\"function\":");
+            try std.json.Stringify.value(in_fn, .{}, w);
+        }
+        try w.writeAll(",\"trace\":[");
+    } else if (std.mem.eql(u8, kind, "error")) {
+        try w.print("error: {s}\n  at {s}:{d}:{d}", .{ msg, file, p.line, p.col });
+        if (in_fn.len > 0) try w.print(" in `{s}`", .{in_fn});
+        try w.writeByte('\n');
+        return;
+    } else {
+        try w.print("{s}:{d}:{d}: panic: {s}\n", .{ file, p.line, p.col, msg });
+    }
+    // innermost call first; main's own frame has no call site
+    var i = trace.len;
+    var first = true;
+    while (i > 0) {
+        i -= 1;
+        const fr = trace[i];
+        var times: usize = 1;
+        while (i > 0 and trace[i - 1].call.start == fr.call.start and std.mem.eql(u8, trace[i - 1].name, fr.name)) {
+            i -= 1;
+            times += 1;
+        }
+        const fp = diag.position(src, fr.call.start);
+        const has_site = i > 0 or times > 1;
+        if (json) {
+            if (!first) try w.writeByte(',');
+            try w.writeAll("{\"function\":");
+            try std.json.Stringify.value(fr.name, .{}, w);
+            if (has_site) try w.print(",\"line\":{d},\"col\":{d}", .{ fp.line, fp.col });
+            try w.print(",\"times\":{d}}}", .{times});
+        } else if (!has_site) {
+            try w.print("  in `{s}`\n", .{fr.name});
+        } else {
+            try w.print("  in `{s}`, called at {s}:{d}:{d}", .{ fr.name, file, fp.line, fp.col });
+            if (times > 1) try w.print(" ({d} times in a row)", .{times});
+            try w.writeByte('\n');
+        }
+        first = false;
+    }
+    if (json) try w.writeAll("]}\n");
+}
+
+test {
+    _ = @import("lexer.zig");
+    _ = @import("parser.zig");
+    _ = @import("types.zig");
+    _ = @import("check_test.zig");
+    _ = @import("value.zig");
+    _ = @import("docs.zig");
+}

@@ -1,4 +1,5 @@
 .zig-cache/
 zig-out/
-# review notes and scratch builds stay local (they contain local paths)
+# kept local for now (user's choice): review notes, scratch builds, working notes
 reviews/
+notes/

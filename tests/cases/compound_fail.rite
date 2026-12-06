@@ -1,0 +1,17 @@
+# expect-exit: 1
+# `x += fail(...)` used to trip an assertion in the checker.
+fn total(xs: List[Int]) -> Int! {
+    var t = 0
+    for x in xs {
+        if x < 0 {
+            t += fail("negative: {x}")
+        }
+        t += x
+    }
+    return t
+}
+
+fn main()! {
+    print(total([1, 2])?)
+    print(total([1, -2])?)
+}

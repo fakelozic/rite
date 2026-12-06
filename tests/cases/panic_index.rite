@@ -1,0 +1,9 @@
+# expect-exit: 2
+fn get(xs: List[Int], i: Int) -> Int {
+    return xs[i]
+}
+
+fn main() {
+    print("before")
+    print(get([1, 2, 3], 5))
+}

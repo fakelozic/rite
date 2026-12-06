@@ -1,0 +1,57 @@
+{
+  "main": {
+    "prefix": "main",
+    "description": "Program entry point that can fail",
+    "body": ["fn main()! {", "\t$0", "}"]
+  },
+  "fn": {
+    "prefix": "fn",
+    "description": "Function",
+    "body": ["fn ${1:name}(${2}) -> ${3:Int} {", "\t$0", "}"]
+  },
+  "fnf": {
+    "prefix": "fnf",
+    "description": "Function that can fail (-> T!)",
+    "body": ["fn ${1:name}(${2}) -> ${3:Int}! {", "\t$0", "}"]
+  },
+  "struct": {
+    "prefix": "struct",
+    "description": "Struct with a field",
+    "body": ["struct ${1:Name} {", "\t${2:field}: ${3:Int}", "}"]
+  },
+  "enum": {
+    "prefix": "enum",
+    "description": "Enum with variants",
+    "body": ["enum ${1:Name} {", "\t${2:first}", "\t${3:second}", "}"]
+  },
+  "match": {
+    "prefix": "match",
+    "description": "Match with a catch-all arm",
+    "body": ["match ${1:value} {", "\t${2:pattern} => ${3:print(\"\")}", "\t_ => $0", "}"]
+  },
+  "for in": {
+    "prefix": "forin",
+    "description": "Loop over each item of a list",
+    "body": ["for ${1:x} in ${2:xs} {", "\t$0", "}"]
+  },
+  "for range": {
+    "prefix": "forr",
+    "description": "Loop over a range of Ints",
+    "body": ["for ${1:i} in ${2:0}..${3:n} {", "\t$0", "}"]
+  },
+  "if let": {
+    "prefix": "iflet",
+    "description": "Unwrap an optional",
+    "body": ["if let ${1:v} = ${2:optional} {", "\t$0", "}"]
+  },
+  "matchres": {
+    "prefix": "matchres",
+    "description": "Handle the result of a call that can fail",
+    "body": [
+      "match ${1:call()} {",
+      "\tok(${2:v}) => ${3:print(${2:v})}",
+      "\terr(${4:e}) => print(\"error: {${4:e}.message}\")",
+      "}"
+    ]
+  }
+}

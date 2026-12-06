@@ -1,0 +1,56 @@
+# Sieve of Eratosthenes + Mandelbrot: the same work as strictpy/bench t10_compute.py
+fn sieve(n: Int) -> Int {
+    var flags: List[Bool] = []
+    for i in 0..=n {
+        flags.push(true)
+    }
+    flags[0] = false
+    flags[1] = false
+    var i = 2
+    for i * i <= n {
+        if flags[i] {
+            var j = i * i
+            for j <= n {
+                flags[j] = false
+                j += i
+            }
+        }
+        i += 1
+    }
+    var count = 0
+    for k in 0..=n {
+        if flags[k] {
+            count += 1
+        }
+    }
+    return count
+}
+
+fn mandel(size: Int, limit: Int) -> Int {
+    var inside = 0
+    let fsize = Float(size)
+    for py in 0..size {
+        for px in 0..size {
+            let cr = Float(px) * 3.0 / fsize - 2.0
+            let ci = Float(py) * 2.0 / fsize - 1.0
+            var zr = 0.0
+            var zi = 0.0
+            var n = 0
+            for n < limit and zr * zr + zi * zi <= 4.0 {
+                let t = zr * zr - zi * zi + cr
+                zi = 2.0 * zr * zi + ci
+                zr = t
+                n += 1
+            }
+            if n == limit {
+                inside += 1
+            }
+        }
+    }
+    return inside
+}
+
+fn main() {
+    print("primes={sieve(5_000_000)}")
+    print("mandel={mandel(400, 200)}")
+}

@@ -1,0 +1,16 @@
+# expect-exit: 2
+fn down(n: Int) -> Int {
+    return down(n + 1)
+}
+
+fn fib(n: Int) -> Int {
+    if n < 2 {
+        return n
+    }
+    return fib(n - 1) + fib(n - 2)
+}
+
+fn main() {
+    print(fib(20))
+    print(down(0))
+}

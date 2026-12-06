@@ -1,0 +1,59 @@
+{
+  "name": "rite",
+  "displayName": "rite",
+  "description": "Syntax highlighting, snippets and a file icon for the rite language.",
+  "version": "0.0.1",
+  "publisher": "fakelozic",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/fakelozic/rite.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Snippets"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "rite",
+        "aliases": [
+          "rite",
+          "Rite"
+        ],
+        "extensions": [
+          ".rite"
+        ],
+        "firstLine": "^#!.*\\brite\\b",
+        "configuration": "./language-configuration.json",
+        "icon": {
+          "light": "./icons/rite.svg",
+          "dark": "./icons/rite.svg"
+        }
+      }
+    ],
+    "grammars": [
+      {
+        "language": "rite",
+        "scopeName": "source.rite",
+        "path": "./syntaxes/rite.tmLanguage.json"
+      }
+    ],
+    "snippets": [
+      {
+        "language": "rite",
+        "path": "./snippets/rite.json"
+      }
+    ]
+  },
+  "scripts": {
+    "test": "vscode-tmgrammar-test -g syntaxes/rite.tmLanguage.json \"test/**/*.test.rite\" && vscode-tmgrammar-snap -g syntaxes/rite.tmLanguage.json \"test/snap/*.rite\""
+  },
+  "devDependencies": {
+    "vscode-tmgrammar-test": "^0.1.3"
+  }
+}

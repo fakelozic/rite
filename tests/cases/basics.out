@@ -1,0 +1,24 @@
+p=Point { x: 11, y: 2 } q=Point { x: 1, y: 2 } sum=13
+[Shape.circle(1.0), Shape.rect(2.0, 3.5), Shape.empty]
+total 10.0
+8080
+80
+failed: out of range: 99999
+{"b": 3, "a": 1, "c": 1}
+b=3
+a=1
+c=1
+[1, 3, 5, 9]
+fig,pear,banana
+["a", "d", "bb", "cc", "aa"]
+2 1 -1 0
+1 -1 -1
+3 -3 -1 3.5 0.3333333333333333
+[1.0, 1e+20, 1e-05]
+hé
+A	B
+0
+1
+3
+1
+none

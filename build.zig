@@ -1,0 +1,44 @@
+const std = @import("std");
+
+pub fn build(b: *std.Build) void {
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    const mod = b.createModule(.{
+        .root_source_file = b.path("src/main.zig"),
+        .target = target,
+        .optimize = optimize,
+    });
+    // `rite spec` prints the spec, built in
+    mod.addAnonymousImport("spec", .{ .root_source_file = b.path("SPEC.md") });
+    // `rite --docs`: docs/*.md, SPEC.md and every error page, built into HTML by tools/docgen
+    // (which runs each example through the real checker and interpreter) and embedded
+    const core = b.createModule(.{ .root_source_file = b.path("src/root.zig"), .target = b.graph.host });
+    const docgen_mod = b.createModule(.{
+        .root_source_file = b.path("tools/docgen/main.zig"),
+        .target = b.graph.host,
+        .imports = &.{.{ .name = "rite", .module = core }},
+    });
+    const docgen = b.addExecutable(.{ .name = "docgen", .root_module = docgen_mod });
+    const gen = b.addRunArtifact(docgen);
+    gen.addDirectoryArg(b.path("docs"));
+    gen.addFileArg(b.path("SPEC.md"));
+    const bundle = gen.addOutputFileArg("docs.bundle");
+    // the build system doesn't see changes inside a directory argument, so always rerun docgen;
+    // an unchanged bundle has the same content, so `rite` isn't rebuilt
+    gen.has_side_effects = true;
+    mod.addAnonymousImport("docs_bundle", .{ .root_source_file = bundle });
+    b.step("docs", "Build the docs bundle").dependOn(&b.addInstallFile(bundle, "docs.bundle").step);
+
+    const exe = b.addExecutable(.{ .name = "rite", .root_module = mod });
+    b.installArtifact(exe);
+
+    const run = b.addRunArtifact(exe);
+    run.addPassthruArgs();
+    b.step("run", "Run rite").dependOn(&run.step);
+
+    const tests = b.addTest(.{ .root_module = mod });
+    const test_step = b.step("test", "Run unit tests");
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+    const docgen_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("tools/docgen/md_test.zig"), .target = b.graph.host }) });
+    test_step.dependOn(&b.addRunArtifact(docgen_tests).step);
+}

@@ -1,0 +1,211 @@
+//! Interned types. A type is a small integer id; composite types are created once and reused, so
+//! two ids are equal exactly when the types are equal.
+
+const std = @import("std");
+
+pub const Id = u32;
+
+pub const Type = union(enum) {
+    invalid,
+    unit,
+    never,
+    int,
+    float,
+    bool_,
+    str,
+    /// the type of a bare `none` before context gives it an optional type
+    none_lit,
+    /// the `e` in `err(e)`: has `.message`
+    err,
+    list: Id,
+    map: struct { k: Id, v: Id },
+    optional: Id,
+    /// what calling a `!` function produces: must be handled
+    fallible: Id,
+    struct_: u32,
+    enum_: u32,
+    closure: struct { params: []const Id, ret: Id },
+};
+
+// fixed ids
+pub const invalid: Id = 1;
+pub const unit: Id = 2;
+pub const never: Id = 3;
+pub const int: Id = 4;
+pub const float: Id = 5;
+pub const bool_: Id = 6;
+pub const str: Id = 7;
+pub const none_lit: Id = 8;
+pub const err: Id = 9;
+
+pub const StructInfo = struct {
+    name: []const u8,
+    field_names: []const []const u8,
+    field_types: []Id,
+    /// method name -> function id
+    methods: std.StringArrayHashMapUnmanaged(u32) = .empty,
+};
+
+pub const VariantInfo = struct { name: []const u8, field_names: []const []const u8, field_types: []Id };
+
+pub const EnumInfo = struct { name: []const u8, variants: []VariantInfo };
+
+pub const Table = struct {
+    gpa: std.mem.Allocator,
+    types: std.ArrayList(Type) = .empty,
+    structs: std.ArrayList(StructInfo) = .empty,
+    enums: std.ArrayList(EnumInfo) = .empty,
+
+    pub fn init(gpa: std.mem.Allocator) !Table {
+        var t: Table = .{ .gpa = gpa };
+        // index 0 is "unchecked"; ids 1.. match the constants above
+        try t.types.appendSlice(gpa, &.{ .invalid, .invalid, .unit, .never, .int, .float, .bool_, .str, .none_lit, .err });
+        return t;
+    }
+
+    pub fn get(t: *const Table, id: Id) Type {
+        return t.types.items[id];
+    }
+
+    fn intern(t: *Table, ty: Type) !Id {
+        for (t.types.items, 0..) |existing, i| {
+            if (i < 10) continue;
+            if (eqlType(existing, ty)) return @intCast(i);
+        }
+        try t.types.append(t.gpa, ty);
+        return @intCast(t.types.items.len - 1);
+    }
+
+    pub fn list(t: *Table, elem: Id) !Id {
+        return t.intern(.{ .list = elem });
+    }
+    pub fn map(t: *Table, k: Id, v: Id) !Id {
+        return t.intern(.{ .map = .{ .k = k, .v = v } });
+    }
+    pub fn optional(t: *Table, inner: Id) !Id {
+        return t.intern(.{ .optional = inner });
+    }
+    pub fn fallible(t: *Table, inner: Id) !Id {
+        return t.intern(.{ .fallible = inner });
+    }
+    pub fn structType(t: *Table, index: u32) !Id {
+        return t.intern(.{ .struct_ = index });
+    }
+    pub fn enumType(t: *Table, index: u32) !Id {
+        return t.intern(.{ .enum_ = index });
+    }
+    pub fn closure(t: *Table, params: []const Id, ret: Id) !Id {
+        return t.intern(.{ .closure = .{ .params = try t.gpa.dupe(Id, params), .ret = ret } });
+    }
+
+    /// The type as a rite programmer writes it.
+    pub fn name(t: *const Table, gpa: std.mem.Allocator, id: Id) []const u8 {
+        var aw: std.Io.Writer.Allocating = .init(gpa);
+        t.write(&aw.writer, id) catch return "?";
+        return aw.written();
+    }
+
+    fn write(t: *const Table, w: *std.Io.Writer, id: Id) !void {
+        switch (t.get(id)) {
+            .invalid => try w.writeAll("<error>"),
+            .unit => try w.writeAll("nothing"),
+            .never => try w.writeAll("Never"),
+            .int => try w.writeAll("Int"),
+            .float => try w.writeAll("Float"),
+            .bool_ => try w.writeAll("Bool"),
+            .str => try w.writeAll("Str"),
+            .none_lit => try w.writeAll("none"),
+            .err => try w.writeAll("Error"),
+            .list => |e| {
+                try w.writeAll("List[");
+                try t.write(w, e);
+                try w.writeAll("]");
+            },
+            .map => |m| {
+                try w.writeAll("Map[");
+                try t.write(w, m.k);
+                try w.writeAll(", ");
+                try t.write(w, m.v);
+                try w.writeAll("]");
+            },
+            .optional => |e| {
+                try t.write(w, e);
+                try w.writeAll("?");
+            },
+            .fallible => |e| {
+                try t.write(w, e);
+                try w.writeAll("!");
+            },
+            .struct_ => |i| try w.writeAll(t.structs.items[i].name),
+            .enum_ => |i| try w.writeAll(t.enums.items[i].name),
+            .closure => |c| {
+                try w.writeAll("|");
+                for (c.params, 0..) |p, i| {
+                    if (i > 0) try w.writeAll(", ");
+                    try t.write(w, p);
+                }
+                try w.writeAll("| -> ");
+                try t.write(w, c.ret);
+            },
+        }
+    }
+
+    /// Can values of this type be compared with `==`?
+    pub fn isEquatable(t: *const Table, id: Id) bool {
+        return switch (t.get(id)) {
+            .int, .float, .bool_, .str, .unit => true,
+            .list => |e| t.isEquatable(e),
+            .map => |m| t.isEquatable(m.k) and t.isEquatable(m.v),
+            .optional => |e| t.isEquatable(e),
+            .struct_ => |i| blk: {
+                for (t.structs.items[i].field_types) |f| if (!t.isEquatable(f)) break :blk false;
+                break :blk true;
+            },
+            .enum_ => |i| blk: {
+                for (t.enums.items[i].variants) |v| for (v.field_types) |f| if (!t.isEquatable(f)) break :blk false;
+                break :blk true;
+            },
+            else => false,
+        };
+    }
+
+    pub fn isOrdered(t: *const Table, id: Id) bool {
+        return switch (t.get(id)) {
+            .int, .float, .str => true,
+            else => false,
+        };
+    }
+
+    pub fn isMapKey(t: *const Table, id: Id) bool {
+        return switch (t.get(id)) {
+            .int, .str, .bool_ => true,
+            else => false,
+        };
+    }
+};
+
+fn eqlType(a: Type, b: Type) bool {
+    if (std.meta.activeTag(a) != std.meta.activeTag(b)) return false;
+    return switch (a) {
+        .list => |x| x == b.list,
+        .map => |x| x.k == b.map.k and x.v == b.map.v,
+        .optional => |x| x == b.optional,
+        .fallible => |x| x == b.fallible,
+        .struct_ => |x| x == b.struct_,
+        .enum_ => |x| x == b.enum_,
+        .closure => |x| x.ret == b.closure.ret and std.mem.eql(Id, x.params, b.closure.params),
+        else => true,
+    };
+}
+
+test "interning gives equal ids for equal types" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    var t = try Table.init(arena.allocator());
+    const a = try t.list(int);
+    const b = try t.list(int);
+    try std.testing.expectEqual(a, b);
+    const m = try t.map(str, a);
+    try std.testing.expectEqualStrings("Map[Str, List[Int]]", t.name(arena.allocator(), m));
+    try std.testing.expectEqualStrings("Int?", t.name(arena.allocator(), try t.optional(int)));
+}

@@ -1,0 +1,89 @@
+# SYNTAX TEST "source.rite" "keywords, declarations, types, calls"
+
+const MAX_SIZE = 200
+# <----- keyword.declaration.variable.rite storage.type.rite
+#     ^^^^^^^^ variable.other.constant.rite
+#              ^ keyword.operator.assignment.rite
+#                ^^^ constant.numeric.integer.decimal.rite
+fn parse_port(s: Str, xs: List[Int]) -> Int! {
+# <-- keyword.declaration.function.rite storage.type.function.rite
+#  ^^^^^^^^^^ entity.name.function.rite
+#            ^ punctuation.section.parens.begin.rite
+#              ^ punctuation.separator.colon.rite
+#                ^^^ support.type.builtin.rite
+#                   ^ punctuation.separator.comma.rite
+#                         ^^^^ support.type.builtin.rite
+#                             ^ punctuation.section.brackets.begin.rite
+#                              ^^^ support.type.builtin.rite
+#                                 ^ punctuation.section.brackets.end.rite
+#                                  ^ punctuation.section.parens.end.rite
+#                                    ^^ keyword.operator.arrow.rite
+#                                       ^^^ support.type.builtin.rite
+#                                          ^ keyword.operator.fallible.rite
+#                                            ^ punctuation.section.braces.begin.rite
+    var m: Map[Str, Bool] = {}
+#   ^^^ keyword.declaration.variable.rite storage.type.rite
+#          ^^^ support.type.builtin.rite
+#                   ^^^^ support.type.builtin.rite
+    let p: Point? = none
+#   ^^^ storage.type.rite
+#          ^^^^^ entity.name.type.rite
+#               ^ keyword.operator.question.rite
+#                   ^^^^ constant.language.none.rite
+    let n = s.to_int() ?? fail("bad")
+#           ^ - entity.name.function
+#            ^ punctuation.accessor.rite
+#             ^^^^^^ entity.name.function.method.rite
+#                      ^^ keyword.operator.coalesce.rite
+#                         ^^^^ support.function.builtin.rite
+    if n < 1 or not ok and true != false { return n }
+#   ^^ keyword.control.conditional.rite
+#        ^ keyword.operator.comparison.rite
+#            ^^ keyword.operator.logical.rite
+#               ^^^ keyword.operator.logical.rite
+#                   ^^ - keyword
+#                      ^^^ keyword.operator.logical.rite
+#                          ^^^^ constant.language.boolean.rite
+#                               ^^ keyword.operator.comparison.rite
+#                                  ^^^^^ constant.language.boolean.rite
+#                                          ^^^^^^ keyword.control.flow.rite
+    } else if n >= 2 {
+#     ^^^^ keyword.control.conditional.rite
+#          ^^ keyword.control.conditional.rite
+#               ^^ keyword.operator.comparison.rite
+    for x in xs { break }
+#   ^^^ keyword.control.loop.rite
+#         ^^ keyword.control.loop.rite
+#                 ^^^^^ keyword.control.flow.rite
+    for { continue }
+#   ^^^ keyword.control.loop.rite
+#         ^^^^^^^^ keyword.control.flow.rite
+    while x { }
+#   ^^^^^ keyword.control.loop.rite
+    if let v = first { print(v) }
+#   ^^ keyword.control.conditional.rite
+#      ^^^ storage.type.rite
+#                      ^^^^^ support.function.builtin.rite
+    total += x * 2 - y / 3 % 4
+#         ^^ keyword.operator.assignment.compound.rite
+#              ^ keyword.operator.arithmetic.rite
+#                  ^ keyword.operator.arithmetic.rite
+#                      ^ keyword.operator.arithmetic.rite
+#                          ^ keyword.operator.arithmetic.rite
+    let r = rect_area(Float(w), Int(h)) + Str(1)
+#           ^^^^^^^^^ entity.name.function.call.rite
+#                     ^^^^^ support.function.builtin.rite
+#                               ^^^ support.function.builtin.rite
+#                                         ^^^ support.function.builtin.rite
+    return parse(s)?
+#          ^^^^^ entity.name.function.call.rite
+#                  ^ keyword.operator.question.rite
+}
+fn main()! {
+#  ^^^^ entity.name.function.rite
+#        ^ keyword.operator.fallible.rite
+}
+use fs
+# <--- keyword.other.rite
+allow read
+# <----- keyword.other.rite

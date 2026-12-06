@@ -1,0 +1,94 @@
+# SYNTAX TEST "source.rite" "structs, enums, match, closures"
+
+struct Counter {
+# <------ keyword.declaration.struct.rite storage.type.struct.rite
+#      ^^^^^^^ entity.name.type.struct.rite
+    name: Str
+#         ^^^ support.type.builtin.rite
+    fn bump(var self) { self.n += 1 }
+#      ^^^^ entity.name.function.rite
+#           ^^^ storage.type.rite
+#               ^^^^ variable.language.self.rite
+#                       ^^^^ variable.language.self.rite
+#                           ^ punctuation.accessor.rite
+#                            ^ variable.other.property.rite
+}
+enum Shape {
+# <---- keyword.declaration.enum.rite storage.type.enum.rite
+#    ^^^^^ entity.name.type.enum.rite
+    circle(r: Float)
+#             ^^^^^ support.type.builtin.rite
+}
+let shapes = [Shape.circle(1.0), Shape.empty, Counter { name: "c" }]
+#             ^^^^^ entity.name.type.rite
+#                  ^ punctuation.accessor.rite
+#                   ^^^^^^ variable.other.enummember.rite - entity.name.function
+#                                      ^^^^^ variable.other.enummember.rite
+#                                             ^^^^^^^ entity.name.type.rite
+fn area(s: Shape) -> Float {
+#          ^^^^^ entity.name.type.rite
+    match s {
+#   ^^^^^ keyword.control.conditional.rite
+#           ^ punctuation.section.braces.begin.rite
+        circle(r) => return 3.0 * r * r
+#       ^^^^^^ meta.pattern.rite variable.other.enummember.rite
+#             ^ punctuation.section.parens.begin.rite
+#              ^ variable.parameter.pattern.rite
+#                 ^^ keyword.operator.arrow.fat.rite
+#                    ^^^^^^ keyword.control.flow.rite - meta.pattern.rite
+#                                 ^ - variable.parameter
+        rect(w, h) => {
+#       ^^^^ variable.other.enummember.rite
+#            ^ variable.parameter.pattern.rite
+#             ^ punctuation.separator.comma.rite
+#               ^ variable.parameter.pattern.rite
+            return w * h
+#           ^^^^^^ keyword.control.flow.rite - meta.pattern.rite
+#                  ^ - variable.parameter
+        }
+#       ^ punctuation.section.braces.end.rite
+        Shape.empty => return 0.0
+#       ^^^^^ entity.name.type.rite
+#             ^^^^^ variable.other.enummember.rite
+        _ => return 1.0
+#       ^ meta.pattern.rite variable.language.wildcard.rite
+    }
+    match parse_port(s) {
+#         ^^^^^^^^^^ entity.name.function.call.rite
+        ok(p) => print("port {p}")
+#       ^^ keyword.other.pattern.rite
+#          ^ variable.parameter.pattern.rite
+#                ^^^^^ support.function.builtin.rite - meta.pattern.rite
+        err(e) => print("bad: {e.message}")
+#       ^^^ keyword.other.pattern.rite
+#           ^ variable.parameter.pattern.rite
+#                                ^^^^^^^ meta.embedded.line.rite variable.other.property.rite
+    }
+    match first {
+        some(v) => print(v)
+#       ^^^^ keyword.other.pattern.rite
+#            ^ variable.parameter.pattern.rite
+        none => print("empty")
+#       ^^^^ meta.pattern.rite constant.language.none.rite
+    }
+    match n {
+        1 => print("one")
+#       ^ meta.pattern.rite constant.numeric.integer.decimal.rite
+        "x" => print("x")
+#       ^^^ meta.pattern.rite string.quoted.double.rite
+        _ => print("other")
+    }
+    print("after")
+#   ^^^^^ support.function.builtin.rite - meta.pattern.rite
+    words.sort_by_key(|w| w.len())
+#         ^^^^^^^^^^^ entity.name.function.method.rite
+#                     ^ punctuation.definition.parameters.begin.rite
+#                      ^ variable.parameter.closure.rite
+#                       ^ punctuation.definition.parameters.end.rite
+#                         ^ - variable.parameter
+#                           ^^^ entity.name.function.method.rite
+    pairs.sort_by_key(|a, b| a)
+#                      ^ variable.parameter.closure.rite
+#                       ^ punctuation.separator.comma.rite
+#                         ^ variable.parameter.closure.rite
+}

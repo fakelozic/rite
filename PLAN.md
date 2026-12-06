@@ -1,0 +1,265 @@
+# rite: plan (v3, 2026-12-06, after review by Opus, Sol and Hydrogen)
+
+rite is a strictly checked scripting language for AI agents (and people) running jobs on a Linux PC.
+Files are `.rite`, the command is `rite`, blocks use braces, comments are `#` (so `#!/usr/bin/env rite`
+works). It learns from Python, Rust, Swift, Go and TypeScript but is a subset or superset of none of
+them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly only where measured).
+
+## 1. Goal, user, non-goals
+
+- **Main user:** an AI agent operating a Linux PC: inspect the system, move files, run commands,
+  process logs/JSON/CSV, automate jobs. Test of every choice: does it let an agent use Linux better,
+  more safely, with fewer failed attempts?
+- **Priority:** AI first, humans second. Explicit over terse, one spelling per thing, errors that state
+  the fix, structured (JSON) output wherever a tool reads it. **But never unreadable for humans**, and
+  **sane defaults:** every symbol means what it means in mainstream languages (no surprises like `-`
+  for plus). Claude is expected to be the heaviest user, so "what helps Claude most" decides ties.
+- **Platform (user decision):** Linux 7.0+ on x86_64 only, no libc. Reviewers noted the features used
+  exist from 5.13-6.6; the 7.0+ floor is kept on purpose for simpler code with no fallbacks.
+- **Non-goals (for now):** GUI, web, package registry, C FFI, other OSes/CPUs, user generics,
+  classes/inheritance, async/await, a Go-style M:N scheduler (see section 6).
+
+## 2. AI-first principles
+
+1. **Learnable in context:** spec under ~3,000 tokens, shipped in the binary (`rite spec`); every
+   example in it runs as a test.
+2. **Familiar shapes:** syntax models already write well; first-try pass rate is measured (section 8).
+3. **Checked before anything runs:** no null (`T?`), no implicit conversions, no `Any`, no shadowing.
+4. **Errors written for the fixer:** code, exact span, message and a literal fix; `--json` output;
+   hints for Python/JS/Rust habits. Every suggested fix is tested by applying it.
+5. **Declared effects, enforced by the kernel** (milestone 2, section 7).
+6. **Never silent wrong data:** bugs panic loudly; data-dependent failures are errors or optionals;
+   every panicking operation has a safe twin that the panic message names.
+7. **One format** (`rite fmt`).
+8. **Typed data in:** JSON, command output and env arrive as typed values.
+9. **Strict, but never painful like Rust (user rule).** Strictness lives in the checker, not in what
+   the script writer must type. No lifetimes, no borrow checker, no `&`/`&mut`, no `.clone()` (value
+   semantics copies for you), no `.unwrap()` chains, no trait bounds or turbofish, no fighting the
+   compiler: every error comes with the fix. Types are inferred inside functions; only function
+   signatures and empty collections need them.
+10. **Really well documented, built in (user rule).** The runtime carries full human docs:
+   `rite --docs` (alias `rite docs`) opens them in the browser, offline (section 5b). `rite spec` stays
+   the compact text version for agents.
+11. **Fix Python's problems:** every Python issue met in real work is logged in
+   `notes/python-issues.md` with what rite does about it.
+
+## 3. Language decisions
+
+| Area | Decision |
+|---|---|
+| Types | `Int` (i64), `Float` (f64), `Bool`, `Str` (UTF-8), `List[T]`, `Map[K, V]` (insertion order; keys Int/Str/Bool), `T?`, structs, enums with payloads. v0.1 adds `Bytes`, `Set[T]`, tuples (multiple returns), a closed `Json` enum, type aliases. Nested optionals: forbidden; `Map[K, V?]` disallowed until defined |
+| User types | structs + methods + enums + `match`, Go/Rust style; no classes. v0.1: struct field defaults |
+| Semantics | **value semantics** everywhere: assigning, passing, iterating copies (snapshot); the VM uses refcount + copy-on-write; a `for` loop walks a snapshot |
+| Mutability | `let` never changes; `var` may change in place. Methods that change their struct: `fn m(var self)`. v0.1: `var` parameters with a call-site marker (`add_all(var names)`) and an exclusivity rule; a warning when a copy is changed and never written back |
+| Errors | **Rust-strict, user requirement: a program with any unhandled error does not run.** `-> T!`, `fail("msg")`, `?` (pass it up), `??` (lazy default), `match ok/err` (Go-style explicit handling). Errors carry a closed **kind** (`NotFound`, `PermissionDenied`, `Exists`, `InvalidData`, `Timeout`, `ProcessFailed`, `Other`, ...) plus message and context. An unhandled fallible call is a check error (E142), never a warning |
+| Loops | **Go-style, one keyword (user decision): `for` only, no `while`/`do-while`.** `for { }` forever, `for cond { }`, `for i in 0..n { }`, `for x in xs { }`, `for (k, v) in m { }`, with `break`/`continue`. `while` gives a check error whose fix says `for cond { }` |
+| Bugs vs errors | panics (exit 2 for now) with file:line:col, a stable panic kind and a folded trace for: index out of range, `m[k]` missing key, overflow, division by zero, failed `assert`. Safe twins: `xs.get(i) -> T?`, `m.get(k) -> V?`, `pop() -> T?`, `s.take(n)` |
+| Numbers | no Int/Float mixing. **Sane defaults: `/` and `%` work like Go, Rust, C, Swift and Java**: Int / Int is Int (truncates toward zero), Float / Float is Float, `%` is the remainder. **`//` is removed** (it is a comment in most brace languages); writing it gives a check error with the fix. Division by zero panics. `Int(x)` truncates toward zero, panics on NaN/inf/out of range. v0.1: `0o755`, bitwise ops, `abs/min/max/round`. The AI test still measures the Int `/` average mistake (`total / count`) |
+| Strings | `"{expr}"` interpolation; `len()` bytes; `s[a..b]` byte range, panics on a cut character (safe twin `take`); `upper_ascii`/`lower_ascii`. v0.1: raw `r"..."` and multi-line `"""..."""`, `split_whitespace()`, format specs `{x:.2}` `{s:<20}`; `to_int()`/`to_float()` return `T!` with a message saying why |
+| Expressions | v0.1: `if` as an expression; closures only as arguments to built-ins (`map`, `filter`, `any`, `all`, `find`, `count`, `sort_by_key`), capture by value, can't escape |
+| Names | no shadowing; sibling scopes may reuse a name; module names live in their own namespace |
+| Printing | top-level Str raw; containers as rite literals; Floats like Python repr. v0.1: `eprint`, `json.encode` |
+| Exit codes | 0 ok, 1 error reached main, 2 panic, 3 check/syntax error, 64 usage; v0.1 adds `exit(n)` and revisits these numbers so they don't collide with user codes |
+| Config files | **decided when the first one exists (user decision)**; machine output is JSON |
+| Not in v0/v0.1 | user generics, interfaces, `match` as expression, modules written by users |
+
+## 4. Status
+
+Built (about 5,400 lines of Zig), not yet pushed: lexer, parser (E000-E029), interned types,
+diagnostics (text + JSON), checker (E101-E290, 20 test groups pass), reference interpreter (value
+semantics by copy-on-store, folded panic traces, 2,000-call limit), CLI (`run`, `check`, `spec`,
+`--json`), 5 case programs, t10 matches Python (oracle 2.47 s vs CPython 1.09 s).
+Pushed: README only. Code goes up only after the chunk is thoroughly tested.
+
+## 5. Architecture
+
+```
+source → lexer → parser → AST → checker → reference interpreter (oracle, + runtime type monitor)
+                                        → compiler → typed register bytecode → VM (milestone 4)
+```
+- Static binary, no libc, start-up ≤ 2 ms.
+- **Memory:** refcount + copy-on-write for List/Map/struct/Str. Value semantics means no cycles, so no
+  tracing GC. Mutation through a place detaches shared storage from the root down. Last-use moves
+  avoid needless copies. The oracle gets real freeing before milestone 2 (100 MB inputs).
+- VM is **stackless** (frames on the heap), so tasks need no native stacks or assembly.
+
+## 5b. Built-in docs (`rite --docs`)
+
+- **What:** a full guide and reference for people: getting started, a tour, every language feature,
+  every error code with its fix, every standard-library function, how-tos for common Linux jobs
+  ("parse `df` output", "walk a directory", "run a command safely"), and rite for Python users.
+- **How it opens:** the docs are embedded in the `rite` binary (compressed, no network, no CDN).
+  `rite --docs` writes them once per version to `~/.cache/rite/docs/<version>/` and opens
+  `index.html` with `xdg-open`; `rite --docs errors/E142` opens a page directly; `--print-path` just
+  prints the path (for headless use).
+- **UI/UX:** human first, fast and calm. A sidebar with sections and an always-visible search (`/` to
+  focus, results as you type, works offline), readable type at a comfortable line length, light and
+  dark mode following the system, code with syntax highlighting and a copy button, every example
+  showing its output, error pages showing the bad code, the message and the fix side by side,
+  keyboard navigation, previous/next links, works on a phone screen. No frameworks; small hand-written
+  HTML/CSS/JS so the whole site stays a few hundred KB and opens instantly.
+- **Source of truth:** docs are written in Markdown in `docs/` and turned into HTML at build time by
+  a small Zig tool. Every code example in them is run by the test suite, and its shown output must
+  match. Every error code has a page, and a test fails if one is missing.
+- **When:** the docs site skeleton and generator in milestone 1b, growing with every milestone. Gate
+  for each milestone: every feature it adds is documented, every example passes, and the site is
+  reviewed for UI/UX (screenshots in light/dark, desktop/phone).
+
+## 5c. Editor support: VS Code extension (user request)
+
+- **Step 1 (milestone 1b):** `editors/vscode/`: the `.rite` language (comments `#`, brackets,
+  auto-closing, indentation), a TextMate grammar for highlighting (keywords, types, strings with
+  `{expr}` parts, numbers, comments), and snippets (`fn`, `for`, `match`, `struct`, `enum`).
+- **Step 2 (now, user request 2026-12-06; replaces the old steps 2 and 3): `rite lsp`**, a language
+  server in the runtime binary (`src/lsp/`, never imports `interp`, never runs user code), and a
+  VS Code client. Plan text-reviewed by Opus, Sol and Hydrogen (reviews/lsp-plan-review-*.md); all
+  three agreed on the points below.
+  - **v0 features:** live diagnostics (full sync, re-check on every change, publish `[]` when clean
+    and on close, `source: "rite"`, fix text appended when present); hover with the type (fenced
+    `rite` markdown, nothing for invalid types); go to definition (fns, types, consts, locals,
+    params, fields, methods, variants); document symbols (full-decl `range`, name `selectionRange`);
+    completion of keywords and names in scope only. **Deferred:** member completion after `.`
+    (needs a methods table and a design for half-typed code), rename, format, edit code actions,
+    workspace features, semantic tokens.
+  - **Broken code:** the parser gets decl-level recovery when run for the editor (skip to the next
+    top-level `fn`/`struct`/`enum`/`const`), but only the first syntax error is published (one
+    mistake, one error). The checker gets an `analyze` entry that keeps types and a name index
+    (use -> decl span, locals by (fn, slot), scope ranges) even when there are errors. Ordinary
+    input must never panic: fix the struct/enum same-name crash first; a prefix test runs
+    parse + analyze + index + hover on every prefix of every example file. Zig panics can't be
+    caught: the server dies and VS Code restarts it; ship ReleaseSafe.
+  - **Protocol:** positions in UTF-16 (what VS Code offers; UTF-8 if offered), one line table per
+    version, clamping; framing reads exactly `Content-Length` bytes with a size cap, headers
+    case-insensitive; no debounce or poll: handle every buffered message, then check dirty documents,
+    then block on read; `std.json` with `ignore_unknown_fields`, strings copied out of the frame;
+    responses always carry `result` (null allowed) or `error`, `id` echoed as given; lifecycle per
+    LSP 3.17 (`-32002` before initialize, `-32600` after shutdown, `-32601` unknown, `$/` ignored,
+    exit code 0/1, EOF = exit); stdout only protocol, flushed per message; one arena per document
+    version. No `codeDescription.href` (the docs server isn't always running).
+  - **Extension:** TypeScript client (`vscode-languageclient` 9, esbuild bundle, `vscode` external,
+    `vsce package --no-dependencies`), server `{command: rite.path, args: ["lsp"]}` without a transport;
+    checks the binary before starting (one message with "Set path", highlighting keeps working);
+    `rite.path` (fallback `~/.local/bin/rite`), `rite.trace.server`; restart on path change; commands
+    "Run file" (needs Workspace Trust), "Open docs", "Explain error" (both through one
+    `rite --docs --no-open` server the extension owns, opened with `env.openExternal`), "Restart
+    language server".
+  - **Tests:** the server takes a `*std.Io.Reader`/`*std.Io.Writer` and is driven in-process in unit
+    tests (split/merged frames, lifecycle, UTF-16 with `é € 🦀` and CRLF, two documents, close);
+    `scripts/lsp_test.sh` smoke-tests the real binary; the VS Code end-to-end test is opt-in
+    (needs a download and a display): isolated profile, xvfb, `prlimit --core=1:1`.
+  - **Build pieces (one at a time, each checked before the next):** A1 checker prep (crash fix,
+    full-decl spans, `analyze`); A2 parser recovery + prefix test; B name index, hover,
+    definition, symbols (pure functions); C server + `rite lsp`; D extension client; E docs.
+- Tested in an isolated VS Code profile (`--user-data-dir`, `--extensions-dir`); installed into the
+  user's VS Code (they asked, 2026-12-06), settings changed only when they ask.
+
+## 6. Concurrency (milestone 5)
+
+- **User decision: OS-thread pool first.** `scope { spawn f() }` waits for its tasks; `parallel for`;
+  results returned explicitly. Error policy: an unhandled child error cancels siblings, joins all,
+  then propagates. Cancellation kills child processes. Deterministic test scheduler.
+- Values crossing threads are deep-copied or carry atomic refcounts (proof required for any
+  shortcut). Channels and `select` come after the basics work.
+- Go/Tokio-style M:N scheduler, io_uring and an assembly context switch: **only if a benchmark shows
+  the need**, on top of the stackless VM.
+
+## 7. Linux library + effects (milestone 2)
+
+- Modules: `fs`, `proc`, `json` (decode into declared types), `env` (args, vars), `csv`, `regex`,
+  `hash`, `time`; `Bytes` for non-UTF-8 data; streaming line reads for large files;
+  `fs.write_atomic` (write temp + rename) instead of a general `atomic { }`.
+- **Effects, honest model:** `allow read|write|run|net` lines. Literal paths are checked statically;
+  computed paths are checked at run time (`openat2` with `RESOLVE_BENEATH`). Landlock + seccomp are
+  installed at start-up, before any thread exists, as the backstop. `allow run` implies the system
+  paths a program needs to start (loader, libraries). Commands that act outside the sandbox (`sudo`,
+  `systemctl`, `docker`) are their own class that must be allowed by name. Network rules are per TCP
+  port (what Landlock can enforce). `rite effects --json` lists what a script may touch.
+
+## 8. Correctness
+
+- **Checker soundness:** the oracle checks every runtime value against the type the checker gave it;
+  a generator of well-typed programs; mutation-based negative tests; coverage fuzzing of the parser
+  and checker; every error code tested, including applying its fix.
+- **Two engines:** oracle and VM must agree on stdout, stderr and exit code for every case and every
+  generated program (replayable seeds); plus independent expected outputs, since both share one checker.
+- **Memory:** leak-balance checks after repeated nested mutation, drops and failures; asymptotic tests
+  that catch accidental O(n²) copying.
+- **AI test from milestone 1b on:** fixed models (at least 2), fixed prompt (`rite spec` only), held-out
+  tasks, several fresh trials, compared with a Python baseline. Scored: first-try check pass, correct
+  output, repair rounds. Target set after the baseline; counts published with denominators.
+
+## 9. Milestones and gates
+
+1. **Core** (done): spec v0, lexer, parser, checker, oracle, CLI. t10 correct.
+1b. **Hardening + measurement:** SPEC.md brought in line with this plan and doc-tested; code review by
+   Opus, Sol and Hydrogen and its fixes; `check.zig` split; a test per error code with fix applied;
+   runtime type monitor; parser/checker fuzzing; AI test harness and Python baseline; docs generator,
+   site skeleton and `rite --docs`, with the v0 language and every error code documented; VS Code
+   extension step 1 (highlighting).
+   Gate: `scripts/check.sh` green, every code tested, 24 h fuzz without a crash, baseline recorded.
+   **First code push after this gate.**
+2. **Linux library + effects on the oracle**, with v0.1 language additions.
+   Gate: all 11 bench tasks plus held-out Linux tasks; escape tests pass; AI test ≥ Python baseline on
+   correct output within 3 repair rounds.
+3. **Spec freeze v0.1:** no syntax change without an AI-test reason.
+4. **VM:** stackless, typed registers, RC + COW. Gate: matches the oracle everywhere; zero leaks;
+   start-up ≤ 2 ms; check + run of a 1,000-line script ≤ 15 ms; agent-shaped benchmarks (100 MB log,
+   50 MB JSON, 10⁶ files, 1,000 processes) at least as fast as CPython.
+5. **Thread pool concurrency.** Gate: `parallel for` over commands scales with cores; no orphans after
+   cancellation; deterministic-scheduler tests.
+6. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
+
+## 10. Decisions log
+
+- 2026-12-06 plan review (Opus, Sol, Hydrogen at extra high; reviews kept locally): milestones
+  reordered; error kinds; safe twins; honest effects model; v0.1 language gaps; stronger tests.
+- User decisions: Linux 7.0+ kept; thread pool first; config format decided when needed; push only
+  after thorough tests.
+- User direction (same day): readable for humans, sane defaults, Go-style `for` only (no `while`),
+  Rust-strict errors (unhandled error = does not run). From "sane defaults": `/` works per type like
+  Go/Rust and `//` is dropped, replacing the earlier "decide `//` from the AI test".
+- User decision (same day): source files end in `.rite`, not `.rt` (icon themes show `.rt` as R, and
+  `.rt` is also RealText). `rite PATH` runs a file when PATH ends in `.rite` or contains a `/`, so
+  extensionless `#!/usr/bin/env rite` scripts work. Reviews and notes stay local (gitignored).
+- Built (milestone 1b): `for` only (`while` = E030 with the fix); `/` truncates on Ints, `%` takes
+  the sign of the left side on Ints and Floats, `//` = E031 (and E032 when used as a comment);
+  `pop() -> T?`, `xs.get(i) -> T?`, `sort_by_key(|x| key)` (stable, keys computed once),
+  `upper_ascii`/`lower_ascii`. Nested optionals are check errors, including `List[T?]` (it would make
+  `xs.get(i)` a `T??`), which follows from "nested optionals: forbidden" above.
+- Built (milestone 1b): every error code has a page `docs/errors/E###.md` with a wrong example
+  (`rite error=E###`, must report that code and nothing else) and the fixed program (must check and
+  run). `scripts/doc_examples.sh` checks all of them and that every code the compiler emits has a page;
+  it runs in `scripts/check.sh`. Every diagnostic now carries a fix (lint + a unit-test helper that
+  fails on a fix-less diagnostic). One mistake gives one error: an undeclared name is reported once,
+  `const X = none` gives only E104. E165 is retired (it can't happen since `/` works on Ints).
+- Built (milestone 1b): `rite --docs [PAGE] [--print-path]` (also `rite docs`). `tools/docgen` turns
+  docs/*.md, SPEC.md and every error page into a static site at build time, running each example
+  through the real checker and interpreter (pages show real messages and real output), and `rite`
+  embeds it (uncompressed for now: ~600 KB; compress if it grows). Unpacked per content hash into
+  `$XDG_CACHE_HOME/rite/docs/<id>/`, older copies removed, opened with `xdg-open`. Pages: Welcome,
+  Getting started, The rite command, Language reference (SPEC.md), Error codes (+104 pages), Coming
+  from Python. Search (`/`, Ctrl+K), light/dark/system theme, phone drawer, copy buttons, "on this
+  page". `scripts/ui_test.sh` (headless Chromium via playwright-core) checks search, theme, menu,
+  copy, script errors on every page and every link/anchor; it runs in `scripts/check.sh`.
+- Built (milestone 1b): VS Code extension step 1 in `editors/vscode/` (language config, TextMate
+  grammar with 176 grammar assertions passing, snippets, file icon), built by a delegated agent and checked.
+  Installed into the user's VS Code on request (2026-12-06, `.vsix` via `vsce package`).
+- Changed (2026-12-06): `rite --docs` serves the site on 127.0.0.1 (port 7483, else a free one)
+  from the embedded bundle and opens `http://` with `$BROWSER` or `xdg-open`; Ctrl+C stops it.
+  Why: `xdg-open file.html` went to the HTML-file app (Brave) instead of the default browser (Zen),
+  and a Flatpak browser gets only the one file it is handed, not the CSS, JS and other pages next to it.
+  `--print-path` still writes the files to the cache for tools; `--no-open` serves without a browser.
+  `scripts/serve_test.sh` (in check.sh) covers it.
+- **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
+  `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
+  (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);
+  closures (§3 says v0.1, but `sort_by_key` in v0 already takes one); `List[T?]` being an error.
+
+## 11. Working rules
+
+- Read the Zig knowledge bank before Zig work; add verified lessons after.
+- Plan changes are reviewed as text first; code review comes after.
+- When Python bites during any work, add the issue to `notes/python-issues.md`.
+- Short steps: no single write over ~300 lines; a progress line every few minutes.
+- Test binaries run with core dumps off (`ulimit -c 0`).
+- Commit and push only after the chunk is thoroughly tested.

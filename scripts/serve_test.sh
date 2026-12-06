@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Test `rite --docs` as a local server: pages, assets, 404, methods, idle connections, keep-alive,
+# a second server on another port, and that it opens the browser from $BROWSER (a fake one here).
+set -u
+cd "$(dirname "$0")/.."
+rite=$PWD/zig-out/bin/rite
+tmp=.zig-cache/serve-test; rm -rf "$tmp"; mkdir -p "$tmp"
+pids=()
+trap 'for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done' EXIT
+start() { # start LOG ARGS...: runs `rite --docs ARGS` in the background; sets $url to its address
+  local log=$1; shift
+  "$rite" --docs "$@" >/dev/null 2>"$log" & pids+=($!)
+  for _ in $(seq 50); do grep -q 'docs are at' "$log" 2>/dev/null && break; sleep 0.1; done
+  url=$(grep -o 'http://[^ ]*' "$log" | head -1)
+}
+fail() { echo "serve test FAILED: $*"; exit 1; }
+
+start "$tmp/a.log" E142 --no-open
+[[ $url == http://127.0.0.1:*/errors/E142.html ]] || fail "first server: $(cat "$tmp/a.log")"
+base=${url%/errors/E142.html}
+start "$tmp/b.log" --no-open
+[[ -n $url && ${url%/index.html} != "$base" ]] || fail "second server should get its own port: $url"
+
+python3 -I - "$base" <<'PY' || fail "http checks"
+import socket, sys, time, urllib.request, urllib.error
+base = sys.argv[1]; host, port = base[7:].split(":"); port = int(port)
+idle = [socket.create_connection((host, port)) for _ in range(6)]  # like a browser's preconnects
+def get(path, method="GET"):
+    try:
+        r = urllib.request.urlopen(urllib.request.Request(base + path, method=method), timeout=3)
+        return r.status, r.headers.get("content-type", ""), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("content-type", ""), e.read()
+want = {"/": (200, "text/html"), "/start": (200, "text/html"), "/errors/": (200, "text/html"),
+        "/errors/E142.html?x=1": (200, "text/html"), "/assets/style.css": (200, "text/css"),
+        "/assets/app.js": (200, "text/javascript"), "/assets/search-index.js": (200, "text/javascript"),
+        "/assets/icon.svg": (200, "image/svg+xml"), "/nope": (404, "text/html")}
+for path, (code, ctype) in want.items():
+    got = get(path)
+    assert got[0] == code and got[1].startswith(ctype), (path, got[:2])
+assert get("/", "POST")[0] == 405
+s = socket.create_connection((host, port))
+s.sendall(b"GET /../../etc/passwd HTTP/1.1\r\nHost: x\r\n\r\n")
+assert s.recv(64).startswith(b"HTTP/1.1 404"), "traversal"
+s = socket.create_connection((host, port))
+s.sendall(b"GET /index.html HTTP/1.1\r\nHost: x\r\n\r\nGET /assets/app.js HTTP/1.1\r\nHost: x\r\n\r\n")
+data = b""; end = time.time() + 3
+while data.count(b"HTTP/1.1 200") < 2 and time.time() < end: data += s.recv(1 << 16)
+assert data.count(b"HTTP/1.1 200") == 2, "keep-alive"
+s = socket.create_connection((host, port)); s.settimeout(3); s.sendall(b"junk\r\n\r\n")
+assert s.recv(64) == b"", "a bad request should close the connection"
+PY
+
+printf '#!/bin/sh\necho "$1" > "%s/opened"\n' "$PWD/$tmp" > "$tmp/fake-browser"; chmod +x "$tmp/fake-browser"
+BROWSER="$PWD/$tmp/fake-browser:other" start "$tmp/c.log" start
+for _ in $(seq 30); do [[ -s $tmp/opened ]] && break; sleep 0.1; done
+[[ $(cat "$tmp/opened" 2>/dev/null) == http://127.0.0.1:*/start.html ]] || fail "\$BROWSER was not opened with the address"
+
+"$rite" --docs --print-path --no-open >/dev/null 2>&1; [[ $? == 64 ]] || fail "--print-path with --no-open should exit 64"
+"$rite" --docs nosuch >/dev/null 2>&1; [[ $? == 64 ]] || fail "an unknown page should exit 64"
+echo "serve: all passed"

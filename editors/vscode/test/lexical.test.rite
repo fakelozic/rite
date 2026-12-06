@@ -1,0 +1,67 @@
+# SYNTAX TEST "source.rite" "comments, strings, numbers"
+
+# a comment
+# <- comment.line.number-sign.rite punctuation.definition.comment.rite
+# ^^^^^^^^^ comment.line.number-sign.rite
+let x = 1  # trailing // not a comment start
+#          ^ punctuation.definition.comment.rite
+#                     ^^^^^^ comment.line.number-sign.rite
+#! not a shebang after line 1
+# <-- comment.line.number-sign.rite - comment.line.shebang.rite
+let s = "hi {name}!"
+#       ^ string.quoted.double.rite punctuation.definition.string.begin.rite
+#        ^^^ string.quoted.double.rite
+#           ^ meta.interpolation.rite punctuation.section.interpolation.begin.rite
+#            ^^^^ meta.interpolation.rite meta.embedded.line.rite
+#                ^ meta.interpolation.rite punctuation.section.interpolation.end.rite
+#                 ^ string.quoted.double.rite - meta.interpolation.rite
+#                  ^ punctuation.definition.string.end.rite
+print("{p.sum()} {xs.get(0) ?? -1} {Float(n) / 2.0}")
+#       ^ meta.embedded.line.rite - entity.name.function
+#         ^^^ meta.embedded.line.rite entity.name.function.method.rite
+#                           ^^ meta.embedded.line.rite keyword.operator.coalesce.rite
+#                               ^ meta.embedded.line.rite constant.numeric.integer.decimal.rite
+#                                   ^^^^^ meta.embedded.line.rite support.function.builtin.rite
+#                                              ^^^ meta.embedded.line.rite constant.numeric.float.rite
+let e = "a\nb\t\r\0\\\"\{\} \q"
+#         ^^ constant.character.escape.rite
+#            ^^ constant.character.escape.rite
+#              ^^ constant.character.escape.rite
+#                ^^ constant.character.escape.rite
+#                  ^^ constant.character.escape.rite
+#                    ^^ constant.character.escape.rite
+#                      ^^ constant.character.escape.rite - meta.interpolation.rite
+#                        ^^ constant.character.escape.rite
+#                           ^^ invalid.illegal.unknown-escape.rite
+let j = "{{\"a\": {n}}}"
+#        ^^ constant.character.escape.brace.rite - meta.interpolation.rite
+#                 ^^^ meta.interpolation.rite
+#                    ^^ constant.character.escape.brace.rite
+#                      ^ punctuation.definition.string.end.rite
+let q = "{m.get("k") ?? 0} done"
+#               ^^^ meta.embedded.line.rite string.quoted.double.rite
+#                          ^^^^ string.quoted.double.rite - meta.interpolation.rite
+let bad = "no end
+#          ^^^^^^ string.quoted.double.rite
+let after = 1
+# <--- keyword.declaration.variable.rite - string.quoted.double.rite
+let n = 1_000 + 0xff + 0XA_b + 3.14 + 1e9 + 2.5e-3 + 1E+2
+#       ^^^^^ constant.numeric.integer.decimal.rite
+#               ^^^^ constant.numeric.integer.hexadecimal.rite
+#                      ^^^^^ constant.numeric.integer.hexadecimal.rite
+#                              ^^^^ constant.numeric.float.rite
+#                                     ^^^ constant.numeric.float.rite
+#                                           ^^^^^^ constant.numeric.float.rite
+#                                                    ^^^^ constant.numeric.float.rite
+for i in 0..n {
+#        ^ constant.numeric.integer.decimal.rite
+#         ^^ keyword.operator.range.rite
+#           ^ - constant.numeric
+    for j in 1..=LIMIT {
+#            ^ constant.numeric.integer.decimal.rite
+#             ^^^ keyword.operator.range.rite
+#                ^^^^^ variable.other.constant.rite
+    }
+#   ^ punctuation.section.braces.end.rite
+}
+# <- punctuation.section.braces.end.rite

@@ -1,0 +1,15 @@
+# expect-exit: 3
+# expect-code: E101
+# A struct and an enum with the same name used to crash the checker (wrong union arm).
+struct Shape {
+    w: Float
+}
+
+enum Shape {
+    circle(r: Float)
+    empty
+}
+
+fn main() {
+    print(Shape.empty)
+}

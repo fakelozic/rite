@@ -1,0 +1,243 @@
+# rite language spec, v0
+
+rite is a small, strictly checked scripting language for Linux. The whole program is checked before
+it runs; if the checker finds a problem, nothing runs, and every problem comes with its fix.
+Read this once and write rite.
+
+## Files and running
+
+- Source files end in `.rite`, UTF-8. `rite run x.rite` checks and runs; `rite check x.rite` only checks;
+  add `--json` for machine-readable output. `rite x.rite` also runs, so `#!/usr/bin/env rite` works.
+- A program starts at `fn main()`. The top level holds `const`, `fn`, `struct` and `enum`.
+- Comments: `# to end of line` (`//` is not a comment). A newline ends a statement; inside `(`, `[`
+  and a map literal's `{ }`, and after an operator or `,`, lines continue. No semicolons.
+
+## Values and types
+
+| Type | Literals | Notes |
+| --- | --- | --- |
+| `Int` | `42`, `-7`, `1_000`, `0xff` | 64-bit. Overflow stops the program. |
+| `Float` | `3.14`, `1e9`, `2.0` | 64-bit. Never mixed with `Int`: convert with `Float(n)` or `Int(x)`. |
+| `Bool` | `true`, `false` | |
+| `Str` | `"hi {name}"`, `"a\nb"`, `"{{\"a\": 1}}"` | Immutable UTF-8. `{expr}` puts any value in. `{{` and `}}` (or `\{`) are literal braces. |
+| `List[T]` | `[1, 2, 3]` | Growable. |
+| `Map[K, V]` | `{"a": 1}` | Keeps insertion order. Keys are `Int`, `Str` or `Bool`. |
+| `T?` | `none`, or any `T` | May be empty. Must be unwrapped before it is used as a `T`. |
+
+An empty `[]` or `{}` needs its type written: `var xs: List[Int] = []`. Other local types are inferred.
+There is no optional of an optional: `T??`, `List[T?]` and `Map[K, V?]` are errors (`xs.get(i)` and
+`m.get(k)` already give `T?`).
+
+## Variables, functions, values
+
+```
+const LIMIT = 200            # top-level constant: a literal, or `+ - * / %` on constants
+let x = 5                    # never changes
+var total = 0                # may change
+total += x
+
+fn rect_area(w: Float, h: Float) -> Float {
+    return w * h
+}
+fn greet(name: Str) {        # no `->`: returns nothing
+    print("hi {name}")
+}
+```
+
+- Parameter and return types are always written. Arguments are passed by position.
+- **No shadowing:** a name can't be declared again while an outer one with that name is visible.
+  Sibling blocks may reuse a name.
+- **Values are copied, never shared.** `let b = a`, passing `a` to a function and `for x in xs` all
+  work on copies, so changing one never changes another. (Copies are cheap: the runtime copies only
+  when something actually changes.)
+- `let` means the value never changes, not even `xs.push(1)`. Use `var` for anything that changes:
+  with `var xs = [1]` you may write `xs.push(2)` and `xs[0] = 5`; with `var p = ...`, `p.x = 3` and
+  `p.tags.push("a")`.
+- Parameters are read-only. To change a list in a function, return the new one: `xs = add(xs, 4)`.
+
+## Operators
+
+- `+ - * / %` on two `Int`s or two `Float`s, never mixed. `/` on Ints divides and truncates toward
+  zero (`7 / 2 == 3`, `-7 / 2 == -3`); on Floats it is ordinary division. `%` is the remainder and
+  takes the sign of the left side (`-7 % 2 == -1`, `-7.5 % 2.0 == -1.5`). Division by zero stops the
+  program. For a fraction: `Float(a) / Float(b)`. There is no `//`: `/` on Ints already gives a whole
+  number.
+- `+` also joins two `Str`s or two `List`s.
+- `== !=` on any two values of the same type; `< <= > >=` on `Int`, `Float` and `Str`.
+- `and`, `or`, `not` on `Bool`. Conditions must be `Bool`: `if xs.len() > 0`, never `if xs`.
+- `a ?? b`: the value in `a`, or `b` if `a` is `none` or failed (see Errors). `b` is only computed
+  when needed.
+- Assignment: `= += -= *= /= %=`.
+
+## Control flow
+
+```
+if n > 10 { ... } else if n > 5 { ... } else { ... }
+for i in 0..n { ... }          # 0 to n-1;  0..=n includes n
+for x in xs { ... }            # each item of a List
+for (k, v) in m { ... }        # each entry of a Map, in insertion order
+for n < 10 { n += 1 }          # repeat while the condition holds
+for { ... break }              # repeat until break
+break  continue  return
+```
+
+`for` is the only loop; there is no `while`.
+
+## Optionals
+
+```
+let xs = [3, 1]
+let m = {"k": 7}
+let first = xs.first()                  # Int?: empty lists have no first item
+if let v = first { print(v) }           # v is an Int inside
+let n = m.get("k") ?? 0
+match first {
+    some(v) => print(v)
+    none => print("empty")
+}
+```
+
+## Structs and enums
+
+```
+struct Counter {
+    name: Str
+    n: Int
+    fn label(self) -> Str { return "{self.name}: {self.n}" }
+    fn bump(var self) { self.n += 1 }        # `var self`: may change the struct
+}
+var c = Counter { name: "hits", n: 0 }
+c.bump()                                     # needs a `var` receiver
+
+enum Shape {
+    circle(r: Float)
+    rect(w: Float, h: Float)
+    empty
+}
+let shapes = [Shape.circle(1.0), Shape.rect(2.0, 3.0), Shape.empty]
+
+fn area(s: Shape) -> Float {
+    match s {
+        circle(r) => return 3.14159 * r * r
+        rect(w, h) => return w * h
+        empty => return 0.0
+    }
+}
+```
+
+`match` arms are `pattern => statement` or `pattern => { ... }`, one per line, no commas. A `match`
+covers every case or ends with `_ =>`. It works on enums, optionals (`some(v)`, `none`), results
+(`ok(v)`, `err(e)`), and `Int`/`Str` values (these need `_ =>`).
+
+## Errors
+
+A function that can fail says so with `!` and fails with `fail("message")`:
+
+```
+fn parse_port(s: Str) -> Int! {
+    let n = s.to_int() ?? fail("not a number: {s}")
+    if n < 1 or n > 65535 { fail("out of range: {n}") }
+    return n
+}
+fn main()! { ... }                 # returns nothing, can fail
+```
+
+**An error can't be ignored: a program with an unhandled call that can fail does not run.**
+Handle each one:
+
+- `parse_port(s)?` hands the error up (only inside a function marked `!`).
+- `parse_port(s) ?? 8080` uses a default instead.
+- `match` handles both cases:
+  ```
+  match parse_port(s) {
+      ok(p) => print("port {p}")
+      err(e) => print("bad port: {e.message}")
+  }
+  ```
+
+`fail(...)` can also stand where a value is expected, as in `?? fail(...)` above. In `err(e)`, `e`
+is the error; `e.message` is its text. `?` is only for calls that can fail; for an optional use `??`
+or `if let`.
+An error that reaches the top of `main` prints `error: <message>` and the place, and exits with 1.
+
+**Bugs are not errors.** These stop the program at once with the file, line, column and the calls
+that led there (exit 2). Each has a safe form that never stops:
+
+| Stops the program | Safe form |
+| --- | --- |
+| `xs[i]` out of range | `xs.get(i) -> T?` |
+| `m[k]` with a missing key | `m.get(k) -> V?` |
+| `s[a..b]` or `xs[a..b]` out of range, or cutting a character | check `len()` first |
+| Int overflow, division by zero | check the values first |
+| `Int(x)` with a Float that is NaN, infinite or too big | check the value first |
+
+## Printing
+
+`print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
+A `Str` prints as is. Inside lists, maps and structs, values print the way you would write them:
+`["a", "b"]`, `{"k": 1}`, `Point { x: 1, y: 2 }`, `Shape.circle(1.0)`, `none`. Floats always show a
+`.` or an exponent: `3.0`, `0.1`, `1e+16`.
+
+## Built-in methods (v0)
+
+Methods marked *changes it* work in place, so the value must be a `var`. The others return a new
+value and leave the original alone.
+
+### Str
+
+| Method | Gives | Notes |
+| --- | --- | --- |
+| `len()` | `Int` | bytes; for characters use `s.split("").len()` |
+| `upper_ascii()`, `lower_ascii()` | `Str` | ASCII letters only |
+| `trim()` | `Str` | removes surrounding spaces, tabs and newlines |
+| `starts_with(s)`, `ends_with(s)`, `contains(s)` | `Bool` | |
+| `find(s)` | `Int?` | byte offset of the first match |
+| `split(sep)` | `List[Str]` | `split("")` gives characters |
+| `lines()` | `List[Str]` | no final empty line; `\r\n` is fine |
+| `replace(a, b)` | `Str` | every `a` becomes `b` |
+| `to_int()`, `to_float()` | `Int?`, `Float?` | ignore surrounding spaces |
+| `s[a..b]` | `Str` | bytes `a` to `b-1` |
+
+### List[T]
+
+| Method | Gives | Notes |
+| --- | --- | --- |
+| `len()` | `Int` | |
+| `get(i)` | `T?` | `none` when `i` is out of range |
+| `first()`, `last()` | `T?` | `none` when empty |
+| `contains(x)` | `Bool` | |
+| `join(sep)` | `Str` | `List[Str]` only |
+| `xs[i]`, `xs[a..b]` | `T`, `List[T]` | out of range stops the program |
+| `push(x)` | *changes it* | adds `x` at the end |
+| `pop()` | `T?` | *changes it*: removes the last item; `none` when empty |
+| `sort()` | *changes it* | stable; Int, Float or Str items |
+| `sort_by_key(\|x\| key)` | *changes it* | stable; the key is an Int, Float or Str, e.g. `people.sort_by_key(\|p\| p.age)`; for descending order, `reverse()` after |
+| `reverse()` | *changes it* | |
+
+### Map[K, V]
+
+| Method | Gives | Notes |
+| --- | --- | --- |
+| `len()` | `Int` | |
+| `get(k)` | `V?` | `none` when `k` is missing |
+| `has(k)` | `Bool` | |
+| `keys()`, `values()` | `List[K]`, `List[V]` | in insertion order |
+| `m[k]` | `V` | a missing key stops the program |
+| `m[k] = v` | *changes it* | adds or replaces |
+| `remove(k)` | *changes it* | |
+
+### Conversions and closures
+
+- `Int(x)`: a Float truncates toward zero, a Bool gives 0 or 1. `Float(n)`. `Str(x)` takes any value.
+- A closure `|x| expr` is allowed only as the argument of `sort_by_key`.
+
+## Exit codes
+
+`0` ok · `1` an error reached `main` · `2` a bug stopped the program · `3` check errors, did not run ·
+`64` wrong command-line usage.
+
+## Coming next
+
+Modules `fs`, `proc`, `json`, `env`, `csv`, `regex`, `hash`, `time`; error kinds; `Bytes`; raw and
+multi-line strings; `if` as a value; `allow read|write|run|net` lines enforced by the kernel; tasks
+with `scope { spawn ... }` and `parallel for`.

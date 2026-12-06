@@ -1,0 +1,285 @@
+>#!/usr/bin/env rite
+#^^ source.rite comment.line.shebang.rite punctuation.definition.comment.rite
+#  ^^^^^^^^^^^^^^^^^ source.rite comment.line.shebang.rite
+># A small program; its tokens are checked against sample.rite.snap.
+#^ source.rite comment.line.number-sign.rite punctuation.definition.comment.rite
+# ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ source.rite comment.line.number-sign.rite
+>const LIMIT = 3
+#^^^^^ source.rite keyword.declaration.variable.rite storage.type.rite
+#     ^ source.rite
+#      ^^^^^ source.rite variable.other.constant.rite
+#           ^ source.rite
+#            ^ source.rite keyword.operator.assignment.rite
+#             ^ source.rite
+#              ^ source.rite constant.numeric.integer.decimal.rite
+>
+>struct Point {
+#^^^^^^ source.rite keyword.declaration.struct.rite storage.type.struct.rite
+#      ^ source.rite
+#       ^^^^^ source.rite entity.name.type.struct.rite
+#            ^ source.rite
+#             ^ source.rite punctuation.section.braces.begin.rite
+>    x: Int
+#^^^^^ source.rite
+#     ^ source.rite punctuation.separator.colon.rite
+#      ^ source.rite
+#       ^^^ source.rite support.type.builtin.rite
+>    y: Int
+#^^^^^ source.rite
+#     ^ source.rite punctuation.separator.colon.rite
+#      ^ source.rite
+#       ^^^ source.rite support.type.builtin.rite
+>    fn sum(self) -> Int {
+#^^^^ source.rite
+#    ^^ source.rite keyword.declaration.function.rite storage.type.function.rite
+#      ^ source.rite
+#       ^^^ source.rite entity.name.function.rite
+#          ^ source.rite punctuation.section.parens.begin.rite
+#           ^^^^ source.rite variable.language.self.rite
+#               ^ source.rite punctuation.section.parens.end.rite
+#                ^ source.rite
+#                 ^^ source.rite keyword.operator.arrow.rite
+#                   ^ source.rite
+#                    ^^^ source.rite support.type.builtin.rite
+#                       ^ source.rite
+#                        ^ source.rite punctuation.section.braces.begin.rite
+>        return self.x + self.y
+#^^^^^^^^ source.rite
+#        ^^^^^^ source.rite keyword.control.flow.rite
+#              ^ source.rite
+#               ^^^^ source.rite variable.language.self.rite
+#                   ^ source.rite punctuation.accessor.rite
+#                    ^ source.rite variable.other.property.rite
+#                     ^ source.rite
+#                      ^ source.rite keyword.operator.arithmetic.rite
+#                       ^ source.rite
+#                        ^^^^ source.rite variable.language.self.rite
+#                            ^ source.rite punctuation.accessor.rite
+#                             ^ source.rite variable.other.property.rite
+>    }
+#^^^^ source.rite
+#    ^ source.rite punctuation.section.braces.end.rite
+>}
+#^ source.rite punctuation.section.braces.end.rite
+>
+>enum Shape {
+#^^^^ source.rite keyword.declaration.enum.rite storage.type.enum.rite
+#    ^ source.rite
+#     ^^^^^ source.rite entity.name.type.enum.rite
+#          ^ source.rite
+#           ^ source.rite punctuation.section.braces.begin.rite
+>    circle(r: Float)
+#^^^^ source.rite
+#    ^^^^^^ source.rite entity.name.function.call.rite
+#          ^ source.rite punctuation.section.parens.begin.rite
+#           ^ source.rite
+#            ^ source.rite punctuation.separator.colon.rite
+#             ^ source.rite
+#              ^^^^^ source.rite support.type.builtin.rite
+#                   ^ source.rite punctuation.section.parens.end.rite
+>    empty
+#^^^^^^^^^^ source.rite
+>}
+#^ source.rite punctuation.section.braces.end.rite
+>
+>fn area(s: Shape) -> Float {
+#^^ source.rite keyword.declaration.function.rite storage.type.function.rite
+#  ^ source.rite
+#   ^^^^ source.rite entity.name.function.rite
+#       ^ source.rite punctuation.section.parens.begin.rite
+#        ^ source.rite
+#         ^ source.rite punctuation.separator.colon.rite
+#          ^ source.rite
+#           ^^^^^ source.rite entity.name.type.rite
+#                ^ source.rite punctuation.section.parens.end.rite
+#                 ^ source.rite
+#                  ^^ source.rite keyword.operator.arrow.rite
+#                    ^ source.rite
+#                     ^^^^^ source.rite support.type.builtin.rite
+#                          ^ source.rite
+#                           ^ source.rite punctuation.section.braces.begin.rite
+>    match s {
+#^^^^ source.rite
+#    ^^^^^ source.rite keyword.control.conditional.rite
+#         ^^^ source.rite
+#            ^ source.rite punctuation.section.braces.begin.rite
+>        circle(r) => return 3.0 * r * r
+#^^^^^^^^ source.rite meta.pattern.rite
+#        ^^^^^^ source.rite meta.pattern.rite variable.other.enummember.rite
+#              ^ source.rite meta.pattern.rite punctuation.section.parens.begin.rite
+#               ^ source.rite meta.pattern.rite variable.parameter.pattern.rite
+#                ^ source.rite meta.pattern.rite punctuation.section.parens.end.rite
+#                 ^ source.rite meta.pattern.rite
+#                  ^^ source.rite meta.pattern.rite keyword.operator.arrow.fat.rite
+#                    ^ source.rite
+#                     ^^^^^^ source.rite keyword.control.flow.rite
+#                           ^ source.rite
+#                            ^^^ source.rite constant.numeric.float.rite
+#                               ^ source.rite
+#                                ^ source.rite keyword.operator.arithmetic.rite
+#                                 ^^^ source.rite
+#                                    ^ source.rite keyword.operator.arithmetic.rite
+#                                     ^^^ source.rite
+>        empty => return 0.0
+#^^^^^^^^ source.rite meta.pattern.rite
+#        ^^^^^ source.rite meta.pattern.rite variable.other.enummember.rite
+#             ^ source.rite meta.pattern.rite
+#              ^^ source.rite meta.pattern.rite keyword.operator.arrow.fat.rite
+#                ^ source.rite
+#                 ^^^^^^ source.rite keyword.control.flow.rite
+#                       ^ source.rite
+#                        ^^^ source.rite constant.numeric.float.rite
+>    }
+#^^^^ source.rite
+#    ^ source.rite punctuation.section.braces.end.rite
+>}
+#^ source.rite punctuation.section.braces.end.rite
+>
+>fn main()! {
+#^^ source.rite keyword.declaration.function.rite storage.type.function.rite
+#  ^ source.rite
+#   ^^^^ source.rite entity.name.function.rite
+#       ^ source.rite punctuation.section.parens.begin.rite
+#        ^ source.rite punctuation.section.parens.end.rite
+#         ^ source.rite keyword.operator.fallible.rite
+#          ^ source.rite
+#           ^ source.rite punctuation.section.braces.begin.rite
+>    let p = Point { x: 1, y: 2 }
+#^^^^ source.rite
+#    ^^^ source.rite keyword.declaration.variable.rite storage.type.rite
+#       ^^^ source.rite
+#          ^ source.rite keyword.operator.assignment.rite
+#           ^ source.rite
+#            ^^^^^ source.rite entity.name.type.rite
+#                 ^ source.rite
+#                  ^ source.rite punctuation.section.braces.begin.rite
+#                   ^^ source.rite
+#                     ^ source.rite punctuation.separator.colon.rite
+#                      ^ source.rite
+#                       ^ source.rite constant.numeric.integer.decimal.rite
+#                        ^ source.rite punctuation.separator.comma.rite
+#                         ^^ source.rite
+#                           ^ source.rite punctuation.separator.colon.rite
+#                            ^ source.rite
+#                             ^ source.rite constant.numeric.integer.decimal.rite
+#                              ^ source.rite
+#                               ^ source.rite punctuation.section.braces.end.rite
+>    var counts: Map[Str, Int] = {}
+#^^^^ source.rite
+#    ^^^ source.rite keyword.declaration.variable.rite storage.type.rite
+#       ^^^^^^^ source.rite
+#              ^ source.rite punctuation.separator.colon.rite
+#               ^ source.rite
+#                ^^^ source.rite support.type.builtin.rite
+#                   ^ source.rite punctuation.section.brackets.begin.rite
+#                    ^^^ source.rite support.type.builtin.rite
+#                       ^ source.rite punctuation.separator.comma.rite
+#                        ^ source.rite
+#                         ^^^ source.rite support.type.builtin.rite
+#                            ^ source.rite punctuation.section.brackets.end.rite
+#                             ^ source.rite
+#                              ^ source.rite keyword.operator.assignment.rite
+#                               ^ source.rite
+#                                ^ source.rite punctuation.section.braces.begin.rite
+#                                 ^ source.rite punctuation.section.braces.end.rite
+>    for w in "b a b".split(" ") {
+#^^^^ source.rite
+#    ^^^ source.rite keyword.control.loop.rite
+#       ^^^ source.rite
+#          ^^ source.rite keyword.control.loop.rite
+#            ^ source.rite
+#             ^ source.rite string.quoted.double.rite punctuation.definition.string.begin.rite
+#              ^^^^^ source.rite string.quoted.double.rite
+#                   ^ source.rite string.quoted.double.rite punctuation.definition.string.end.rite
+#                    ^ source.rite punctuation.accessor.rite
+#                     ^^^^^ source.rite entity.name.function.method.rite
+#                          ^ source.rite punctuation.section.parens.begin.rite
+#                           ^ source.rite string.quoted.double.rite punctuation.definition.string.begin.rite
+#                            ^ source.rite string.quoted.double.rite
+#                             ^ source.rite string.quoted.double.rite punctuation.definition.string.end.rite
+#                              ^ source.rite punctuation.section.parens.end.rite
+#                               ^ source.rite
+#                                ^ source.rite punctuation.section.braces.begin.rite
+>        counts[w] = (counts.get(w) ?? 0) + 1
+#^^^^^^^^^^^^^^ source.rite
+#              ^ source.rite punctuation.section.brackets.begin.rite
+#               ^ source.rite
+#                ^ source.rite punctuation.section.brackets.end.rite
+#                 ^ source.rite
+#                  ^ source.rite keyword.operator.assignment.rite
+#                   ^ source.rite
+#                    ^ source.rite punctuation.section.parens.begin.rite
+#                     ^^^^^^ source.rite
+#                           ^ source.rite punctuation.accessor.rite
+#                            ^^^ source.rite entity.name.function.method.rite
+#                               ^ source.rite punctuation.section.parens.begin.rite
+#                                ^ source.rite
+#                                 ^ source.rite punctuation.section.parens.end.rite
+#                                  ^ source.rite
+#                                   ^^ source.rite keyword.operator.coalesce.rite
+#                                     ^ source.rite
+#                                      ^ source.rite constant.numeric.integer.decimal.rite
+#                                       ^ source.rite punctuation.section.parens.end.rite
+#                                        ^ source.rite
+#                                         ^ source.rite keyword.operator.arithmetic.rite
+#                                          ^ source.rite
+#                                           ^ source.rite constant.numeric.integer.decimal.rite
+>    }
+#^^^^ source.rite
+#    ^ source.rite punctuation.section.braces.end.rite
+>    for i in 0..=LIMIT {
+#^^^^ source.rite
+#    ^^^ source.rite keyword.control.loop.rite
+#       ^^^ source.rite
+#          ^^ source.rite keyword.control.loop.rite
+#            ^ source.rite
+#             ^ source.rite constant.numeric.integer.decimal.rite
+#              ^^^ source.rite keyword.operator.range.rite
+#                 ^^^^^ source.rite variable.other.constant.rite
+#                      ^ source.rite
+#                       ^ source.rite punctuation.section.braces.begin.rite
+>        print("{i}: {area(Shape.circle(Float(i)))} {{literal}}")
+#^^^^^^^^ source.rite
+#        ^^^^^ source.rite support.function.builtin.rite
+#             ^ source.rite punctuation.section.parens.begin.rite
+#              ^ source.rite string.quoted.double.rite punctuation.definition.string.begin.rite
+#               ^ source.rite string.quoted.double.rite meta.interpolation.rite punctuation.section.interpolation.begin.rite
+#                ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite
+#                 ^ source.rite string.quoted.double.rite meta.interpolation.rite punctuation.section.interpolation.end.rite
+#                  ^^ source.rite string.quoted.double.rite
+#                    ^ source.rite string.quoted.double.rite meta.interpolation.rite punctuation.section.interpolation.begin.rite
+#                     ^^^^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite entity.name.function.call.rite
+#                         ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.begin.rite
+#                          ^^^^^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite entity.name.type.rite
+#                               ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.accessor.rite
+#                                ^^^^^^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite variable.other.enummember.rite
+#                                      ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.begin.rite
+#                                       ^^^^^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite support.function.builtin.rite
+#                                            ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.begin.rite
+#                                             ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite
+#                                              ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.end.rite
+#                                               ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.end.rite
+#                                                ^ source.rite string.quoted.double.rite meta.interpolation.rite meta.embedded.line.rite punctuation.section.parens.end.rite
+#                                                 ^ source.rite string.quoted.double.rite meta.interpolation.rite punctuation.section.interpolation.end.rite
+#                                                  ^ source.rite string.quoted.double.rite
+#                                                   ^^ source.rite string.quoted.double.rite constant.character.escape.brace.rite
+#                                                     ^^^^^^^ source.rite string.quoted.double.rite
+#                                                            ^^ source.rite string.quoted.double.rite constant.character.escape.brace.rite
+#                                                              ^ source.rite string.quoted.double.rite punctuation.definition.string.end.rite
+#                                                               ^ source.rite punctuation.section.parens.end.rite
+>    }
+#^^^^ source.rite
+#    ^ source.rite punctuation.section.braces.end.rite
+>    print(p.sum())
+#^^^^ source.rite
+#    ^^^^^ source.rite support.function.builtin.rite
+#         ^ source.rite punctuation.section.parens.begin.rite
+#          ^ source.rite
+#           ^ source.rite punctuation.accessor.rite
+#            ^^^ source.rite entity.name.function.method.rite
+#               ^ source.rite punctuation.section.parens.begin.rite
+#                ^ source.rite punctuation.section.parens.end.rite
+#                 ^ source.rite punctuation.section.parens.end.rite
+>}
+#^ source.rite punctuation.section.braces.end.rite
+>
