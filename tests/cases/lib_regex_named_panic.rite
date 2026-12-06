@@ -1,0 +1,11 @@
+# expect-exit: 2
+# expect-err: m.named("yaer"): the pattern has no group named `yaer`; its names are `year`, `month`
+use regex
+
+fn main()! {
+    let re = regex.compile("(?P<year>\\d+)-(?P<month>\\d+)")?
+    if let m = re.find("2026-12") {
+        print(m.named("year") ?? "")
+        print(m.named("yaer") ?? "")
+    }
+}

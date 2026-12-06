@@ -48,6 +48,22 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{.{ .name = "rite", .module = core }},
     }) });
+    // the regex differential fuzzer's checker (scripts/regex_fuzz.sh): `zig build regex-check`
+    const regex_check = b.addExecutable(.{ .name = "regex-check", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/regex_check.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "rite", .module = core }},
+    }) });
+    b.step("regex-check", "Build the regex fuzzer's checker").dependOn(&b.addInstallArtifact(regex_check, .{}).step);
+    // the regex engine on research/regex's log corpus (research/regex/bench_rite.sh)
+    const regex_bench = b.addExecutable(.{ .name = "regex-bench", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/regex_bench.zig"),
+        .target = b.graph.host,
+        .optimize = optimize,
+        .imports = &.{.{ .name = "rite", .module = core }},
+    }) });
+    b.step("regex-bench", "Build the regex engine benchmark").dependOn(&b.addInstallArtifact(regex_bench, .{}).step);
     const prefix_run = b.addRunArtifact(prefix_tests);
     prefix_run.setCwd(b.path("."));
     // it reads tests/cases and docs, which the build system doesn't track

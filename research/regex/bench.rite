@@ -1,0 +1,26 @@
+# `use regex` through the interpreter on the log corpus of bench.rs:
+#   rite run bench.rite LOGFILE PATTERN
+# One warm-up `find_all`, then seven timed ones (each builds every regex.Match value, as Python's
+# `finditer` builds its match objects). Prints the match count, a span sum and the times in ms.
+use regex, fs, time, env
+
+fn main()! {
+    let args = env.args()
+    let log = fs.read(args[0])?
+    let re = regex.compile(args[1])?
+    let warm = re.find_all(log)?
+    var sum = 0
+    for m in warm {
+        sum += m.start + m.end
+    }
+    var times: List[Int] = []
+    for _ in 0..7 {
+        let t = time.now_ms()
+        let n = re.find_all(log)?.len()
+        times.push(time.now_ms() - t)
+        if n != warm.len() {
+            fail("unstable: {n} vs {warm.len()}")
+        }
+    }
+    print("matches={warm.len()} span_sum={sum} scan_ms={times}")
+}

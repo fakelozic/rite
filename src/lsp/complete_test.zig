@@ -149,7 +149,7 @@ test "completion: locals in scope, with types; loop and match bindings only in t
     try expectNot(before_let, "names");
 }
 
-test "completion: top-level names, built-ins and keywords; nothing after `.` or in a comment" {
+test "completion: top-level names, built-ins and keywords; members after `.`; nothing in a comment" {
     var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -175,7 +175,11 @@ test "completion: top-level names, built-ins and keywords; nothing after `.` or 
     // each label once
     for (top, 0..) |x, i| for (top[i + 1 ..]) |y| try std.testing.expect(!std.mem.eql(u8, x.label, y.label));
 
-    try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, after("names.sort", 0, -4))).len);
+    // after `names.`: List methods, not names in scope (members_test.zig has more)
+    const dot = try at(a, fx, after("names.sort", 0, -4));
+    try expectHas(dot, "push", "List[Str].push(Str)");
+    try expectNot(dot, "first_");
+    try expectNot(dot, "main");
     try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, after("# a com", 0, 0))).len);
     // past the end of the text: clamped, still answers
     try expectHas(try at(a, fx, 1 << 30), "main", null);

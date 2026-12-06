@@ -2,7 +2,8 @@
 //! earlier `let`s of the enclosing blocks, loop and match bindings inside their bodies, closure
 //! parameters inside the closure) come first, then the file's top-level names, built-in
 //! functions and types, and keywords. Each name once; an inner name hides an outer one.
-//! Nothing after `.` (member completion is not built yet) and nothing inside a `#` comment.
+//! After `name.` the members of what `name` means there (`members.zig`); nothing inside a `#`
+//! comment.
 
 const std = @import("std");
 const ast = @import("../ast.zig");
@@ -10,6 +11,7 @@ const T = @import("../types.zig");
 const lexer = @import("../lexer.zig");
 const check_decl = @import("../check_decl.zig");
 const index = @import("index.zig");
+const members = @import("members.zig");
 
 const Span = ast.Span;
 const Expr = ast.Expr;
@@ -24,6 +26,8 @@ pub const Item = struct {
     kind: Kind,
     /// a type or signature, "" when unknown
     detail: []const u8 = "",
+    /// a variable's or constant's type, for member completion (not sent)
+    ty: T.Id = 0,
 };
 
 const builtin_fns = [_][2][]const u8{
@@ -41,8 +45,16 @@ pub fn items(arena: Allocator, w: World, file: u32, off_in: u32) Allocator.Error
     const off = @min(off_in, @as(u32, @intCast(src.len)));
     var word = off;
     while (word > 0 and isIdent(src[word - 1])) word -= 1;
-    if (word > 0 and src[word - 1] == '.') return &.{};
     if (inComment(src, off)) return &.{};
+    // `name.`: the name before the dot (nothing for `f().`, `xs[0].` or `1.`)
+    var recv: ?[]const u8 = null;
+    if (word > 0 and src[word - 1] == '.') {
+        var s = word - 1;
+        while (s > 0 and isIdent(src[s - 1])) s -= 1;
+        const name = src[s .. word - 1];
+        if (name.len == 0 or std.ascii.isDigit(name[0]) or (s > 0 and src[s - 1] == '.')) return &.{};
+        recv = name;
+    }
 
     var c: Collect = .{ .arena = arena, .w = w, .file = file, .off = off, .src = src };
     if (w.g.files[file].prog) |prog| {
@@ -57,6 +69,7 @@ pub fn items(arena: Allocator, w: World, file: u32, off_in: u32) Allocator.Error
         std.mem.reverse(Item, c.out.items);
         for (prog.decls) |d| try c.topLevel(d);
     }
+    if (recv) |name| return members.of(arena, w, name, c.out.items);
     for (builtin_fns) |b| try c.add(.{ .label = b[0], .kind = .function, .detail = b[1] });
     for (builtin_types) |t| try c.add(.{ .label = t, .kind = .type_, .detail = "built-in type" });
     try c.add(.{ .label = "ErrorKind", .kind = .enum_, .detail = "built-in enum" });
@@ -107,9 +120,13 @@ const Collect = struct {
     fn local(c: *Collect, name: []const u8, s: Span) void {
         if (name.len == 0 or eql(u8, name, "_")) return;
         var detail: []const u8 = "";
+        var ty: T.Id = 0;
         for (c.w.an.locals) |l| {
             if (l.file == c.file and l.local.span.start == s.start and eql(u8, l.local.name, name)) {
-                if (l.local.ty != 0 and l.local.ty != T.invalid) detail = c.w.an.types.name(c.arena, l.local.ty);
+                if (l.local.ty != 0 and l.local.ty != T.invalid) {
+                    detail = c.w.an.types.name(c.arena, l.local.ty);
+                    ty = l.local.ty;
+                }
                 break;
             }
         }
@@ -118,7 +135,7 @@ const Collect = struct {
             _ = c.out.orderedRemove(i);
             break;
         };
-        c.out.append(c.arena, .{ .label = name, .kind = .variable, .detail = detail }) catch {
+        c.out.append(c.arena, .{ .label = name, .kind = .variable, .detail = detail, .ty = ty }) catch {
             c.oom = true;
         };
     }
@@ -274,10 +291,14 @@ const Collect = struct {
             .enum_ => |ed| try c.add(.{ .label = ed.name, .kind = .enum_, .detail = "enum" }),
             .const_ => |k| {
                 var detail: []const u8 = "";
+                var ty: T.Id = 0;
                 for (c.w.an.consts) |ci| if (ci.file == c.file and ci.span.start == k.span.start) {
-                    if (ci.ty != 0 and ci.ty != T.invalid) detail = c.w.an.types.name(c.arena, ci.ty);
+                    if (ci.ty != 0 and ci.ty != T.invalid) {
+                        detail = c.w.an.types.name(c.arena, ci.ty);
+                        ty = ci.ty;
+                    }
                 };
-                try c.add(.{ .label = k.name, .kind = .constant, .detail = detail });
+                try c.add(.{ .label = k.name, .kind = .constant, .detail = detail, .ty = ty });
             },
             .use => |u| {
                 if (u.path) |p| {

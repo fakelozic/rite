@@ -1,0 +1,51 @@
+# `regex` failures a program can handle: a bad pattern built at run time (kind `invalid`, with
+# the byte and the fix), bad templates, and a walk over its work budget (kind `limit`).
+use regex
+
+fn show(re: regex.Pattern, template: Str) {
+    match re.replace_expand("a=1", template) {
+        ok(s) => print("ok: {s}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+}
+
+fn main()! {
+    # patterns made at run time can't be checked before: compile reports them
+    for p in ["a(b", "a)", "x**", "(?=a)", "\\1", "[z-a]", "a{{1001}}", "(?<n>a)", "é\\"] {
+        let src = p + ""
+        match regex.compile(src) {
+            ok(_) => print("ok?")
+            err(e) => print("{e.kind} | {e.message}")
+        }
+    }
+    let re = regex.compile("(?P<k>\\w+)=(\\w*)")?
+    show(re, "$1")
+    show(re, "$12")
+    show(re, "$<3>")
+    show(re, "$<nope>")
+    show(re, "$<k")
+    show(re, "cost: $")
+    show(re, "$<k>=$<2>, $$1")
+
+    # each search rescans the rest of the text: the whole walk has a budget, linear in the text
+    let w = regex.compile("a.*z|a")?
+    var many = "a"
+    for _ in 0..18 {
+        many = many + many
+    }
+    match w.find_all(many) {
+        ok(ms) => print("found {ms.len()}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match w.replace(many, "b") {
+        ok(_) => print("replaced")
+        err(e) => print("{e.kind}")
+    }
+    # a single search has no budget: it is linear by itself, even where a backtracking engine
+    # takes exponential time
+    print(w.is_match(many))
+    print(regex.compile("(a+)+$")?.is_match(many + "b"))
+    if let m = w.find(many + "z") {
+        print(m.end)
+    }
+}

@@ -1,0 +1,214 @@
+# Regular expressions
+
+`use regex` brings in regular expressions with the syntax of Go and RE2. Matching never
+backtracks: the time a search takes grows in step with the text, whatever the pattern, so a pattern
+written by an agent can't hang a script. In return there are no lookarounds and no
+backreferences; each is refused with a rewrite.
+
+```rite
+use regex
+
+fn main()! {
+    let re = regex.compile("(?P<key>\\w+)=(?P<value>[^ ]*)")?
+    for m in re.find_all("host=example.org port=8080 debug=")? {
+        print("{m.named("key") ?? ""}: {m.named("value") ?? ""}")
+    }
+}
+```
+
+## Writing a pattern in a rite string
+
+A pattern is an ordinary `Str`, so two characters are written twice:
+
+- `\` as `\\`: `"\\d+"` is the pattern `\d+`; `"\\\\"` matches one backslash.
+- `{` and `}` as `{{` and `}}`: `"[0-9]{{4}}"` is the pattern `[0-9]{4}`. A single `{...}` puts
+  a value in, so `"[0-9]{4}"` would be `[0-9]4`; `rite check` refuses that (E284).
+
+When the pattern is a literal, `rite check` compiles it before the program runs and reports a bad
+one at its exact characters (E282). A pattern built at run time is checked by `regex.compile`,
+which fails with kind `invalid`. `regex.escape(text)` gives a pattern that matches exactly `text`.
+
+## Functions
+
+| Call | Gives | What it does |
+| --- | --- | --- |
+| `regex.compile(pattern)` | `regex.Pattern!` | checks and compiles a pattern; kind `invalid` with the byte and the fix |
+| `regex.escape(text)` | `Str` | `text` with a `\` before each of `\.+*?()\|[]{}^$` |
+| `re.is_match(text)` | `Bool` | is there a match anywhere |
+| `re.find(text)` | `regex.Match?` | the first match, or `none` |
+| `re.find_all(text)` | `List[regex.Match]!` | every match, left to right, none overlapping |
+| `re.replace(text, with)` | `Str!` | every match replaced by `with`, taken literally |
+| `re.replace_expand(text, template)` | `Str!` | every match replaced by `template`, with groups put in |
+| `re.split(text)` | `List[Str]!` | the parts between the matches |
+
+A `regex.Pattern` has one field, `source`, the pattern's text. A `regex.Match` has `start` and
+`end` (byte offsets into the text, `end` not included) and `text`, the matched text. A
+`regex.Span` has `start` and `end`.
+
+| Call | Gives | What it does |
+| --- | --- | --- |
+| `m.group(i)` | `Str?` | the text of group `i` (`0` is the whole match); `none` when the group took no part |
+| `m.named(name)` | `Str?` | the text of the group named `name` (`(?P<name>...)`) |
+| `m.span(i)` | `regex.Span?` | the byte offsets of group `i` |
+
+A group the pattern doesn't have (`m.group(3)` of a pattern with two groups, or a name it doesn't
+have) is a bug in the program and stops it with exit 2, not an empty answer. A group that took no
+part is `none`; a group that matched empty text is `""`:
+
+```rite
+use regex
+
+fn main()! {
+    let re = regex.compile("(\\w+)=(\\d*)|(-)")?
+    if let m = re.find("port=") {
+        print(m.group(2) == none)
+        print(m.group(2) ?? "unset")
+        print(m.group(3) == none)
+    }
+}
+```
+
+The `regex` values are made only by the library: they can be read, printed, compared and passed
+around, but not built with `{ ... }` or changed (E283).
+
+## Which match
+
+When several matches could start at the same place, the first alternative and the greediest repeat
+win (leftmost-first, as in Go, Python and JavaScript; not the longest match as in POSIX `grep`).
+`*?`, `+?` and `??` prefer fewer.
+
+```rite
+use regex
+
+fn main()! {
+    print(regex.compile("a|ab")?.find_all("ab")?)
+    print(regex.compile("<.+>")?.find_all("<a><b>")?)
+    print(regex.compile("<.+?>")?.find_all("<a><b>")?)
+}
+```
+
+`find_all`, `replace` and `split` walk the matches as Go does. After an empty match the walk moves
+on one character, and an empty match right where the previous match ended is skipped:
+
+```rite
+use regex
+
+fn main()! {
+    let re = regex.compile("x*")?
+    print(re.replace("abc", "-")?)
+    print(re.replace("axxb", "-")?)
+    print(regex.compile(",")?.split("a,b,,c,")?)
+    print(regex.compile("\\s+")?.split("  two words ")?)
+}
+```
+
+`split` gives the parts between the matches. An empty match at the very start or end of the text
+adds no part; a match that takes characters there adds an empty one (`"a,b,"` split on `,` ends
+with `""`). Splitting the empty text gives `[""]`.
+
+## Replacing
+
+`replace` puts `with` in literally: a `$` is just a `$`. `replace_expand` reads a template:
+
+| In the template | Gives |
+| --- | --- |
+| `$<1>` | the text of group 1 (`$<0>` is the whole match) |
+| `$<name>` | the text of the group named `name` |
+| `$$` | one `$` |
+
+A group that took no part gives `""`. Any other `$` is an error (kind `invalid`): Python's `\1`
+and Go's `$1` and `${1}` are refused, because in a rite string `{1}` puts the value `1` in, and
+`$1x` could mean group 1 then `x` or a group named `1x`.
+
+```rite
+use regex
+
+fn main()! {
+    let date = regex.compile("(?P<y>\\d{{4}})-(?P<m>\\d{{2}})-(?P<d>\\d{{2}})")?
+    print(date.replace_expand("due 2026-12-06", "$<d>/$<m>/$<y>")?)
+    print(regex.compile("\\d+")?.replace("costs 40", "$$")?)
+}
+```
+
+## Syntax
+
+| Pattern | Matches |
+| --- | --- |
+| `.` | any character but `\n` (with `(?s)` also `\n`) |
+| `[abc]`, `[^abc]`, `[a-z]` | one character from (or not from) the set |
+| `[[:alpha:]]`, `[[:^digit:]]` | ASCII classes: `alnum alpha ascii blank cntrl digit graph lower print punct space upper word xdigit` |
+| `\d` `\s` `\w` | ASCII digit, space (`\t \n \f \r` and space), word character (`[0-9A-Za-z_]`) |
+| `\D` `\S` `\W` | not those |
+| `\n` `\t` `\r` `\f` `\v` `\a` `\x41` `\x{1F600}` | that character |
+| `\.` and any punctuation after `\` | that character |
+| `x*` `x+` `x?` `x{n}` `x{n,}` `x{n,m}` | repeats, greedy; add `?` for fewest first |
+| `xy`, `x\|y` | one then the other; either |
+| `(x)`, `(?P<name>x)`, `(?:x)` | a group, a named group, a group that captures nothing |
+| `^` `$` | start and end of the text (with `(?m)` of each line) |
+| `\A` `\z` | start and end of the text, always |
+| `\b` `\B` | at, not at, an ASCII word boundary |
+| `(?i)` `(?m)` `(?s)`, `(?i:x)`, `(?-i)` | flags: ASCII case folding, multi-line, `.` takes `\n` |
+
+Text is UTF-8: `.` and `[^a]` take one whole character, and offsets are bytes. Classes and `(?i)`
+are ASCII only: `\w` doesn't take `é`, and `(?i)é` doesn't match `É`. In multi-line mode `$` is
+before `\n`, so with Windows line ends (`\r\n`) write `\r?$`.
+
+Not supported, each with the rewrite its error gives:
+
+| Pattern | Instead |
+| --- | --- |
+| lookahead `(?=x)`, `(?!x)` | capture and check in rite |
+| lookbehind `(?<=x)`, `(?<!x)` | capture the part before and check it in rite |
+| backreference `\1`, `(?P=name)` | capture both and compare: `m.group(1) == m.group(2)` |
+| `(?<name>x)` | `(?P<name>x)` |
+| possessive `x*+`, atomic `(?>x)` | not needed: matching never backtracks |
+| `\p{L}`, `\Z`, `\Q...\E`, `(?x)`, `(?U)` | written out by hand; `\z` for the end |
+| `x**`, `{,n}`, `^*` | one repeat of a group: `(?:x*)+`; `{0,n}`; drop the repeat |
+
+## Limits
+
+These keep a pattern's memory and time bounded; each is checked when the pattern is compiled, and
+an error names it.
+
+| Limit | Value |
+| --- | --- |
+| pattern length | 32 KiB |
+| nesting of groups and repeats | 64 |
+| capture groups | 32 |
+| a repeat count (`{n,m}`) | 1000 |
+| compiled size (repeats expanded) | 4096 instructions |
+| character ranges in one class | 16,384 |
+
+One search is linear by construction. A walk (`find_all`, `replace`, `replace_expand`, `split`)
+runs a search from each match on, and with a pattern such as `a.*z|a` each of those searches can
+read the rest of the text again. So a walk has a work budget, linear in the text:
+`8 × (instructions + 1) × (bytes + 1) + 4,194,304` steps. Past it the call fails with kind
+`limit`, saying how much work it did and how to bound the pattern. Ordinary patterns stay far
+under it. A walk also stops with kind `limit` past 2^24 matches or parts, or 1 GiB of new text.
+
+Compiled patterns are kept by their text (the last 64), so compiling the same pattern in a loop is
+cheap.
+
+## Coming from Python's `re`
+
+| Python | rite |
+| --- | --- |
+| `re.compile(p)` | `regex.compile(p)?` |
+| `r"\d+"` | `"\\d+"` (rite has no raw strings yet) |
+| `re.search(p, s)` | `re.find(s)` |
+| `re.match(p, s)` | `re.find(s)` with a pattern starting `^` (or `\A`) |
+| `re.fullmatch(p, s)` | a pattern `^(?:...)$`, then `re.is_match(s)` |
+| `re.findall(p, s)` | `re.find_all(s)?`, then `m.text` or `m.group(1)` |
+| `re.finditer(p, s)` | `for m in re.find_all(s)? { ... }` |
+| `re.sub(p, r"\1", s)` | `re.replace_expand(s, "$<1>")?` |
+| `re.sub(p, "x", s)` | `re.replace(s, "x")?` |
+| `re.split(p, s)` | `re.split(s)?` (groups are not added to the parts) |
+| `re.escape(s)` | `regex.escape(s)` |
+| `m.group(1)` | `m.group(1)` (a `Str?`) |
+| `m.groupdict()["name"]` | `m.named("name")` |
+| `m.start()`, `m.end()`, `m.span(1)` | `m.start`, `m.end`, `m.span(1)` |
+| `(?P<name>...)` | the same |
+| `re.IGNORECASE` | `(?i)` at the start of the pattern (ASCII only) |
+
+Python's `\d`, `\w` and `\s` take any Unicode digit, letter or space, and its `$` also matches
+before a final `\n`; rite's are ASCII and `$` is the very end (use `\n?$` or `(?m)`).

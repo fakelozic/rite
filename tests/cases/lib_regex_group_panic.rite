@@ -1,0 +1,12 @@
+# expect-exit: 2
+# expect-err: m.group(3): the pattern has 2 group(s): use 1 to 2, or 0 for the whole match
+# A group the pattern doesn't have is a bug in the program, not an empty result.
+use regex
+
+fn main()! {
+    let re = regex.compile("(a)(b)?")?
+    if let m = re.find("xa") {
+        print(m.group(2) ?? "unset")
+        print(m.group(3) ?? "unset")
+    }
+}

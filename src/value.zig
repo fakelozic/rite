@@ -194,7 +194,8 @@ pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) std.
         .struct_ => |o| {
             const info = types.structs.items[o.ty];
             try w.print("{s} {{ ", .{info.name});
-            for (o.fields, info.field_names, 0..) |f, n, i| {
+            // a library value can hold hidden fields after the ones a program sees (`regex.Match`)
+            for (o.fields[0..info.field_names.len], info.field_names, 0..) |f, n, i| {
                 if (i > 0) try w.writeAll(", ");
                 try w.print("{s}: ", .{n});
                 try write(w, types, f, false);

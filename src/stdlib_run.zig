@@ -44,6 +44,7 @@ fn run(c: *lib.Ctx) lib.RunError!V.Value {
         .proc => @import("lib/proc.zig").run(c),
         .time => @import("lib/time.zig").run(c),
         .json => @import("lib/json.zig").run(c),
+        .regex => @import("lib/regex.zig").run(c),
     };
 }
 
@@ -52,4 +53,5 @@ test {
     _ = @import("lib/civil.zig");
     _ = @import("lib/zone.zig");
     _ = @import("lib/json.zig");
+    _ = @import("lib/regex_cache.zig");
 }

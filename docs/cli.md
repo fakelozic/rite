@@ -93,7 +93,9 @@ It gives:
 - **Go to definition**, also into a file the program `use`s.
 - **Outline**: the file's functions, structs (fields, methods), enums (variants) and constants.
 - **Completion**: the names you can write at the cursor (locals in scope, the file's functions,
-  constants, types and modules, built-ins and keywords). Not yet after `.`.
+  constants, types and modules, built-ins and keywords). After `name.`: a built-in module's
+  functions and types (`regex.`), a value's fields and methods (`re.`, `m.`, `s.`), an enum's
+  variants, each with its type or signature; also while the line with the dot doesn't parse yet.
 
 It checks what is in the editor, saved or not: when `main.rite` does `use "./util.rite"` and
 `util.rite` is open with unsaved changes, `main.rite` is checked against those. A file with no

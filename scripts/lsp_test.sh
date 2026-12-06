@@ -68,6 +68,7 @@ for split in (False, True):
     assert code == 0, (code, err)
     by_id = {m["id"]: m for m in got if "id" in m}
     assert by_id[1]["result"]["capabilities"]["positionEncoding"] == "utf-16", by_id[1]
+    assert by_id[1]["result"]["capabilities"]["completionProvider"] == {"triggerCharacters": ["."]}, by_id[1]
     assert by_id[2]["result"]["contents"]["value"] == "```rite\nlet total: Int\n```", by_id[2]
     loc = by_id[3]["result"]
     assert loc["uri"] == uri(d + "/geo.rite") and loc["range"]["start"] == {"line": 0, "character": 7}, loc
@@ -79,6 +80,20 @@ for split in (False, True):
     diags = pubs[-1]["diagnostics"]
     assert len(diags) == 1 and diags[0]["source"] == "rite" and diags[0]["code"].startswith("E"), diags
     assert diags[0]["range"]["start"] == {"line": 4, "character": 20}, diags
+# a library module and its types while typing: `regex.`, then `re.` on a line that doesn't parse yet
+rx = 'use regex\n\nfn main()! {\n    let re = regex.compile("[0-9]+")?\n    re.\n}\n'
+code, got, err = session([init, note("textDocument/didOpen", {"textDocument": {"uri": main, "languageId": "rite", "version": 1, "text": rx}}),
+                          at(2, "textDocument/completion", 3, 19), at(3, "textDocument/completion", 4, 7),
+                          at(4, "textDocument/hover", 3, 22), req(5, "shutdown", None), note("exit", None)])
+assert code == 0, (code, err)
+by_id = {m["id"]: m for m in got if "id" in m}
+mod = {c["label"]: c.get("detail") for c in by_id[2]["result"]}
+assert mod.get("compile") == "regex.compile(pattern: Str) -> regex.Pattern!" and "Match" in mod and "total" not in mod, mod
+pat = {c["label"]: c.get("detail") for c in by_id[3]["result"]}
+assert pat.get("find") == "regex.Pattern.find(text: Str) -> regex.Match?" and pat.get("source") == "Str", pat
+assert by_id[4]["result"]["contents"]["value"] == "```rite\nregex.compile(pattern: Str) -> regex.Pattern!\n```", by_id[4]
+diags = [m["params"] for m in got if m.get("method") == "textDocument/publishDiagnostics"][-1]["diagnostics"]
+assert [x["code"] for x in diags] == ["E001"], diags
 code, _, _ = session([init, note("exit", None)])
 assert code == 1, f"exit without shutdown: {code}"
 code, _, _ = session([init])

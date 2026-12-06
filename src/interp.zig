@@ -59,6 +59,8 @@ pub const Interp = struct {
     environ: ?*const std.process.Environ.Map = null,
     /// the local time zone, loaded by the first `time.local`
     zone: ?@import("lib/zone.zig").Zone = null,
+    /// compiled `regex` patterns, by their text (made by the first `regex.compile`)
+    regex_cache: ?*@import("lib/regex_cache.zig").Cache = null,
     consts: []Value = &.{},
     slots: []Value = &.{},
     ret_val: Value = .unit,

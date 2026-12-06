@@ -130,6 +130,8 @@ pub fn checkStmt(c: *Checker, s: *Stmt) void {
                     }
                 },
                 .try_ => {},
+                // `re.` being typed in the editor: the parser reported it
+                .field => |f| if (f.name.len > 0) c.err("E143", e.span, "store it with `let x = ...`, or remove the line", "this value is computed and thrown away", .{}),
                 .binary => |b| if (b.op == .eq) {
                     c.err("E143", e.span, "write `=` to assign", "a comparison on its own line does nothing", .{});
                 } else c.err("E143", e.span, "store it with `let x = ...`, or remove the line", "this value is computed and thrown away", .{}),
@@ -274,7 +276,10 @@ pub fn checkAssign(c: *Checker, s: *Stmt, target: *Expr, op: ast.AssignOp, value
             }
             if (target.res != .field) {
                 if (tt != T.invalid) c.err("E162", target.span, "assign to a field of a struct value, e.g. `p.x = 1`", "only struct fields can be assigned", .{});
-            } else c.requireMutable(target, "assigning");
+            } else {
+                // a sealed library value can't change even in a `var`: say only that
+                if (!@import("check_regex.zig").sealedAssign(c, target.span, target.kind.field.obj.ty)) c.requireMutable(target, "assigning");
+            }
         },
         .index => |ix| {
             const ot = c.checkExpr(ix.obj, null);

@@ -210,7 +210,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
     json.decode(s)?`): structs by field name, `T?` fields may be missing or null, extra keys ignored,
     List/Map/Int/Float/Bool/Str; a mismatch fails with kind `invalid` and the JSON path (`.items[3].size`).
     No annotation is a check error with the fix. `json.encode(v) -> Str` and `json.pretty(v) -> Str`.
-- **Changes from reading real implementations (2026-12-06, notes/research/proc-fs.md and
+- **Changes from reading real implementations (2026-12-06, research/sources/proc-fs.md and
   json-and-tasks.md, local):**
   - **fs (L1b):** `write`/`copy` fsync the file and the directory, delete the temp file on any
     error; `rename` never moves into a directory, and across filesystems fails `invalid` with the
@@ -240,7 +240,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
     first error only: `json: .items[3].size: expected Int, got string "12" (line 4, column 17)`.
     Encode: declaration order, insertion order, `none` -> null, shortest round-trip floats, NaN/Inf
     make `json.encode -> Str!` fail with the path; `pretty` indents by 2.
-  - **AI test:** the 15 real tasks in notes/research/json-and-tasks.md, in a throwaway `$W` with
+  - **AI test:** the 15 real tasks in research/sources/json-and-tasks.md, in a throwaway `$W` with
     `HOME=$W/home`, no network, bubblewrap; fixtures from a seed, hidden checks on a fresh fixture;
     scored first-try pass, pass within 3 repair rounds, silent wrong output (worst, counted apart),
     errors caught before running, runtime/memory, start-up; same prompt per language, fresh sessions,
@@ -277,7 +277,11 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
    **First code push after this gate.**
 2. **Complete the language** (user decision 2026-12-06, the next work after checkpoint 3): the
    rest of the library (`csv`, `regex`), permissions (`allow` effects, §7), the v0.1 language
-   additions (§3), raw strings, a dynamic `json.Value`, thread pool concurrency (§6; user decision
+   additions (§3), raw strings, a dynamic `json.Value`, built-in testing (right after `regex`; user
+   2026-12-06: `rite test` runs `test "name" { }` blocks in `*.test.rite` files; the tool must reject
+   hollow tests: "i don't want ai to check true == 1 and pass the test": no-assertion and
+   constant-only tests are check errors, untested code is reported, mutation testing shows tests
+   that pass whatever the code does), thread pool concurrency (§6; user decision
    2026-12-06: "yeah lets do multithreading"), and the rest of 1b/2. Packages: local `use` of files
    and folders only for now; fetching other people's packages comes later, the Go way (user
    2026-12-06: "i want the go way to do it no caro or npm too big fo me"), see §10.
@@ -394,6 +398,24 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   `bun run` does. Not done: Bun's opt-in `--no-orphans` (a child subreaper that kills `setsid`
   escapees); a rite script may start a background server on purpose, so leftovers aren't killed
   when the child exits normally. A child that calls `setsid` escapes a timeout's group kill.
+- Built (2026-12-06): `regex` (§7, first piece of "complete the language"), per
+  research/regex/README.md: an ordered Pike VM (leftmost-first, Go/RE2 semantics, no
+  backtracking), std-only in `src/regex/` so `rite check` compiles literal patterns (E282, at the
+  exact characters). Fast paths: a whole-literal search, a required-prefix skip and a line-start
+  skip for `(?m)^...`. Limits are checked at compile time, and the walks (`find_all`, `replace`,
+  `replace_expand`, `split`) share one linear work budget (new kind `limit`). Changes from the
+  proposal: methods on `regex.Pattern` (`re.find(text)`) instead of module functions;
+  `m.group(i)` gives the text (`Str?`) and `m.span(i)` the offsets; a group the pattern lacks
+  stops the program instead of giving `none`; templates are `$<1>`/`$<name>`/`$$`, because
+  `${1}` in a rite string is interpolation; `{4}` in a pattern literal is E284; regex values
+  are sealed (E283); patterns are cached by their text (64 kept); splitting the empty text gives
+  `[""]`. Tested with 123 own cases and 94 of Go's, all answered by Go's `regexp`, plus a
+  differential fuzzer against Go (0 disagreements in 1.6M cases; mutants are caught). Measured
+  (research/regex/README.md): rite is 1.6-21x slower than Python `re` on the log corpus.
+  Python's backtracker with literal tricks wins on these patterns, and the Pike VM alone is close
+  to Rust's. Next if needed: a required inner literal, then a capped lazy DFA. Also built for it:
+  member completion after `name.` in the language server (`lsp/members.zig`), also while the
+  line with the dot doesn't parse yet.
 - **2026-12-06 stress test (user: "stress test the code already written")**. Clean: `time.local`
   vs Python zoneinfo (598 zones x 307 moments, 0 mismatches), 3000 random TZ rules, 20k
   `parse_iso` inputs, 300+ garbage files, 57k mutants through `check` and 40k through `run`
@@ -431,8 +453,10 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   `interp*`, `builtins` or `stdlib_run`. Tested: in-process sessions (split/merged frames,
   lifecycle, `é € 🦀` + CRLF, UTF-8 negotiation, two documents, close, untitled, broken code),
   the real binary over pipes (`lsp_test.sh`, in `check.sh`) and VS Code against the real server
-  (`npm run test:e2e:real`, isolated, opt-in). Not built: member completion after `.`, locals in
-  a function whose body doesn't parse (only its parameters are offered).
+  (`npm run test:e2e:real`, isolated, opt-in). Not built: locals in a function whose body doesn't
+  parse (only its parameters are offered), except for a dangling `name.` at the end of a line,
+  which the editor parser keeps (built with `regex`: member completion after `name.`,
+  `lsp/members.zig`; nothing yet after a call or an index).
 - **2026-12-06 checkpoint 3 (397cb88, the language server) reviewed** by Opus (10 findings, with
   repro scripts) and Neon (8, checked against the code); reviews kept locally. All fixed, each with
   a regression test that failed first, except where noted:

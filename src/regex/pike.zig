@@ -1,0 +1,290 @@
+//! The Pike VM: runs a compiled program over the text once, all live threads in lockstep, so a
+//! search takes time linear in the text (at most every instruction at every position). Threads
+//! are kept in priority order and a thread that reaches an instruction another thread already
+//! holds at this position is dropped, so the first (highest-priority) one wins: that is
+//! leftmost-first matching, the same result Go's `regexp` gives (`exec.go`: `match`, `step`,
+//! `add`). Each thread carries its capture slots; a search that only needs "is there a match"
+//! carries none, one that needs the span carries two.
+//!
+//! - Unanchored search starts a new lowest-priority thread at each position until a match is
+//!   found, instead of compiling a `.*?` in front.
+//! - The epsilon closure (`add`) uses an explicit stack, never recursion: frames are "explore
+//!   this instruction" and "put this capture slot back".
+//! - `work` counts every instruction a thread visits (one per position); a search stops with
+//!   `error.Limit` once it passes `limit` (see `regex.zig` for the budget of a whole operation).
+//! - The text is UTF-8 (rite's `Str`); a byte that isn't is read as U+FFFD, one byte wide, like Go.
+
+const std = @import("std");
+const prog = @import("prog.zig");
+
+const Allocator = std.mem.Allocator;
+const Program = prog.Program;
+
+/// An unset capture slot.
+pub const none = std.math.maxInt(usize);
+
+const Queue = struct {
+    sparse: []u32,
+    dense: []u32,
+    len: u32 = 0,
+    /// `stride` slots per dense entry
+    slots: []usize,
+
+    fn init(a: Allocator, n: usize, nslots: usize) Allocator.Error!Queue {
+        const sparse = try a.alloc(u32, n);
+        @memset(sparse, 0);
+        return .{ .sparse = sparse, .dense = try a.alloc(u32, n), .slots = try a.alloc(usize, n * nslots) };
+    }
+
+    fn deinit(q: *Queue, a: Allocator) void {
+        a.free(q.sparse);
+        a.free(q.dense);
+        a.free(q.slots);
+    }
+
+    inline fn contains(q: *const Queue, pc: u32) bool {
+        const j = q.sparse[pc];
+        return j < q.len and q.dense[j] == pc;
+    }
+
+    inline fn insert(q: *Queue, pc: u32) u32 {
+        const j = q.len;
+        q.dense[j] = pc;
+        q.sparse[pc] = j;
+        q.len += 1;
+        return j;
+    }
+};
+
+const Frame = union(enum) {
+    explore: u32,
+    restore: struct { slot: u32, val: usize },
+};
+
+pub const Vm = struct {
+    gpa: Allocator,
+    p: *const Program,
+    q0: Queue,
+    q1: Queue,
+    stack: std.ArrayList(Frame),
+    /// the slots of the thread being followed through `add`
+    caps: []usize,
+    /// the slots of the best match so far
+    matched: []usize,
+    /// slots this search tracks: 0 (is there a match), 2 (its span) or `p.slotCount()`
+    nslots: usize = 0,
+    found: bool = false,
+    /// instructions visited, across searches until reset by the caller
+    work: u64 = 0,
+    limit: u64 = std.math.maxInt(u64),
+
+    pub fn init(gpa: Allocator, p: *const Program) Allocator.Error!Vm {
+        const n = p.insts.len;
+        const ns = p.slotCount();
+        var q0 = try Queue.init(gpa, n, ns);
+        errdefer q0.deinit(gpa);
+        var q1 = try Queue.init(gpa, n, ns);
+        errdefer q1.deinit(gpa);
+        // each instruction is explored at most once per `add`, and pushes at most one frame
+        var stack = try std.ArrayList(Frame).initCapacity(gpa, n + 1);
+        errdefer stack.deinit(gpa);
+        const caps = try gpa.alloc(usize, ns);
+        errdefer gpa.free(caps);
+        const matched = try gpa.alloc(usize, ns);
+        return .{ .gpa = gpa, .p = p, .q0 = q0, .q1 = q1, .stack = stack, .caps = caps, .matched = matched };
+    }
+
+    pub fn deinit(vm: *Vm) void {
+        vm.q0.deinit(vm.gpa);
+        vm.q1.deinit(vm.gpa);
+        vm.stack.deinit(vm.gpa);
+        vm.gpa.free(vm.caps);
+        vm.gpa.free(vm.matched);
+    }
+
+    /// Search `hay` from byte `from` (a character boundary) for the leftmost-first match,
+    /// tracking `nslots` capture slots. With `earliest`, stop at the first match reached (its
+    /// slots are then meaningless): enough to answer "is there one". True when one was found;
+    /// its slots are in `matched[0..nslots]`.
+    pub fn search(vm: *Vm, hay: []const u8, from: usize, nslots: usize, earliest: bool) error{Limit}!bool {
+        std.debug.assert(nslots <= vm.caps.len);
+        const p = vm.p;
+        vm.nslots = nslots;
+        vm.found = false;
+        var runq = &vm.q0;
+        var nextq = &vm.q1;
+        runq.len = 0;
+        nextq.len = 0;
+        var pos = from;
+        var prev: i32 = if (from == 0) -1 else decodeBefore(hay, from);
+        var cur, var width = decodeAt(hay, pos);
+        while (true) {
+            if (runq.len == 0) {
+                if (vm.found) break;
+                if (p.anchored and pos != 0) break;
+                if (p.line_anchored and pos != 0 and prev != '\n') {
+                    // only a line start can match: the next one is past the next `\n`
+                    const nl = std.mem.indexOfScalarPos(u8, hay, pos, '\n') orelse break;
+                    vm.work += (nl + 1 - pos) / 8;
+                    pos = nl + 1;
+                    prev = '\n';
+                    cur, width = decodeAt(hay, pos);
+                }
+                if (p.prefix.len > 0) {
+                    const skip = std.mem.find(u8, hay[pos..], p.prefix) orelse break;
+                    // a substring scan is far cheaper than stepping, but not free
+                    vm.work += skip / 8;
+                    if (skip > 0) {
+                        pos += skip;
+                        prev = decodeBefore(hay, pos);
+                        cur, width = decodeAt(hay, pos);
+                    }
+                }
+            }
+            if (!vm.found) {
+                @memset(vm.caps[0..nslots], none);
+                vm.add(runq, p.start, pos, hay.len, prev, cur);
+            }
+            const next_pos = pos + width;
+            const nx, const nwidth = decodeAt(hay, next_pos);
+            if (vm.step(runq, nextq, cur, next_pos, hay.len, nx, earliest)) return true;
+            if (width == 0) break;
+            if (vm.work > vm.limit) return error.Limit;
+            pos = next_pos;
+            prev = cur;
+            cur = nx;
+            width = nwidth;
+            const t = runq;
+            runq = nextq;
+            nextq = t;
+            nextq.len = 0;
+        }
+        return vm.found;
+    }
+
+    /// Follow thread `pc` through every instruction that consumes nothing (splits, jumps,
+    /// captures, assertions) and queue the ones that do, in priority order.
+    fn add(vm: *Vm, q: *Queue, pc0: u32, pos: usize, len: usize, prev: i32, next: i32) void {
+        const insts = vm.p.insts;
+        const ns = vm.nslots;
+        vm.stack.appendAssumeCapacity(.{ .explore = pc0 });
+        while (vm.stack.pop()) |f| {
+            var pc = switch (f) {
+                .restore => |r| {
+                    vm.caps[r.slot] = r.val;
+                    continue;
+                },
+                .explore => |x| x,
+            };
+            while (!q.contains(pc)) {
+                const j = q.insert(pc);
+                vm.work += 1;
+                const in = insts[pc];
+                switch (in.op) {
+                    .split => {
+                        vm.stack.appendAssumeCapacity(.{ .explore = in.b });
+                        pc = in.a;
+                    },
+                    .jmp => pc = in.a,
+                    .save => {
+                        if (in.a < ns) {
+                            vm.stack.appendAssumeCapacity(.{ .restore = .{ .slot = in.a, .val = vm.caps[in.a] } });
+                            vm.caps[in.a] = pos;
+                        }
+                        pc += 1;
+                    },
+                    .assert => {
+                        if (!holds(@fromBackingInt(@intCast(in.a)), pos, len, prev, next)) break;
+                        pc += 1;
+                    },
+                    .char, .class, .any, .any_not_nl, .match => {
+                        if (ns > 0) @memcpy(q.slots[j * ns ..][0..ns], vm.caps[0..ns]);
+                        break;
+                    },
+                }
+            }
+        }
+    }
+
+    /// Advance every thread in `runq` over character `c` (-1 at the end of the text) into
+    /// `nextq`. True when `earliest` and a match was reached.
+    fn step(vm: *Vm, runq: *Queue, nextq: *Queue, c: i32, next_pos: usize, len: usize, nx: i32, earliest: bool) bool {
+        const insts = vm.p.insts;
+        const ns = vm.nslots;
+        var j: u32 = 0;
+        while (j < runq.len) : (j += 1) {
+            const pc = runq.dense[j];
+            const in = insts[pc];
+            const ok = switch (in.op) {
+                .match => {
+                    vm.found = true;
+                    if (earliest) return true;
+                    if (ns > 0) @memcpy(vm.matched[0..ns], runq.slots[j * ns ..][0..ns]);
+                    // leftmost-first: every thread after this one has lower priority
+                    return false;
+                },
+                .char => c == in.a,
+                .class => c >= 0 and vm.p.classes[in.a].has(@intCast(c)),
+                .any => c >= 0,
+                .any_not_nl => c >= 0 and c != '\n',
+                else => false,
+            };
+            if (!ok) continue;
+            vm.work += 1;
+            if (ns > 0) @memcpy(vm.caps[0..ns], runq.slots[j * ns ..][0..ns]);
+            vm.add(nextq, pc + 1, next_pos, len, c, nx);
+        }
+        return false;
+    }
+};
+
+fn isWord(c: i32) bool {
+    return switch (c) {
+        '0'...'9', 'A'...'Z', 'a'...'z', '_' => true,
+        else => false,
+    };
+}
+
+fn holds(a: prog.Assert, pos: usize, len: usize, prev: i32, next: i32) bool {
+    return switch (a) {
+        .text_start => pos == 0,
+        .text_end => pos == len,
+        .line_start => pos == 0 or prev == '\n',
+        .line_end => pos == len or next == '\n',
+        .word => isWord(prev) != isWord(next),
+        .not_word => isWord(prev) == isWord(next),
+    };
+}
+
+/// The code point at `pos` and its width; (-1, 0) at the end.
+pub fn decodeAt(hay: []const u8, pos: usize) struct { i32, usize } {
+    if (pos >= hay.len) return .{ -1, 0 };
+    const b = hay[pos];
+    if (b < 0x80) return .{ b, 1 };
+    const n = std.unicode.utf8ByteSequenceLength(b) catch return .{ 0xFFFD, 1 };
+    if (pos + n > hay.len) return .{ 0xFFFD, 1 };
+    const cp = std.unicode.utf8Decode(hay[pos .. pos + n]) catch return .{ 0xFFFD, 1 };
+    return .{ cp, n };
+}
+
+/// The code point that ends at `pos` (`pos` > 0).
+pub fn decodeBefore(hay: []const u8, pos: usize) i32 {
+    var i = pos - 1;
+    while (i > 0 and pos - i < 4 and hay[i] & 0xC0 == 0x80) i -= 1;
+    const c, const w = decodeAt(hay, i);
+    return if (i + w == pos) c else 0xFFFD;
+}
+
+test "decode at and before" {
+    const s = "aé😀";
+    try std.testing.expectEqual(@as(i32, 'a'), decodeAt(s, 0)[0]);
+    try std.testing.expectEqual(@as(i32, 0xE9), decodeAt(s, 1)[0]);
+    try std.testing.expectEqual(@as(usize, 4), decodeAt(s, 3)[1]);
+    try std.testing.expectEqual(@as(i32, -1), decodeAt(s, 7)[0]);
+    try std.testing.expectEqual(@as(i32, 0x1F600), decodeBefore(s, 7));
+    try std.testing.expectEqual(@as(i32, 0xE9), decodeBefore(s, 3));
+    try std.testing.expectEqual(@as(i32, 'a'), decodeBefore(s, 1));
+    // a bad byte is U+FFFD, one byte wide, both ways
+    try std.testing.expectEqual(@as(i32, 0xFFFD), decodeAt("\xff", 0)[0]);
+    try std.testing.expectEqual(@as(i32, 0xFFFD), decodeBefore("a\x80", 2));
+}

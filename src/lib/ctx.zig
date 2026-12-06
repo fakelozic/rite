@@ -79,10 +79,18 @@ pub const Ctx = struct {
                 .proc_cmd => {
                     try w.writeAll("proc.cmd(");
                     try c.arg(w, args[0].struct_.fields[0]);
+                    try w.writeByte(')');
                 },
+                // `regex.compile("[0-9]+").find_all("...")`
+                .regex_pattern => {
+                    try w.writeAll("regex.compile(");
+                    try c.arg(w, args[0].struct_.fields[0]);
+                    try w.writeByte(')');
+                },
+                .regex_match => try w.writeAll("m"),
                 else => unreachable,
             }
-            try w.print(").{s}(", .{f.name});
+            try w.print(".{s}(", .{f.name});
             args = args[1..];
         } else try w.print("{s}.{s}(", .{ @tagName(f.module), f.name });
         for (args, 0..) |a, i| {

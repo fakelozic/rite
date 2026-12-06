@@ -22,6 +22,7 @@ pub const nav = [_]Section{
     .{ .title = "Language", .pages = &.{
         .{ .file = "@spec", .out = "reference", .title = "Language reference" },
         .{ .file = "@errors", .out = "errors/index", .title = "Error codes" },
+        .{ .file = "regex.md", .out = "regex", .title = "Regular expressions" },
     } },
     .{ .title = "Coming from", .pages = &.{
         .{ .file = "python.md", .out = "python", .title = "Python" },

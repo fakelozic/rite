@@ -6,14 +6,14 @@
 const std = @import("std");
 const T = @import("types.zig");
 
-pub const Module = enum { fs, env, hash, proc, time, json };
+pub const Module = enum { fs, env, hash, proc, time, json, regex };
 
 /// Module names that come in a later version: `use proc` says so instead of "no such module".
-pub const later = [_][]const u8{ "csv", "regex" };
+pub const later = [_][]const u8{"csv"};
 
 /// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`,
 /// `fail(msg, kind)` the kind given.
-pub const ErrorKind = enum { not_found, permission, exists, not_empty, not_dir, is_dir, loop, busy, no_space, invalid, failed, timeout, io, other };
+pub const ErrorKind = enum { not_found, permission, exists, not_empty, not_dir, is_dir, loop, busy, no_space, invalid, failed, timeout, limit, io, other };
 
 /// `fs.Kind`: what `fs.info` found at a path. Symlinks are never followed, so a link is `link`.
 pub const FsKind = enum { file, dir, link, other };
@@ -24,12 +24,19 @@ pub const InfoField = enum { path, name, kind, size, mtime, mode, inode, links, 
 /// A parameter or result type, before the checker turns it into a type id.
 /// `any`: a value of any type JSON can hold (`json.encode`); `decoded`: the type the call's
 /// context asks for (`let c: Config = json.decode(s)?`). The checker handles both itself.
-pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info, proc_cmd, proc_result, any, decoded };
+pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info, proc_cmd, proc_result, regex_pattern, regex_match, opt_regex_match, list_regex_match, opt_regex_span, any, decoded };
 
 /// The fields of `proc.Cmd` (a command to run, built by `proc.cmd(argv)` and its methods), in order.
 pub const CmdField = enum { argv, dir, timeout_ms, input, env };
 /// The fields of `proc.Result` (what `exec` gives), in order.
 pub const ResultField = enum { code, signal, out, err };
+/// The fields of `regex.Pattern` (made by `regex.compile`), in order.
+pub const PatternField = enum { source };
+/// The fields of `regex.Match` a program sees, in order. A match value has three more, hidden
+/// (`lib/regex.zig`): the text searched, the groups' offsets and the pattern.
+pub const MatchField = enum { start, end, text };
+/// The fields of `regex.Span`, in order.
+pub const SpanField = enum { start, end };
 
 pub const Id = enum(u16) {
     fs_read,
@@ -78,6 +85,17 @@ pub const Id = enum(u16) {
     json_decode,
     json_encode,
     json_pretty,
+    regex_compile,
+    regex_escape,
+    re_is_match,
+    re_find,
+    re_find_all,
+    re_replace,
+    re_replace_expand,
+    re_split,
+    match_group,
+    match_named,
+    match_span,
 };
 
 pub const Param = struct {
@@ -157,6 +175,17 @@ pub const fns = [_]Fn{
     .{ .id = .json_decode, .module = .json, .name = "decode", .params = &.{p("text", .str)}, .ret = .decoded, .fallible = true },
     .{ .id = .json_encode, .module = .json, .name = "encode", .params = &.{p("value", .any)}, .ret = .str, .fallible = true },
     .{ .id = .json_pretty, .module = .json, .name = "pretty", .params = &.{p("value", .any)}, .ret = .str, .fallible = true },
+    .{ .id = .regex_compile, .module = .regex, .name = "compile", .params = &.{p("pattern", .str)}, .ret = .regex_pattern, .fallible = true },
+    .{ .id = .regex_escape, .module = .regex, .name = "escape", .params = &.{p("text", .str)}, .ret = .str },
+    .{ .id = .re_is_match, .module = .regex, .name = "is_match", .params = &.{p("text", .str)}, .ret = .bool_, .recv = .regex_pattern },
+    .{ .id = .re_find, .module = .regex, .name = "find", .params = &.{p("text", .str)}, .ret = .opt_regex_match, .recv = .regex_pattern },
+    .{ .id = .re_find_all, .module = .regex, .name = "find_all", .params = &.{p("text", .str)}, .ret = .list_regex_match, .fallible = true, .recv = .regex_pattern },
+    .{ .id = .re_replace, .module = .regex, .name = "replace", .params = &.{ p("text", .str), p("with", .str) }, .ret = .str, .fallible = true, .recv = .regex_pattern },
+    .{ .id = .re_replace_expand, .module = .regex, .name = "replace_expand", .params = &.{ p("text", .str), p("template", .str) }, .ret = .str, .fallible = true, .recv = .regex_pattern },
+    .{ .id = .re_split, .module = .regex, .name = "split", .params = &.{p("text", .str)}, .ret = .list_str, .fallible = true, .recv = .regex_pattern },
+    .{ .id = .match_group, .module = .regex, .name = "group", .params = &.{p("index", .int)}, .ret = .opt_str, .recv = .regex_match },
+    .{ .id = .match_named, .module = .regex, .name = "named", .params = &.{p("name", .str)}, .ret = .opt_str, .recv = .regex_match },
+    .{ .id = .match_span, .module = .regex, .name = "span", .params = &.{p("index", .int)}, .ret = .opt_regex_span, .recv = .regex_match },
 };
 
 comptime {
@@ -164,13 +193,16 @@ comptime {
 }
 
 /// A type a module declares (`fs.Info`): its name inside the module.
-pub const ModType = struct { module: Module, name: []const u8, which: enum { fs_info, fs_kind, proc_cmd, proc_result } };
+pub const ModType = struct { module: Module, name: []const u8, which: enum { fs_info, fs_kind, proc_cmd, proc_result, regex_pattern, regex_match, regex_span } };
 
 pub const types = [_]ModType{
     .{ .module = .fs, .name = "Info", .which = .fs_info },
     .{ .module = .fs, .name = "Kind", .which = .fs_kind },
     .{ .module = .proc, .name = "Cmd", .which = .proc_cmd },
     .{ .module = .proc, .name = "Result", .which = .proc_result },
+    .{ .module = .regex, .name = "Pattern", .which = .regex_pattern },
+    .{ .module = .regex, .name = "Match", .which = .regex_match },
+    .{ .module = .regex, .name = "Span", .which = .regex_span },
 };
 
 /// The built-in types, registered once in a program's type table (`register`).
@@ -180,12 +212,18 @@ pub const TypeIds = struct {
     error_kind: T.Id = T.invalid,
     proc_cmd: T.Id = T.invalid,
     proc_result: T.Id = T.invalid,
+    regex_pattern: T.Id = T.invalid,
+    regex_match: T.Id = T.invalid,
+    regex_span: T.Id = T.invalid,
     /// indexes into `Table.structs` / `Table.enums`, for building values
     fs_info_struct: u32 = 0,
     fs_kind_enum: u32 = 0,
     error_kind_enum: u32 = 0,
     proc_cmd_struct: u32 = 0,
     proc_result_struct: u32 = 0,
+    regex_pattern_struct: u32 = 0,
+    regex_match_struct: u32 = 0,
+    regex_span_struct: u32 = 0,
 
     pub fn of(ids: TypeIds, mt: ModType) T.Id {
         return switch (mt.which) {
@@ -193,6 +231,9 @@ pub const TypeIds = struct {
             .fs_kind => ids.fs_kind,
             .proc_cmd => ids.proc_cmd,
             .proc_result => ids.proc_result,
+            .regex_pattern => ids.regex_pattern,
+            .regex_match => ids.regex_match,
+            .regex_span => ids.regex_span,
         };
     }
 };
@@ -226,7 +267,26 @@ pub fn methodNames(arena: std.mem.Allocator, recv: Ty) []const []const u8 {
 
 /// The library type behind type id `t`, if it has methods.
 pub fn recvOf(ids: TypeIds, t: T.Id) ?Ty {
-    if (t == ids.proc_cmd and t != T.invalid) return .proc_cmd;
+    if (t == T.invalid) return null;
+    if (t == ids.proc_cmd) return .proc_cmd;
+    if (t == ids.regex_pattern) return .regex_pattern;
+    if (t == ids.regex_match) return .regex_match;
+    return null;
+}
+
+/// The library type with methods named `full` (`"regex.Pattern"`), for the editor, which has the
+/// type table but not the `TypeIds`.
+pub fn recvNamed(full: []const u8) ?Ty {
+    for (types) |t| {
+        if (full.len != @tagName(t.module).len + 1 + t.name.len) continue;
+        if (!std.mem.startsWith(u8, full, @tagName(t.module)) or !std.mem.endsWith(u8, full, t.name)) continue;
+        return switch (t.which) {
+            .proc_cmd => .proc_cmd,
+            .regex_pattern => .regex_pattern,
+            .regex_match => .regex_match,
+            else => null,
+        };
+    }
     return null;
 }
 
@@ -275,6 +335,16 @@ pub fn register(t: *T.Table, arena: std.mem.Allocator) !TypeIds {
     ids.proc_result_struct = @intCast(t.structs.items.len);
     try t.structs.append(arena, .{ .name = "proc.Result", .field_names = try fieldNames(arena, ResultField), .field_types = try arena.dupe(T.Id, &.{ T.int, T.int, T.str, T.str }), .file = T.builtin_file });
     ids.proc_result = try t.structType(ids.proc_result_struct);
+    // regex values are made only by the library: their fields can be read, not set (`sealed`)
+    ids.regex_pattern_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "regex.Pattern", .field_names = try fieldNames(arena, PatternField), .field_types = try arena.dupe(T.Id, &.{T.str}), .file = T.builtin_file, .sealed = true });
+    ids.regex_pattern = try t.structType(ids.regex_pattern_struct);
+    ids.regex_match_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "regex.Match", .field_names = try fieldNames(arena, MatchField), .field_types = try arena.dupe(T.Id, &.{ T.int, T.int, T.str }), .file = T.builtin_file, .sealed = true });
+    ids.regex_match = try t.structType(ids.regex_match_struct);
+    ids.regex_span_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "regex.Span", .field_names = try fieldNames(arena, SpanField), .field_types = try arena.dupe(T.Id, &.{ T.int, T.int }), .file = T.builtin_file });
+    ids.regex_span = try t.structType(ids.regex_span_struct);
     return ids;
 }
 
@@ -298,6 +368,11 @@ pub fn typeId(t: *T.Table, ids: TypeIds, ty: Ty) T.Id {
         .list_fs_info => t.list(ids.fs_info) catch T.invalid,
         .proc_cmd => ids.proc_cmd,
         .proc_result => ids.proc_result,
+        .regex_pattern => ids.regex_pattern,
+        .regex_match => ids.regex_match,
+        .opt_regex_match => t.optional(ids.regex_match) catch T.invalid,
+        .list_regex_match => t.list(ids.regex_match) catch T.invalid,
+        .opt_regex_span => t.optional(ids.regex_span) catch T.invalid,
         .any, .decoded => T.invalid,
     };
 }
@@ -330,6 +405,11 @@ fn tyText(ty: Ty) []const u8 {
         .list_fs_info => "List[fs.Info]",
         .proc_cmd => "proc.Cmd",
         .proc_result => "proc.Result",
+        .regex_pattern => "regex.Pattern",
+        .regex_match => "regex.Match",
+        .opt_regex_match => "regex.Match?",
+        .list_regex_match => "List[regex.Match]",
+        .opt_regex_span => "regex.Span?",
         .any, .decoded => "T",
     };
 }

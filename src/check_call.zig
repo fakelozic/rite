@@ -8,6 +8,7 @@ const loader = @import("loader.zig");
 const lexer = @import("lexer.zig");
 const stdlib = @import("stdlib.zig");
 const json = @import("lib/json_types.zig");
+const check_regex = @import("check_regex.zig");
 const chk = @import("check.zig");
 
 const Id = T.Id;
@@ -43,6 +44,7 @@ pub fn checkLibCall(c: *Checker, e: *Expr, callee: *Expr, f: *const stdlib.Fn, a
         const pw = stdlib.typeId(c.types, c.lib.*, pa.ty);
         const t = c.checkExpr(a, pw);
         c.expectType(a, t, pw, c.hint("`{s}` of `{s}.{s}`", .{ pa.name, @tagName(f.module), f.name }) orelse "this argument");
+        if (f.id == .regex_compile and t == T.str) check_regex.checkPattern(c, a);
     }
     return result;
 }
@@ -70,6 +72,7 @@ fn jsonSupported(c: *Checker, span: Span, t: Id, verb: []const u8) void {
     const what = switch (c.types.get(bad)) {
         .enum_ => "an enum with fields has no one JSON form",
         .closure => "a closure isn't data",
+        .struct_ => "it is made by the library; copy the fields you need into a struct of your own",
         .err => "an error isn't data; use `e.message`",
         .unit, .never => "it gives nothing",
         else => "JSON has no such value",
@@ -236,7 +239,8 @@ pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id)
             // share a field's name: `cmd.dir` reads the field, `cmd.dir(p)` makes a new command.
             if (stdlib.recvOf(c.lib.*, ot)) |r| {
                 const lf = stdlib.findMethod(r, f.name) orelse {
-                    c.err("E276", f.name_span, c.oneOf("its methods", stdlib.methodNames(c.arena, r)) orelse "see `rite spec`", "`{s}` has no method `{s}`", .{ c.tname(ot), f.name });
+                    const fix = check_regex.methodAlias(r, f.name) orelse c.suggest(f.name, stdlib.methodNames(c.arena, r)) orelse c.oneOf("its methods", stdlib.methodNames(c.arena, r)) orelse "see `rite spec`";
+                    c.err("E276", f.name_span, fix, "`{s}` has no method `{s}`", .{ c.tname(ot), f.name });
                     for (args) |a| _ = c.checkExpr(a, null);
                     return T.invalid;
                 };
@@ -348,6 +352,9 @@ pub fn methodSig(c: *Checker, recv: Id, name: []const u8) ?MethodSig {
     return methodSigIn(c.types, c.arena, recv, name);
 }
 
+/// Every built-in method name of `Str`, `List` and `Map` (`methodSigIn` says which type has which).
+pub const builtin_methods = [_][]const u8{ "len", "upper_ascii", "lower_ascii", "trim", "starts_with", "ends_with", "contains", "find", "split", "lines", "replace", "to_int", "to_float", "push", "pop", "first", "last", "sort", "sort_by_key", "reverse", "join", "get", "has", "remove", "keys", "values" };
+
 /// The built-in method `name` of a value of type `recv`, if there is one. May add types to
 /// `types` (`Int?`, `List[Str]`); `arena` holds the parameter lists. Editors call it too.
 pub fn methodSigIn(types: *T.Table, arena: std.mem.Allocator, recv: Id, name: []const u8) ?MethodSig {
@@ -426,7 +433,6 @@ pub fn methodHint(c: *Checker, recv: Id, name: []const u8) ?[]const u8 {
     if (std.mem.eql(u8, name, "extend") and ty == .list) return "join lists with `a + b`, or push in a loop";
     if (std.mem.eql(u8, name, "format")) return "use interpolation: `\"{x}\"`";
     var names: std.ArrayList([]const u8) = .empty;
-    const all = [_][]const u8{ "len", "upper_ascii", "lower_ascii", "trim", "starts_with", "ends_with", "contains", "find", "split", "lines", "replace", "to_int", "to_float", "push", "pop", "first", "last", "sort", "sort_by_key", "reverse", "join", "get", "has", "remove", "keys", "values" };
-    for (all) |m| if (c.methodSig(recv, m) != null) names.append(c.arena, m) catch {};
+    for (builtin_methods) |m| if (c.methodSig(recv, m) != null) names.append(c.arena, m) catch {};
     return c.suggest(name, names.items);
 }

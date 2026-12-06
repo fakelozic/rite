@@ -208,7 +208,18 @@ pub fn parsePostfix(p: *Parser) ParseError!*Expr {
                 }
             },
             .dot => {
-                _ = p.advance();
+                const dot = p.advance();
+                // editor mode: `re.` being typed at the end of a line stays a field with no name
+                // (reported), so the rest of the function is still checked and completion after
+                // the dot knows `re`
+                if (p.recover and p.peek() != .ident and endsLine(p, span(dot).end)) {
+                    _ = p.expectIdent("a field or method name") catch {};
+                    // one syntax error per file, as `rite check` reports
+                    p.silent = true;
+                    const at: Span = .{ .start = span(dot).end, .end = span(dot).end };
+                    e = try p.newExpr(e.span.to(span(dot)), .{ .field = .{ .obj = e, .name = "", .name_span = at } });
+                    continue;
+                }
                 const name = try p.expectIdent("a field or method name");
                 e = try p.newExpr(e.span.to(span(name)), .{ .field = .{ .obj = e, .name = p.text(name), .name_span = span(name) } });
             },
@@ -219,6 +230,13 @@ pub fn parsePostfix(p: *Parser) ParseError!*Expr {
             else => return e,
         }
     }
+}
+
+/// Nothing but spaces (or a comment) between `from` and the next token's line: a dangling `x.`.
+fn endsLine(p: *Parser, from: u32) bool {
+    const next = p.tok();
+    if (next.tag == .eof or next.tag == .newline) return true;
+    return std.mem.indexOfScalar(u8, p.src[from..next.start], '\n') != null;
 }
 
 pub fn parsePrimary(p: *Parser) ParseError!*Expr {

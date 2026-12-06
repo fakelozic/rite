@@ -329,8 +329,10 @@ test {
     _ = @import("value.zig");
     _ = @import("docs.zig");
     _ = @import("stdlib_run.zig");
+    _ = @import("regex/regex.zig");
     _ = @import("lsp/index_test.zig");
     _ = @import("lsp/complete_test.zig");
+    _ = @import("lsp/members_test.zig");
     _ = @import("lsp/position.zig");
     _ = @import("lsp/uri.zig");
     _ = @import("lsp/protocol.zig");

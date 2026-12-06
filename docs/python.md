@@ -35,6 +35,7 @@ running.
 | `sys.argv[1:]` | `env.args()` (after `use env`) |
 | `os.environ.get("K")` | `env.get("K")` (a `Str?`) |
 | `Path.home()` | `env.home()` |
+| `import re`, `re.search(p, s)` | `use regex`, then `regex.compile(p)?.find(s)` (see [Regular expressions](regex)) |
 | `except FileNotFoundError:` | `err(e) => if e.kind == ErrorKind.not_found { ... }` |
 | `raise FileNotFoundError("no config")` | `fail("no config", ErrorKind.not_found)` |
 | `raise RuntimeError(f"loading: {e}") from e` | `fail("loading: {e.message}", e.kind)` (keeps the kind) |
@@ -304,3 +305,6 @@ it is a message before anything runs.
   Int.
 - **Shadowing a built-in.** `list = [...]` breaks later code. rite allows no shadowing
   ([E120](errors/E120)).
+- **A regular expression that never ends.** `re.match(r"(a+)+$", "a" * 40 + "b")` runs for
+  hours: each extra `a` doubles the time. rite's `regex` never backtracks, so a search takes time
+  in step with the text. A bad pattern is reported by `rite check` ([E282](errors/E282)).

@@ -78,7 +78,7 @@ const Enc = struct {
                 const info = &types.structs.items[o.ty];
                 if (o.fields.len == 0) return w.writeAll("{}");
                 try w.writeByte('{');
-                for (o.fields, info.field_names, 0..) |f, name, i| {
+                for (o.fields[0..info.field_names.len], info.field_names, 0..) |f, name, i| {
                     try e.sep(i, indent + 1);
                     try e.key(name);
                     try e.path.append(e.c.it.tmp, .{ .key = name });

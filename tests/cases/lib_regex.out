@@ -1,0 +1,27 @@
+regex.Pattern { source: "(\\w+)=(\\d+)?" }
+(\w+)=(\d+)?
+false
+true
+2 5 a=1 a 1
+true
+regex.Match { start: 0, end: 3, text: "k=7" }
+a=1: a 1 regex.Span { start: 0, end: 3 }
+b=: b (unset) regex.Span { start: 4, end: 6 }
+c=33: c 33 regex.Span { start: 7, end: 11 }
+
+false
+2026 / 12 at regex.Span { start: 3, end: 7 }
+[$1] [$1]
+1:a 2:b
+12/2026 costs $5
+["a", "b", "c", "", "d"]
+["a", "b", "c"]
+[""]
+1\+1=2\? \(yes\)
+true
+3
+-b-c-
+3 7 éß
+true
+false
+200

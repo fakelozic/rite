@@ -18,6 +18,8 @@ pub fn unsupported(types: *const T.Table, t: T.Id, seen: *std.ArrayList(u32), a:
         // keys are Int, Str or Bool, the only map keys there are
         .map => |m| return unsupported(types, m.v, seen, a),
         .struct_ => |si| {
+            // a library value only the library makes (`regex.Match`) isn't plain data
+            if (types.structs.items[si].sealed) return t;
             for (seen.items) |s| if (s == si) return null;
             seen.append(a, si) catch return null;
             for (types.structs.items[si].field_types) |ft| if (unsupported(types, ft, seen, a)) |bad| return bad;

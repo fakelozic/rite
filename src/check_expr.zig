@@ -410,6 +410,10 @@ pub fn structLit(c: *Checker, e: *Expr, fields: []ast.FieldInit, sid: Id, name: 
         return T.invalid;
     }
     const info = c.types.structs.items[c.types.get(sid).struct_];
+    if (@import("check_regex.zig").sealedLit(c, e.span, info)) {
+        for (fields) |f| _ = c.checkExpr(f.value, null);
+        return sid;
+    }
     const seen = c.arena.alloc(bool, info.field_names.len) catch return T.invalid;
     @memset(seen, false);
     for (fields) |f| {
@@ -467,6 +471,11 @@ pub fn arith(c: *Checker, op: ast.BinOp, lt: Id, rt: Id, s: Span, lhs: *Expr, rh
 }
 
 pub fn checkField(c: *Checker, e: *Expr, obj: *Expr, name: []const u8, name_span: Span) Id {
+    // editor mode: `re.` still being typed (the parser reported it): check only what is before it
+    if (name.len == 0) {
+        if (c.moduleNamed(obj) == null and c.namedType(obj) == null) _ = c.checkExpr(obj, null);
+        return T.invalid;
+    }
     // `util.MAX`: a constant of another file
     if (c.moduleNamed(obj)) |m| {
         const mod = obj.kind.ident;

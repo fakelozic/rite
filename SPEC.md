@@ -202,6 +202,7 @@ fn main()! {
 | `no_space` | the disk is full, or the disk quota is used up |
 | `invalid` | bad input: a file that isn't UTF-8 text, a path with a NUL byte, a rename across file systems |
 | `failed`, `timeout` | a command that failed or took too long (with `proc`, coming next) |
+| `limit` | a published limit was reached: a `regex` walk over its work budget, too many matches |
 | `io` | the system failed: an I/O error, a file over `fs.read`'s 1 GiB, ... |
 | `other` | anything else, and `fail(msg)` without a kind |
 
@@ -484,6 +485,42 @@ fn main()! {
 }
 ```
 
+### regex
+
+Regular expressions with Go/RE2 syntax, matched in time linear in the text (no backtracking, so no
+lookaround or backreferences). The guide page "Regular expressions" has the whole syntax, the
+limits and examples.
+
+| Call | Gives | Notes |
+| --- | --- | --- |
+| `regex.compile(pattern)` | `regex.Pattern!` | kind `invalid` with the pattern byte and the fix; a literal pattern is checked by `rite check` (E282, E284) |
+| `regex.escape(text)` | `Str` | a pattern that matches exactly `text` |
+| `re.is_match(text)` | `Bool` | |
+| `re.find(text)` | `regex.Match?` | the first match: leftmost, then the first alternative and the greediest repeat |
+| `re.find_all(text)` | `List[regex.Match]!` | every match, none overlapping; after an empty match one character on |
+| `re.replace(text, with)` | `Str!` | `with` literally |
+| `re.replace_expand(text, template)` | `Str!` | `$<1>`, `$<name>`, `$$`; any other `$` fails with kind `invalid` |
+| `re.split(text)` | `List[Str]!` | Go's rules; the empty text gives `[""]` |
+| `m.group(i)`, `m.named(name)` | `Str?` | `none` when the group took no part; a group the pattern lacks stops the program |
+| `m.span(i)` | `regex.Span?` | `start`, `end` |
+
+`regex.Pattern { source }` and `regex.Match { start, end, text }` (byte offsets) are made only by
+the library (E283). The walks (`find_all`, `replace`, `replace_expand`, `split`) share a work budget
+of `8 × (instructions + 1) × (bytes + 1) + 2^22` steps and fail with kind `limit` past it, past 2^24
+results or past 1 GiB of new text. Classes, `\b` and `(?i)` are ASCII; `.` is one UTF-8 character.
+
+```
+use regex
+
+fn main()! {
+    let kv = regex.compile("(?P<key>\\w+)=(?P<value>\\S*)")?
+    for m in kv.find_all("a=1 b=two")? {
+        print("{m.named("key") ?? ""} -> {m.named("value") ?? ""}")
+    }
+    print(kv.replace_expand("a=1", "$<value>=$<key>")?)
+}
+```
+
 ## Printing
 
 `print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
@@ -566,6 +603,6 @@ changed by changing the original. `s += t` and `s = s + t` on a string grow it i
 
 ## Coming next
 
-Built-in modules `csv`, `regex`; a `json` value of any shape (today `json.decode` needs a type); `Bytes`; raw and multi-line strings; `if`
+Built-in module `csv`; a `json` value of any shape (today `json.decode` needs a type); `Bytes`; raw and multi-line strings; `if`
 as a value; `allow read|write|run|net` lines enforced by the kernel; tasks with `scope { spawn ... }`
 and `parallel for`.

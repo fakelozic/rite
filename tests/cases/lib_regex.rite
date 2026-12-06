@@ -1,0 +1,79 @@
+# `use regex`: compile, find, find_all, groups (unset vs empty), named groups, spans, replace,
+# replace_expand, split, escape, printing and comparing the values, and the cache.
+use regex
+
+fn main()! {
+    let re = regex.compile("(\\w+)=(\\d+)?")?
+    print(re)
+    print(re.source)
+    print(re.is_match("no pairs here"))
+    print(re.is_match("a=1"))
+
+    # find: the first match (leftmost-first), or none
+    match re.find("x a=1 b=") {
+        some(m) => print("{m.start} {m.end} {m.text} {m.group(1)} {m.group(2)}")
+        none => print("none")
+    }
+    print(re.find("nothing") == none)
+    # a match prints the fields a program can read
+    print(re.find("k=7"))
+
+    # find_all: every non-overlapping match, in order; group 2 unset in "b=" (not "")
+    for m in re.find_all("a=1 b= c=33")? {
+        print("{m.text}: {m.group(1) ?? "-"} {m.group(2) ?? "(unset)"} {m.span(0)}")
+    }
+    # a group that matched the empty text is "", not none
+    let e = regex.compile("x(a*)y")?
+    if let m = e.find("xy") {
+        print(m.group(1) ?? "NONE")
+        print(m.group(1) == none)
+    }
+
+    # named groups
+    let d = regex.compile("(?P<year>[0-9]{{4}})-(?P<month>[0-9]{{2}})")?
+    match d.find("on 2026-12-06") {
+        some(m) => print("{m.named("year")} / {m.named("month")} at {m.span(1)}")
+        none => print("none")
+    }
+
+    # replace: literal text; replace_expand: $<N>, $<name>, $$
+    print(re.replace("a=1 b=2", "[$1]")?)
+    print(re.replace_expand("a=1 b=2", "$<2>:$<1>")?)
+    print(d.replace_expand("2026-12", "$<month>/$<year> costs $$5")?)
+
+    # split
+    print(regex.compile(",\\s*")?.split("a, b,c,,d")?)
+    print(regex.compile("x*")?.split("axbc")?)
+    print(regex.compile(",")?.split("")?)
+
+    # escape: a pattern that matches exactly the text
+    let lit = regex.escape("1+1=2? (yes)")
+    print(lit)
+    print(regex.compile(lit)?.is_match("is 1+1=2? (yes)"))
+
+    # empty matches: one per position, never right after the previous match
+    print(regex.compile("a*")?.find_all("baaac")?.len())
+    print(regex.compile("a*")?.replace("baaac", "-")?)
+
+    # UTF-8: offsets are bytes; `.` is one character
+    let u = regex.compile("é.")?
+    match u.find("caféß!") {
+        some(m) => print("{m.start} {m.end} {m.text}")
+        none => print("none")
+    }
+
+    # values compare by what they hold
+    print(regex.compile("a+")? == regex.compile("a+")?)
+    let ms = regex.compile("a")?.find_all("aa")?
+    print(ms[0] == ms[1])
+
+    # many patterns: the cache keeps 64, the rest compile again when used
+    var n = 0
+    for i in 0..200 {
+        let p = regex.compile("k{i}v")?
+        if p.is_match("xk{i}v") {
+            n += 1
+        }
+    }
+    print(n)
+}

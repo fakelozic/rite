@@ -50,6 +50,9 @@ pub const StructInfo = struct {
     methods: std.StringArrayHashMapUnmanaged(u32) = .empty,
     /// the file that declares it (`loader.Graph.files` index)
     file: u32 = 0,
+    /// a library type only the library makes (`regex.Pattern`): a program can read its fields
+    /// but can't build one with `Name { ... }` or set a field (E283)
+    sealed: bool = false,
 };
 
 pub const VariantInfo = struct { name: []const u8, field_names: []const []const u8, field_types: []Id };

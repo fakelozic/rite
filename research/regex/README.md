@@ -96,3 +96,84 @@ Here, `m` is the size of the *compiled* program, including expanded repetitions 
 
 **inferred** Add small rite-owned tests for equal-start alternatives, greedy/lazy captures, nullable loops, unset versus empty groups, UTF-8 and CRLF boundaries, zero-width iteration, replacement errors, allocation/output caps and the repeated-search witness. Compare common syntax with Go, and measure instruction visits as input size doubles. Run those tests through `rite check` and interpreted calls as well as the engine module. [Go test cases](https://go.dev/src/regexp/regexp_test.go) · [rite language conventions](../../SPEC.md)
 
+
+## rite's implementation, measured (2026-12-06)
+
+**verified** What was built: the ordered Pike VM of "First implementation" 1–3 (`src/regex/`), a
+whole-literal search, a required-prefix skip, and a skip to the next line start for `(?m)^...`
+patterns (the "anchored" case below). There is no lazy DFA. Its answers equal Go's `regexp` on
+123 rite cases and on 94 cases of Go's `find_test.go` (`src/regex/testdata/`, checked in
+`zig build test`), and on 1.6 million generated cases from the differential fuzzer
+(`scripts/regex_fuzz.sh`, 0 disagreements in 60 s). On this corpus each rite run reported the
+same match count and span hash as bench.rs (`results/host.txt`) in every case.
+
+**verified** Method: `bash research/regex/bench_rite.sh`. It uses the same generated log as
+bench.rs (131,072 lines, 15,335,488 bytes) and the same four patterns. Every run is a fresh
+process pinned to one CPU (the last one, not CPU 0), under `prlimit --as=1500000000`: one warm-up
+scan, then seven timed ones. The table shows the median, and the peak RSS comes from `wait4`.
+The runners:
+
+- `rite-engine` is `tools/regex_bench.zig`, the engine alone, walking the matches as `find_all`
+  does (whole-match offsets, one work budget). It is built ReleaseSafe (as rite ships) and
+  ReleaseFast. `auto` is the engine as `use regex` runs it. `none` turns off the whole-literal
+  search and the prefix skip; the line-start skip stays.
+- `rite-script` is `bench.rite` through `rite run` (ReleaseSafe): `re.find_all(log)?.len()`,
+  which builds every `regex.Match` value, timed with `time.now_ms` (whole milliseconds).
+- `python-re` is `bench_py.py`: `pattern.finditer(log)` with the same span hash, Python 3.15.2.
+
+Raw output: [results/rite.txt](results/rite.txt). Same machine as above, Zig 0.17.1.
+
+| Case | Matches | rite engine (safe) | rite engine (fast) | rite engine, no literal paths (safe) | `rite run` script | Python `re` | rite ÷ Python (script) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rare literal | 32 | 12.1 | 10.8 | 275.1 | 11 | 4.1 | 2.7× slower |
+| Log fields | 3,574 | 52.8 | 44.2 | 286.8 | 51 | 8.4 | 6.1× slower |
+| Line anchored | 3,542 | 109.3 | 118.1 | 109.2 | 111 | 70.1 | 1.6× slower |
+| Missing suffix | 0 | 345.9 | 300.5 | 468.4 | 352 | 16.5 | 21× slower |
+
+Times are median milliseconds per scan of the whole log. Peak RSS was 15–16 MiB for the engine,
+39 MiB for `rite run` (the log is read from a file and held as a Str), and 41 MiB for Python.
+
+**verified** rite is slower than Python's `re` in all four cases: 1.6× to 21×. Python's engine
+is a backtracking matcher in C with literal search tricks. On these patterns it tries each
+candidate line with a few dozen cheap steps. Without its literal paths, rite's Pike VM steps
+every live thread at every byte. It is close to the Rust Pike VM measured above (rare literal
+275 against 284 ms, fields 287 against 285, missing suffix 468 against 410) and far from the Rust
+lazy DFA (about 21 ms). The worst case is "missing
+suffix": `request_id=[0-9a-f]{16}[^\n]*expired` with no match. The prefix skip only reaches
+the next line's `request_id=`, and the VM then runs to the end of each line. Run-to-run variation
+was up to about 10% (the line-anchored ReleaseFast run measured 94–118 ms across runs).
+
+**verified** Before the line-start skip, the line-anchored case took 261 ms (ReleaseSafe). With
+it, the case takes 109 ms. It was the only change kept because of this measurement. Another one
+was tried and dropped: `std.mem.find` builds its 256-entry skip table on every call, once per
+line here. Building it once per pattern changed nothing measurable (fields 52.8 against 50–58 ms).
+The time goes to the VM after each prefix hit, not to the scan.
+
+**inferred** Next steps, in order of cost, if real rite workloads need them:
+
+1. a required inner literal: the pattern can't match when `expired` doesn't occur after the
+   search position. One substring scan would answer "missing suffix" in a few milliseconds.
+   Across a walk the scans add up to linear work, because each match ends after the occurrence
+   it contains;
+2. a faster literal scan than `std.mem.find` (Boyer-Moore-Horspool, 1.3–1.4 GB/s here), such
+   as a SIMD scan for a rare byte (rare literal: 12 ms against Python's 4 ms);
+3. the capped lazy DFA of "First implementation" 4.
+
+The ReleaseSafe build costs 10–20% over ReleaseFast on the engine.
+
+### Common syntax against Python's `re`
+
+**verified** `research/regex/compare_py.py` has 59 patterns on 69 texts. Python writes its answers
+in the oracle's format (code-point offsets converted to UTF-8 bytes), and `regex-check` compares
+rite's matches and groups with them. They agree on 54 texts. The 15 differences are all expected,
+and each is listed with its reason in the script. Output:
+[results/python-compare.txt](results/python-compare.txt).
+
+| Python does | rite does (as Go) |
+| --- | --- |
+| after an empty match, tries the same place again for a longer one (`a*`, `a*?`, `x*`) | moves one character on; an empty match right after a match is skipped |
+| `\d`, `\w`, `\s` and `(?i)` are Unicode (`٣`, `é`, U+00A0, `É`) | ASCII only |
+| `\s` takes `\v` | `\s` is `[\t\n\f\r ]` |
+| `$` also matches before a final `\n` | `$` is the very end (`(?m)$` before each `\n`) |
+| accepts `\Z`, `{,n}`, lookaround, backreferences | refuses each with a rewrite |
+| rejects `\x{42}`; reads `[[:alpha:]]` as a set | accepts both (Go's syntax) |

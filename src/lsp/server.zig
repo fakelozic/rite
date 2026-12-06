@@ -185,7 +185,7 @@ pub const Server = struct {
             .utf16 => "utf-16",
         };
         const body = try std.fmt.allocPrint(a,
-            \\{{"jsonrpc":"2.0","id":{f},"result":{{"capabilities":{{"positionEncoding":"{s}","textDocumentSync":{{"openClose":true,"change":1}},"hoverProvider":true,"definitionProvider":true,"documentSymbolProvider":true,"completionProvider":{{}}}},"serverInfo":{{"name":"rite"}}}}}}
+            \\{{"jsonrpc":"2.0","id":{f},"result":{{"capabilities":{{"positionEncoding":"{s}","textDocumentSync":{{"openClose":true,"change":1}},"hoverProvider":true,"definitionProvider":true,"documentSymbolProvider":true,"completionProvider":{{"triggerCharacters":["."]}}}},"serverInfo":{{"name":"rite"}}}}}}
         , .{ std.json.fmt(id, .{}), enc_name });
         return s.send(body);
     }
