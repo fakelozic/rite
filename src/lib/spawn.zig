@@ -1,11 +1,12 @@
 //! Starting a program and collecting what it prints, with raw Linux system calls (no libc, no
 //! shell). `proc.zig` turns rite values into a `Spec`; this file knows nothing about rite values.
 //!
-//! - Everything the child needs (argv, envp, paths) is built before `fork`: after it the child only
-//!   makes system calls, so another thread holding the allocator's lock can't deadlock it.
+//! - The child is started with `clone3` in rite's own memory until `execve`, with the pidfd from
+//!   the same call (`spawn_child.zig`): the cost doesn't grow with rite's memory as `fork`'s does.
+//!   Everything it needs (argv, envp, paths) is built before; the child only makes system calls.
 //! - The child gets its own process group (so a timeout can stop everything it started), dies with
-//!   rite (`PR_SET_PDEATHSIG`; rite runs scripts on one thread, the one that forks), gets SIGPIPE
-//!   back to its default and an empty signal mask, and keeps only fds 0, 1 and 2.
+//!   rite (`PR_SET_PDEATHSIG`, tied to the thread that started it), gets every signal rite handles
+//!   and SIGPIPE back to the default action and an empty signal mask, and keeps only fds 0, 1, 2.
 //! - stdin is /dev/null unless `input` is given: a program waiting for a human (`git commit`, `ssh`)
 //!   ends at once instead of hanging the script.
 //! - A failed `chdir` or `execve` in the child is sent back on a close-on-exec pipe as a tag and the
@@ -14,7 +15,9 @@
 //! - stdout, stderr, stdin and a pidfd are polled together, so a child that fills one pipe while
 //!   rite waits on the other can't deadlock. Each stream stops at `max_out` bytes: the group is
 //!   killed and `too_much` says which stream.
-//! - Timeout: SIGTERM to the group, 2 s later SIGKILL. After the child ends, pipes still held open
+//! - Timeout: SIGTERM to the group, 2 s later SIGKILL. The clock starts once `execve` has
+//!   returned in the child (the calling thread waits for that), so an `execve` stuck on a hung
+//!   network file system isn't covered by the timeout. After the child ends, pipes still held open
 //!   by its own children get 1 s more; then rite stops reading and returns (they keep running).
 //! - The child is always reaped (`wait4`), on every path.
 //! - SIGINT, SIGTERM, SIGHUP and SIGQUIT that reach rite while a child runs are passed on to the
@@ -26,6 +29,11 @@ const std = @import("std");
 const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
 const E = linux.E;
+const child = @import("spawn_child.zig");
+const out_buf = @import("out_buf.zig");
+
+/// Give back `Done.out` or `Done.err`.
+pub const freeOutput = out_buf.free;
 
 pub const Spec = struct {
     /// the program, already found on PATH (absolute, or relative to `dir`/the working folder)
@@ -115,7 +123,11 @@ fn setNonblock(fd: linux.fd_t) void {
 }
 
 /// Run `spec` to the end. Only running out of memory is an error; everything else is an `Outcome`.
-pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
+/// `scratch` is an arena that lives until the caller is done with the result; output up to 64 KiB
+/// is kept there, bigger output in memory of its own (`out_buf.zig`): give `Done.out` and
+/// `Done.err` back with `freeOutput`.
+pub fn run(scratch: Allocator, spec: Spec) Allocator.Error!Outcome {
+    const a = out_buf.allocator(&scratch);
     var out_p: [2]linux.fd_t = .{ -1, -1 };
     var err_p: [2]linux.fd_t = .{ -1, -1 };
     var in_p: [2]linux.fd_t = .{ -1, -1 };
@@ -138,14 +150,24 @@ pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
     }
 
     setHandlers();
-    const parent = linux.getpid();
-    const frc = linux.fork();
-    if (linux.errno(frc) != .SUCCESS) return .{ .no_start = .{ .step = .setup, .errno = linux.errno(frc) } };
-    const pid: linux.pid_t = @intCast(frc);
-    if (pid == 0) child(spec, .{ in_p[0], out_p[1], err_p[1] }, rep_p[1], parent);
-
-    // both sides call setpgid, so the group exists before either goes on
-    _ = linux.setpgid(pid, pid);
+    var plan: child.Plan = .{
+        .path = spec.path,
+        .argv = spec.argv,
+        .envp = spec.envp,
+        .dir = spec.dir,
+        .fds = .{ in_p[0], out_p[1], err_p[1] },
+        .report = rep_p[1],
+        .parent = linux.getpid(),
+    };
+    var stack: child.Stack align(16) = undefined;
+    const started = switch (child.start(&plan, &stack)) {
+        .ok => |s| s,
+        .err => |en| return .{ .no_start = .{ .step = .setup, .errno = en } },
+    };
+    // the child has called execve (or failed) by now: clone waits for that
+    const pid = started.pid;
+    var pidfd = started.pidfd;
+    defer closeFd(&pidfd);
     running_group.store(pid, .seq_cst);
     defer running_group.store(0, .seq_cst);
     closeFd(&in_p[0]);
@@ -157,17 +179,11 @@ pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
         _ = reap(pid);
         return .{ .no_start = r };
     }
-    const pidfd_rc = linux.pidfd_open(pid, 0);
-    if (linux.errno(pidfd_rc) != .SUCCESS) {
-        _ = linux.kill(-pid, .KILL);
-        _ = reap(pid);
-        return .{ .no_start = .{ .step = .setup, .errno = linux.errno(pidfd_rc) } };
-    }
-    var pidfd: linux.fd_t = @intCast(pidfd_rc);
-    defer closeFd(&pidfd);
 
     var out: std.ArrayList(u8) = .empty;
+    errdefer out.deinit(a);
     var err: std.ArrayList(u8) = .empty;
+    errdefer err.deinit(a);
     var done: Done = .{ .code = 0, .signal = 0, .out = &.{}, .err = &.{} };
     collect(a, spec, pid, pidfd, &out_p[0], &err_p[0], &in_p[1], &out, &err, &done) catch |e| {
         _ = linux.kill(-pid, .KILL);
@@ -182,54 +198,10 @@ pub fn run(a: Allocator, spec: Spec) Allocator.Error!Outcome {
     } else {
         done.code = linux.W.EXITSTATUS(status);
     }
-    done.out = out.items;
-    done.err = err.items;
+    done.out = try out.toOwnedSlice(a);
+    errdefer a.free(done.out);
+    done.err = try err.toOwnedSlice(a);
     return .{ .done = done };
-}
-
-/// The child's side: set up, then become the program. Only system calls from here on.
-fn child(spec: Spec, std_fds: [3]linux.fd_t, report: linux.fd_t, parent: linux.pid_t) noreturn {
-    _ = linux.setpgid(0, 0);
-    _ = linux.prctl(@backingInt(linux.PR.SET_PDEATHSIG), @backingInt(linux.SIG.KILL), 0, 0, 0);
-    // rite may have died before the line above
-    if (linux.getppid() != parent) linux.exit_group(127);
-    const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
-    _ = linux.sigaction(.PIPE, &dfl, null);
-    // rite's forwarding handlers would otherwise run in the child until `execve`
-    for (forwarded) |sig| {
-        var old: linux.Sigaction = undefined;
-        if (linux.errno(linux.sigaction(sig, null, &old)) == .SUCCESS and old.handler.handler == forward) _ = linux.sigaction(sig, &dfl, null);
-    }
-    const none = linux.sigemptyset();
-    _ = linux.sigprocmask(linux.SIG.SETMASK, &none, null);
-    // move each end above 2 first, so one can't land on another's target (rite may have been
-    // started with 0, 1 or 2 closed, and then a pipe gets one of those numbers)
-    var high: [3]linux.fd_t = undefined;
-    for (std_fds, &high) |fd, *h| {
-        const rc = linux.fcntl(fd, linux.F.DUPFD, 3);
-        if (linux.errno(rc) != .SUCCESS) fail(report, 'S', linux.errno(rc));
-        h.* = @intCast(rc);
-    }
-    for (high, 0..) |fd, target| {
-        const rc = linux.dup2(fd, @intCast(target));
-        if (linux.errno(rc) != .SUCCESS) fail(report, 'S', linux.errno(rc));
-    }
-    // everything above 2 closes at exec (the report pipe stays usable until then)
-    _ = linux.close_range(3, std.math.maxInt(linux.fd_t), .{ .UNSHARE = false, .CLOEXEC = true });
-    if (spec.dir) |d| {
-        const rc = linux.chdir(d);
-        if (linux.errno(rc) != .SUCCESS) fail(report, 'D', linux.errno(rc));
-    }
-    const rc = linux.execve(spec.path, spec.argv, spec.envp);
-    fail(report, 'E', linux.errno(rc));
-}
-
-fn fail(report: linux.fd_t, tag: u8, en: E) noreturn {
-    var b: [5]u8 = undefined;
-    b[0] = tag;
-    std.mem.writeInt(u32, b[1..5], @backingInt(en), .little);
-    _ = linux.write(report, &b, b.len);
-    linux.exit_group(127);
 }
 
 /// What the child sent back: nothing if `execve` worked.
@@ -386,7 +358,8 @@ fn collect(
 /// Read what `fd` has now. End of file closes it. True when `buf` went past `max`.
 fn drain(a: Allocator, fd: *linux.fd_t, buf: *std.ArrayList(u8), max: usize) Allocator.Error!bool {
     while (true) {
-        try buf.ensureUnusedCapacity(a, 64 * 1024);
+        // room for what the pipe can hold (64 KiB), but start small: most programs print little
+        try buf.ensureUnusedCapacity(a, std.math.clamp(buf.items.len, 4096, 64 * 1024));
         const dest = buf.unusedCapacitySlice();
         const rc = linux.read(fd.*, dest.ptr, dest.len);
         switch (linux.errno(rc)) {

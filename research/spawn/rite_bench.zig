@@ -1,4 +1,5 @@
-//! Measures the unchanged, libc-free src/lib/spawn.zig below the interpreter.
+//! Measures the libc-free src/lib/spawn.zig below the interpreter. Like `proc`, it gives each
+//! run a scratch arena and frees the output with `spawn.freeOutput` after it.
 const std = @import("std");
 const spawn = @import("spawn");
 const linux = std.os.linux;
@@ -62,6 +63,8 @@ pub fn main(init: std.process.Init) !void {
         })) {
             .no_start => |why| std.debug.panic("no_start {s} {s}", .{ @tagName(why.step), @tagName(why.errno) }),
             .done => |d| {
+                defer spawn.freeOutput(d.out);
+                defer spawn.freeOutput(d.err);
                 if (d.code != 0 or d.timed_out or d.too_much != null) return error.ChildFailed;
                 if (d.out.len != bytes / 2 or d.err.len != bytes / 2) return error.BadLength;
                 if (capture and (d.out[0] != 'x' or d.err[d.err.len - 1] != 'x')) return error.BadOutput;

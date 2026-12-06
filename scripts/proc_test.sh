@@ -4,6 +4,9 @@
 #   2. a child dies with rite (PR_SET_PDEATHSIG) when rite is killed with SIGKILL
 #   3. rite started with fd 0, 1 or 2 closed still wires the child's stdin/stdout/stderr right
 #   4. SIGTERM / SIGINT sent to rite reach the child's whole group, and rite ends from that signal
+#   5. with clone3 refused by seccomp (as in Docker), rite falls back to clone and still runs programs
+#   6. the compiled child code (spawn_child.zig `childMain`, which runs in rite's memory until
+#      execve) only makes system calls: no call to any function, no thread-local access
 # Processes are only ever signalled by the PIDs this script recorded.
 set -u
 cd "$(dirname "$0")/.."
@@ -115,6 +118,30 @@ if wait_file "$d/hup-child"; then
   kill -HUP "$rpid"; finish "$rpid"
   [[ $st == 0 && $(cat "$d/hup.out") == done ]] && ok || bad "ignored SIGHUP: exit $st, out $(cat "$d/hup.out")"
 else bad "SIGHUP: the child never started"; kill -9 "$rpid" 2>/dev/null; fi
+
+# 5. clone3 answered with ENOSYS (Docker's default seccomp profile): the legacy clone path
+cat > "$d/noclone3.rite" <<EOF
+use proc
+fn main()! {
+    print(proc.run(["sh", "-c", "echo ran; grep SigBlk /proc/self/status"])?.trim())
+    # execve fails in the child: reported back through the pipe
+    match proc.run(["$d/no-such-program"]) {
+        ok(_) => print("ran?")
+        err(e) => print(e.kind)
+    }
+}
+EOF
+got=$(/usr/bin/python3 -I scripts/seccomp_fail.py clone3 ENOSYS -- "$rite" "$d/noclone3.rite" 2>&1); st=$?
+want=$'ran\nSigBlk:\t0000000000000000\nErrorKind.not_found'
+[[ $st == 0 && $got == "$want" ]] && ok || bad "without clone3: exit $st, got [$got]"
+
+# 6. the child makes system calls only (objdump of the build rite was made as)
+dis=$(objdump -d --no-show-raw-insn --disassemble=lib.spawn_child.childMain "$rite" 2>/dev/null | grep -P '^\s+[0-9a-f]+:\t')
+if [[ -z $dis ]]; then bad "no lib.spawn_child.childMain in $rite (stripped or renamed?)"
+elif ! grep -q syscall <<<"$dis"; then bad "childMain has no syscall instruction"
+elif grep -P '\tcall|%[fg]s:' <<<"$dis"; then bad "childMain calls a function or reads a thread-local (above)"
+elif grep -P '\tj[a-z]+\s' <<<"$dis" | grep -v '<lib.spawn_child.childMain+'; then bad "childMain jumps out of itself (above)"
+else ok; fi
 
 echo "proc: $pass passed, $fail failed"
 ((fail == 0))

@@ -4,7 +4,7 @@
 
 Which libc-free launch path keeps short commands fast when rite's heap is large? How should it wait for a child and collect or stream stdout and stderr within a memory budget?
 
-**Verified (rite 12fe3d9).** The current implementation uses raw fork, child setup and execve, a CLOEXEC errno pipe, pidfd_open, a four-slot poll loop and wait4. It prepares argv, envp and the working directory in the parent. The child creates a process group, sets a parent-death signal, resets signal state, installs its stdio and marks higher fds CLOEXEC. The parent polls both output pipes, optional stdin and the pidfd with timeout and post-exit grace. The module appends directly into two arena-backed buffers. The public API checks UTF-8, applies lossy decode to stderr as needed, copies returned strings and caps each output stream at 16 MiB. The plan describes clone3, which the current launch code has yet to use. [Spec](../../SPEC.md#proc) · [Plan §7](../../PLAN.md#7-linux-library--effects-milestone-2) · [spawn.zig](../../src/lib/spawn.zig) · [proc.zig](../../src/lib/proc.zig) · [proc_start.zig](../../src/lib/proc_start.zig)
+**Verified (rite 12fe3d9).** The current implementation uses raw fork, child setup and execve, a CLOEXEC errno pipe, pidfd_open, a four-slot poll loop and wait4. It prepares argv, envp and the working directory in the parent. The child creates a process group, sets a parent-death signal, resets signal state, installs its stdio and marks higher fds CLOEXEC. The parent polls both output pipes, optional stdin and the pidfd with timeout and post-exit grace. The module appends directly into two arena-backed buffers. The public API checks UTF-8, applies lossy decode to stderr as needed, copies returned strings and caps each output stream at 16 MiB. The plan describes clone3, which the current launch code has yet to use. [Spec](../../SPEC.md#proc) · [Plan §7](../../PLAN.md#7-linux-library--effects-milestone-2) · [spawn.zig](../../src/lib/spawn.zig) · [proc.zig](../../src/lib/proc.zig) · [proc_start.zig](../../src/lib/proc_start.zig) (Launch and capture superseded 2026-12-06: see [Built: clone3](#built-clone3-2026-12-06).)
 
 ## Options
 
@@ -100,6 +100,35 @@ Which libc-free launch path keeps short commands fast when rite's heap is large?
 **Verified.** The 4 KiB poll capture used 25,602 pipe reads including EOF. The default used 1,602. The 1 MiB pipe yielded about 1,577 in the exact-buffer poll variant. Native growth uses realloc, which can resize or remap allocations with little copying on this allocator. Same-buffer exact vs grow timings do not model arena growth. At 8 MiB total output within the public cap the current Zig module took 9.8 ms and peaked at 27.2 MiB. Unbounded Go bytes.Buffer growth failed under 1.5 GB of address space, so its successful row reserves each stream up front plus the library's EOF-read headroom. [Capture samples](results/bench.tsv) · [Go retry](results/supplement.tsv)
 
 **Verified limitations.** The fan-out tests establish 1,000 pending handles, not a synchronized barrier holding 1,000 simultaneously live children. The benchmark did not exercise a production shared-VM launcher, signals during child setup, slow exec resolution, descendant-held output, or timeout correctness. Splice files used synthetic compressible output and the timed region excluded file sync. Peak parent RSS excludes the kernel pipe buffers and the child's RSS. Runtime timings include each API's own process setup and allocations, and test flags and workloads are recorded above. [Driver](run.py) · [Native benchmark](bench.c)
+
+## Built: clone3 (2026-12-06)
+
+**Verified.** `spawn.zig` now starts the child with `clone3(CLONE_VM | CLONE_VFORK | CLONE_PIDFD | CLONE_CLEAR_SIGHAND)` on a 16 KiB stack inside the caller's frame, as musl does ([spawn_child.zig](../../src/lib/spawn_child.zig)). All signals are blocked across the call; the child clears its mask just before `execve`. The child code is raw `syscall` instructions only. `scripts/proc_test.sh` disassembles the built `childMain` and fails on any `call`, any `%fs:`/`%gs:` access or any jump out of the function; it measured a 1,080-byte frame in a Debug build. The pidfd comes from the same call. The errno pipe, process group, PDEATHSIG, SIGPIPE reset, fd moves, `close_range`, timeouts, grace periods and the 16 MiB cap are unchanged. Docker's default seccomp profile answers `clone3` with ENOSYS, so on ENOSYS rite uses legacy `clone` with the same flags, and the child resets every handled signal itself. That is the only fallback: fork is gone.
+
+**Verified.** Output buffers up to 64 KiB live in the call's arena. Bigger ones come from the page allocator, which grows them with `mremap` and frees them with `munmap` ([out_buf.zig](../../src/lib/out_buf.zig)). An intermediate version used rite's `smp_allocator`. It grew without bound in a 20,000-run driver: 2.5 MB to 26 MB of RSS over 12,000 runs with stdin and small output. When a size class runs dry, SmpAllocator moves the thread to the next CPU slot for good, which strands the blocks already freed in the old slot.
+
+**Method.** Run `bash research/spawn/bench_rite.sh LABEL 3` from the repo. It builds [rite_bench.zig](rite_bench.zig) against the current `src/lib/spawn.zig` (ReleaseFast) and does one discarded warm-up. It then runs, one at a time, 1,000 sequential launches of `/bin/true` at 2 MiB, 100 MiB and 1 GiB resident, the native clone3 + pidfd launcher from `bench.c` at the same sizes, and capture of 8 MiB and 100 MiB from `bench.c emit`. Address space is capped at 1.5 GB, 3 GB for the 1 GiB rows. The "before" binary was built from 0f100ac, the "after" one from this change, on the machine above. Medians across trials; the before row uses trials 2 and 3, since trial 1 ran before the warm-up existed (see the correction below).
+
+| Per launch, µs | 2 MiB p50 / p95 | 100 MiB p50 / p95 | 1 GiB p50 / p95 | 1,000 launches at 1 GiB |
+| --- | ---: | ---: | ---: | ---: |
+| rite before (fork + pidfd_open) | 237 / 292 | 1,546 / 1,700 | 27,040 / 34,000 | 27.9 s |
+| rite after (clone3 + pidfd) | 185 / 236 | 183 / 231 | 185 / 248 | 0.195 s |
+| native clone3 + pidfd (`bench.c`, no child setup) | 190 / 246 | 188 / 231 | 189 / 235 | 0.195 s |
+
+| Capture (one run) | 8 MiB ms | 8 MiB peak MiB | 100 MiB ms | 100 MiB peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| rite before (arena growth) | 9.3 | 26.5 | 109 | 286–297 |
+| rite after (out_buf) | 3.9 | 8.6 | 49 | 100.5 |
+
+**Verified (interpreter).** `rite run research/spawn/spawn_bench.rite MIB N` times `proc.run(["true"])` through the interpreter, PATH lookup included (ReleaseFast). Before: 306 µs per run at 2 MiB, 1.90–1.98 ms with a 128 MiB string held, 17–24 ms with 1 GiB held. After: 213–216, 217–219 and 215–225 µs.
+
+**Verified (leaks).** `rite run research/spawn/leak_driver.rite 20000` cycles through exit 0, a failed `execve`, a missing folder, a 1 ms timeout, the 16 MiB cap and 256 KiB of stdin. Over 20,000 runs RSS went from 2,848 to 2,984 KiB, all of it in the first 4,000. Open fds stayed at 4 and zombies at 0. `scripts/stress_test.sh` gained `bigout` (100 runs × 8 MB of output in an 80 MB budget). It used 32 MB, and 787 MB with the free removed.
+
+**Corrections to the sections above.**
+- **Verified.** On this machine the first launches after idle are 4–5× slower for every launcher. In the before run's trial 1, rite took 1.17 ms p50 at 2 MiB and native clone3 0.93 ms; trials 2 and 3 gave 0.23 ms and 0.19 ms. `run.py` has no warm-up, so its sub-millisecond rows (879 µs for rite, 949 µs for clone3 + pidfd) include that ramp. The 1 GiB fork cost (27 ms) and the ranking hold.
+- **Verified.** The C clone3 rows do no child setup. rite's full setup (setpgid, prctl, two sigactions, six fd calls, `close_range`, sigprocmask) costs nothing measurable next to them.
+- **Not followed.** The decision to "keep the current implementation as a fallback": the cost of fork is the problem, and Linux 7+ always has clone3. Only the seccomp case falls back, and it uses legacy clone, not fork.
+- **Limit.** With `CLONE_VFORK` the calling thread waits until `execve` returns, so the timeout starts after it. An `execve` stuck on a hung network file system isn't covered. posix_spawn has the same limit.
 
 ## Decision
 

@@ -302,7 +302,7 @@ give `T!`, and their messages start with the call: `fs.read("notes.txt"): no suc
 | `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text, `io` when it is over 1 GiB; a fifo with no writer reads as `""` instead of waiting |
 | `lines(path)` | `List[Str]!` | the file's lines, like `s.lines()` |
 | `read_lossy(path)`, `lines_lossy(path)` | `Str!`, `List[Str]!` | the same, but bytes that aren't UTF-8 become U+FFFD (`�`): for logs and other text of unknown origin |
-| `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, synced to disk, renamed over it), keeps its permissions, writes through a symlink (a dangling one makes the file it points to; a chain of more than 40, or a loop, fails with kind `loop` and no link is replaced) |
+| `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, synced to disk, renamed over it, the folder synced too), keeps its permissions, writes through a symlink (a dangling one makes the file it points to; a chain of more than 40, or a loop, fails with kind `loop` and no link is replaced); every failed sync is an error, and one after the rename says the new file is in place but may not survive a crash; a folder that can't be read (opened to sync it) is refused before anything is written (`permission`) |
 | `append(path, text)` | nothing, `!` | adds at the end; makes the file if needed |
 | `exists(path)` | `Bool!` | true when anything is there, a broken symlink too; false only when nothing is: a folder that can't be searched is an error (`permission`), not false |
 | `info(path)` | `fs.Info!` | a symlink is reported as kind `link`, not followed |

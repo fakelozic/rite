@@ -1,0 +1,65 @@
+# `rite run research/spawn/leak_driver.rite N`: start programs N times, cycling through every
+# ending (exit 0, a failed execve, a missing folder, a timeout, the output cap, big stdin), and
+# print rite's resident memory, open fds and zombie children every N/5 runs. All three must stay
+# flat: a leak of memory, a pipe or pidfd, or an unreaped child shows as growth.
+use env
+use fs
+use proc
+
+fn rss_kib() -> Int! {
+    for line in fs.read("/proc/self/status")?.lines() {
+        if line.starts_with("VmRSS:") {
+            return line.replace("VmRSS:", "").replace("kB", "").trim().to_int() ?? -1
+        }
+    }
+    return -1
+}
+
+fn zombies() -> Str! {
+    # sh's parent is rite: its zombie children show as state Z
+    return proc.run(["sh", "-c", "ps -o stat= --ppid $PPID | grep -c Z || true"])?.trim()
+}
+
+fn main()! {
+    let n = env.args()[0].to_int() ?? 20000
+    var big = "0123456789abcdef"
+    for big.len() < 256 * 1024 {
+        big = big + big
+    }
+    var failures = 0
+    for i in 0..n {
+        let k = i % 6
+        if k == 0 {
+            proc.run(["true"])?
+        } else if k == 1 {
+            match proc.run(["/nonexistent/program"]) {
+                ok(_) => fail("ran a missing program")
+                err(_) => failures += 1
+            }
+        } else if k == 2 {
+            match proc.cmd(["sh", "-c", "exit 0"]).dir("/nonexistent").run() {
+                ok(_) => fail("ran in a missing folder")
+                err(_) => failures += 1
+            }
+        } else if k == 3 {
+            match proc.cmd(["sleep", "5"]).timeout_ms(1).run() {
+                ok(_) => fail("no timeout")
+                err(_) => failures += 1
+            }
+        } else if k == 4 {
+            match proc.run(["head", "-c", "17000000", "/dev/zero"]) {
+                ok(_) => fail("no output cap")
+                err(_) => failures += 1
+            }
+        } else {
+            let out = proc.cmd(["wc", "-c"]).input(big).run()?
+            if out.trim() != "{big.len()}" {
+                fail("wc saw {out}")
+            }
+        }
+        if i % (n / 5) == 0 or i == n - 1 {
+            print("run {i}: rss {rss_kib()?} KiB, fds {fs.list("/proc/self/fd")?.len()}, zombies {zombies()?}")
+        }
+    }
+    print("{n} runs, {failures} expected failures")
+}

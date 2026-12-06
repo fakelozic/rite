@@ -382,11 +382,14 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   with `\xff`); writing through a dangling symlink makes its target; `remove_tree` has no depth
   cap (fd-relative; the open-file limit is the bound), removes a plain file too, and also refuses
   `""`; `copy` refuses fifos/devices via `O_NONBLOCK` + fstat; the folder fsync after a rename only
-  reports EIO; `0o755` literals were added for `fs.chmod`. Not tested: crash mid-write, a full
+  reports EIO (replaced 2026-12-06 after research/fsio: every sync failure is an error, through
+  one folder fd; `scripts/fs_test.sh` fails each fsync in turn with seccomp); `0o755` literals were added for `fs.chmod`. Not tested: crash mid-write, a full
   disk, a dir swapped for a symlink during `remove_tree` (the code opens with O_NOFOLLOW).
 - Built (2026-12-06): L2, `proc` and `time` (§7), per the research list, with these choices:
   the child is started with `fork` + `pidfd_open` instead of `clone3` (same safety: an unreaped
-  pid can't be reused; simpler); a builder method may share a field's name (`c.dir` reads,
+  pid can't be reused; simpler) - replaced 2026-12-06 by `clone3` (CLONE_VM | CLONE_VFORK |
+  CLONE_PIDFD | CLONE_CLEAR_SIGHAND, child stack in the caller's frame; research/spawn: 27 ms ->
+  0.19 ms per start with 1 GiB resident), legacy `clone` only when seccomp refuses clone3; a builder method may share a field's name (`c.dir` reads,
   `c.dir(p)` sets), so the checker tries a library method before a field when there are `()`;
   `exec` also fails on a timeout, the 16 MiB cap and non-UTF-8 stdout (one rule for all three
   forms); `run_line` allows empty output (`""`); PWD follows `.dir`; `time.local` follows glibc

@@ -142,6 +142,20 @@ fn main()! {
 EOF
 check spawns 10 30 0 1090
 
+# big output read from many programs: each run's buffers are freed (100 x 8 MB would be 800 MB)
+cat > "$d/bigout.rite" <<'EOF'
+use proc
+fn main()! {
+    var n = 0
+    for i in 0..100 {
+        let r = proc.exec(["sh", "-c", "head -c 4000000 /dev/zero; head -c 4000000 /dev/zero >&2"])?
+        n += r.out.len() + r.err.len()
+    }
+    print(n)
+}
+EOF
+check bigout 10 80 0 800000000
+
 # JSON written and read back: 50k records, linear in time and memory
 cat > "$d/json.rite" <<'EOF2'
 use json

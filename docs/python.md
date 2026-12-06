@@ -151,9 +151,10 @@ fn main()! {
 Where Python surprises, rite doesn't:
 
 - **Half-written files.** `open(p, "w")` empties the file first, so a crash or a full disk leaves it
-  cut short. `fs.write` writes a new file next to it, syncs it to disk and renames it over the old
-  one: a reader, or the disk after a crash, has the old file or the new one. It also keeps the old
-  file's permissions.
+  cut short. `fs.write` writes a new file next to it, syncs it to disk, renames it over the old
+  one and syncs the folder: a reader, or the disk after a crash, has the old file or the new one,
+  and a sync that fails is an error, never a silent success. It also keeps the old file's
+  permissions.
 - **Calls that change meaning.** `shutil.move(a, b)` and `shutil.copy(a, b)` put `a` *into* `b` when
   `b` is a folder, and `move` silently copies across disks. `fs.rename` and `fs.copy` always take
   the new path, fail (`is_dir`) when it is a folder, and `rename` fails across disks with the fix.
