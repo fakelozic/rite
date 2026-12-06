@@ -6,3 +6,5 @@ pub const parser = @import("parser.zig");
 pub const loader = @import("loader.zig");
 pub const check = @import("check.zig");
 pub const interp = @import("interp.zig");
+pub const lsp_index = @import("lsp/index.zig");
+pub const lsp_complete = @import("lsp/complete.zig");

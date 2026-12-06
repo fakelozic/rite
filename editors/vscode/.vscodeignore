@@ -1,5 +1,11 @@
+# The .vsix carries the bundle (out/extension.js) and the declarative files only.
+src/**
 test/**
 node_modules/**
+.zig-cache/**
+out/**/*.map
 .gitignore
+.vscodeignore
+tsconfig.json
 package-lock.json
 **/*.vsix

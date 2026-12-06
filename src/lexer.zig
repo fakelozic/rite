@@ -96,6 +96,11 @@ const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "pub", .kw_pub },       .{ "_", .underscore },
 });
 
+/// Every keyword, for editor completion.
+pub fn keywordNames() []const []const u8 {
+    return keywords.keys();
+}
+
 /// Is `name` a keyword (so it can't name a module, a variable, ...)?
 pub fn isKeyword(name: []const u8) bool {
     return keywords.get(name) != null;

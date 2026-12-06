@@ -65,3 +65,9 @@ fn main()! {
 - Linux library: files, paths, processes, JSON, CSV, with declared permissions.
 - Fast bytecode VM, checked against the reference interpreter.
 - Lightweight tasks and parallel loops.
+
+## License
+
+rite is licensed under the [Mozilla Public License 2.0](LICENSE). You can use it in any
+project, open or closed; changes to rite's own files must be shared under the same license.
+Programs you write in rite are yours, under any license you choose.

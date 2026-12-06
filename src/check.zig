@@ -42,6 +42,10 @@ pub const LocalKind = enum { let_, var_, param, self_, self_mut, loop, bind };
 
 pub const Local = struct { name: []const u8, ty: Id, kind: LocalKind, span: Span, slot: u32 };
 
+/// A local as an editor sees it: where it was declared and in which function. `func` is the
+/// function's index in `funcs` (null outside any function, e.g. a closure in a constant).
+pub const LocalDef = struct { local: Local, func: ?u32, file: u32 };
+
 /// A checked program, ready to run. Functions and constants of every file are in one table each;
 /// `FnInfo.file` and `ConstInfo.file` say where each came from. Constants are in the order they
 /// must be computed (a file's constants after those of the files it uses).
@@ -67,6 +71,8 @@ pub const Analysis = struct {
     main: ?u32,
     /// every diagnostic in the list when the check ended (parser diagnostics included, if any)
     diags: []const diag.Diag,
+    /// every local of every function, in the order they were declared
+    locals: []const LocalDef,
 };
 
 /// `analyzeGraph`'s result: like `Analysis`, for every file of a loaded program (the typed
@@ -79,6 +85,8 @@ pub const GraphAnalysis = struct {
     main: ?u32,
     /// every diagnostic, loader and parser ones included; `Diag.file` says whose
     diags: []const diag.Diag,
+    /// every local of every function of every file, in the order they were declared
+    locals: []const LocalDef,
 };
 
 pub const MethodSig = struct { builtin: ast.Builtin, params: []const Id, ret: Id, closure: bool = false };
@@ -112,6 +120,8 @@ pub const Shared = struct {
     lib: stdlib.TypeIds = .{},
     funcs: std.ArrayList(FnInfo) = .empty,
     consts: std.ArrayList(ConstInfo) = .empty,
+    /// every local declared, for editors (`analyzeGraph`); not kept by `checkGraph`
+    locals: std.ArrayList(LocalDef) = .empty,
 };
 
 /// One checker per file. Names (functions, constants, types, modules) are per file; the type,
@@ -133,6 +143,8 @@ pub const Checker = struct {
     type_pub: std.StringHashMapUnmanaged(bool) = .empty,
     // per-function state
     locals: std.ArrayList(Local) = .empty,
+    /// where every declared local is logged, for editors (null when only checking)
+    local_log: ?*std.ArrayList(LocalDef) = null,
     scope_marks: std.ArrayList(usize) = .empty,
     next_slot: u32 = 0,
     loop_depth: u32 = 0,
@@ -287,7 +299,7 @@ pub fn checkGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag
 /// The same checking as `checkGraph`, for editors: everything is returned even with errors.
 pub fn analyzeGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List) !GraphAnalysis {
     const r = try runGraph(arena, g, diags, false);
-    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main, .diags = diags.items.items };
+    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main, .diags = diags.items.items, .locals = r.sh.locals.items };
 }
 
 pub const GraphRun = struct { sh: *Shared, main: ?u32 };
@@ -317,6 +329,7 @@ pub fn runGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.L
             .prog = f.prog orelse .{ .decls = &.{} },
             .peers = cs,
             .paths = paths,
+            .local_log = if (strict) null else &sh.locals,
         };
     }
     for (g.order) |i| try cs[i].declareModules(g.files[i].imports, g.complete, strict);
@@ -362,5 +375,6 @@ pub fn analyze(arena: std.mem.Allocator, src: []const u8, prog: ast.Program, dia
         .consts = r.consts,
         .main = r.main,
         .diags = r.diags,
+        .locals = r.locals,
     };
 }

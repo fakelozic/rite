@@ -16,6 +16,22 @@ const rite = @import("rite");
 const parser = rite.parser;
 const check = rite.check;
 const diag = rite.diag;
+const index = rite.lsp_index;
+const complete = rite.lsp_complete;
+
+/// Definition, hover and completion at `off` of file 0: no crash, and every answer inside its file.
+fn askIndex(arena: std.mem.Allocator, w: index.find.World, off: usize) !void {
+    const o: u32 = @intCast(off);
+    if (index.definition(w, 0, o)) |loc| {
+        try std.testing.expect(loc.file < w.g.files.len);
+        try std.testing.expect(loc.span.start <= loc.span.end and loc.span.end <= w.g.files[loc.file].src.len);
+    }
+    if (try index.hover(arena, w, 0, o)) |h| {
+        try std.testing.expect(h.span.start <= o and o <= h.span.end and h.span.end <= w.g.files[0].src.len);
+        try std.testing.expect(h.code.len > 0);
+    }
+    for (try complete.items(arena, w, 0, o)) |it| try std.testing.expect(it.label.len > 0);
+}
 
 const Sources = struct {
     gpa: std.mem.Allocator,
@@ -69,14 +85,21 @@ const Sources = struct {
     }
 };
 
-fn onePrefix(gpa: std.mem.Allocator, src: []const u8) !void {
+fn onePrefix(gpa: std.mem.Allocator, src: []const u8, full: bool) !void {
     var arena_state = std.heap.ArenaAllocator.init(gpa);
     defer arena_state.deinit();
     const arena = arena_state.allocator();
 
     var diags: diag.List = .{ .gpa = arena };
     const prog = try parser.parseRecover(arena, src, &diags);
-    const an = try check.analyze(arena, src, prog, &diags);
+    const g = try rite.loader.single(arena, "", src, prog);
+    var an = try check.analyzeGraph(arena, &g, &diags);
+    // what the editor asks while this is being typed: at the cursor (the end) and, once the
+    // whole example is there, at every byte
+    const w: index.find.World = .{ .g = &g, .an = &an };
+    try askIndex(arena, w, src.len);
+    if (full) for (0..src.len) |off| try askIndex(arena, w, off);
+    _ = try index.symbols(arena, src, prog);
 
     var cli_diags: diag.List = .{ .gpa = arena };
     if (parser.parse(arena, src, &cli_diags)) |cli_prog| {
@@ -121,7 +144,7 @@ test "every prefix of every example: editor parse + analyze, no crash, no leak" 
     for (srcs.texts.items) |s| {
         var i: usize = 0;
         while (i <= s.len) : (i += 1) {
-            onePrefix(gpa, s[0..i]) catch |e| {
+            onePrefix(gpa, s[0..i], i == s.len) catch |e| {
                 std.debug.print("failed on this prefix ({d} of {d} bytes):\n{s}\n", .{ i, s.len, s[0..i] });
                 return e;
             };
@@ -151,7 +174,7 @@ test "every example with a line deleted or doubled, or a byte deleted: recovery 
                 if (double) try buf.appendSlice(gpa, s[line_start..line_end]); // else the line is gone
                 if (double) try buf.appendSlice(gpa, s[line_start..line_end]);
                 try buf.appendSlice(gpa, s[line_end..]);
-                onePrefix(gpa, buf.items) catch |e| {
+                onePrefix(gpa, buf.items, false) catch |e| {
                     std.debug.print("failed on this text:\n{s}\n", .{buf.items});
                     return e;
                 };
@@ -162,7 +185,7 @@ test "every example with a line deleted or doubled, or a byte deleted: recovery 
             buf.clearRetainingCapacity();
             try buf.appendSlice(gpa, s[0..i]);
             try buf.appendSlice(gpa, s[i + 1 ..]);
-            onePrefix(gpa, buf.items) catch |e| {
+            onePrefix(gpa, buf.items, false) catch |e| {
                 std.debug.print("failed on this text:\n{s}\n", .{buf.items});
                 return e;
             };
@@ -222,7 +245,9 @@ test "programs of several files (tests/modules): every prefix of every file, loa
                     std.debug.print("{s}/{s}, {d} bytes: {s}\n", .{ prog_dir.name, cut[0], i, @errorName(e) });
                     return e;
                 };
-                const an = try check.analyzeGraph(arena, &g, &diags);
+                var an = try check.analyzeGraph(arena, &g, &diags);
+                const w: index.find.World = .{ .g = &g, .an = &an };
+                try askIndex(arena, w, @min(i, g.files[0].src.len));
                 for (an.diags) |d| {
                     if (d.hint == null) {
                         std.debug.print("{s}/{s}, {d} bytes: {s} has no fix: {s}\n", .{ prog_dir.name, cut[0], i, d.code, d.message });

@@ -5,6 +5,7 @@
 //!   rite check [--json] file.rite   check only
 //!   rite spec                     print the language spec
 //!   rite --docs [PAGE]            serve the docs on 127.0.0.1 and open a browser (also `rite docs`)
+//!   rite lsp                      a language server for editors, on stdin/stdout (`src/lsp/`)
 //!
 //! Exit codes: 0 ok, 1 an error reached `main`, 2 a bug stopped the program (panic),
 //! 3 the program has check or syntax errors and did not run, 64 bad usage; `exit(code)` in the
@@ -18,6 +19,7 @@ const interp = @import("interp.zig");
 const rc = @import("rc.zig");
 const V = @import("value.zig");
 const docs = @import("docs.zig");
+const lsp = @import("lsp/server.zig");
 
 const spec_text = @embedFile("spec");
 
@@ -26,6 +28,7 @@ const usage =
     \\       rite check [--json] FILE.rite   check only
     \\       rite spec                     print the language spec
     \\       rite --docs [PAGE]            open the docs in your browser (`--no-open`, `--print-path`)
+    \\       rite lsp                      run the language server (for editors; stdin/stdout)
     \\
 ;
 
@@ -71,6 +74,14 @@ fn run(init: std.process.Init) !u8 {
         // (`./deploy` runs `rite ./deploy`), so any path with a `/` is a file too.
         cmd = "run";
         rest = args[1..];
+    }
+    if (std.mem.eql(u8, cmd, "lsp")) {
+        if (rest.len > 0) {
+            try errw.print("rite: unexpected argument `{s}` (`rite lsp` takes none; it talks LSP on stdin/stdout)\n{s}", .{ rest[0], usage });
+            return 64;
+        }
+        errw.flush() catch {};
+        return lsp.cmd(std.heap.smp_allocator, io, errw);
     }
     if (std.mem.eql(u8, cmd, "spec")) {
         try out.writeAll(spec_text);
@@ -318,4 +329,10 @@ test {
     _ = @import("value.zig");
     _ = @import("docs.zig");
     _ = @import("stdlib_run.zig");
+    _ = @import("lsp/index_test.zig");
+    _ = @import("lsp/complete_test.zig");
+    _ = @import("lsp/position.zig");
+    _ = @import("lsp/uri.zig");
+    _ = @import("lsp/protocol.zig");
+    _ = @import("lsp/server_test.zig");
 }

@@ -1,21 +1,32 @@
 {
   "name": "rite",
   "displayName": "rite",
-  "description": "Syntax highlighting, snippets and a file icon for the rite language.",
-  "version": "0.0.1",
+  "description": "Language support for rite: errors as you type, hover, go to definition, outline, completion, syntax highlighting and snippets.",
+  "version": "0.1.0",
   "publisher": "fakelozic",
-  "license": "MIT",
+  "license": "MPL-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/fakelozic/rite.git",
     "directory": "editors/vscode"
   },
   "engines": {
-    "vscode": "^1.90.0"
+    "vscode": "^1.91.0"
+  },
+  "main": "./out/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "In an untrusted workspace, rite.path comes only from your user settings, and Run file is off.",
+      "restrictedConfigurations": [
+        "rite.path"
+      ]
+    }
   },
   "categories": [
     "Programming Languages",
-    "Snippets"
+    "Snippets",
+    "Linters"
   ],
   "contributes": {
     "languages": [
@@ -48,12 +59,91 @@
         "language": "rite",
         "path": "./snippets/rite.json"
       }
-    ]
+    ],
+    "commands": [
+      {
+        "command": "rite.restartServer",
+        "title": "Restart language server",
+        "category": "rite"
+      },
+      {
+        "command": "rite.runFile",
+        "title": "Run file",
+        "category": "rite",
+        "icon": "$(play)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "rite.openDocs",
+        "title": "Open docs",
+        "category": "rite"
+      },
+      {
+        "command": "rite.explainError",
+        "title": "Explain error",
+        "category": "rite"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "rite.runFile",
+          "when": "editorLangId == rite"
+        },
+        {
+          "command": "rite.explainError",
+          "when": "editorLangId == rite"
+        }
+      ],
+      "editor/title/run": [
+        {
+          "command": "rite.runFile",
+          "when": "resourceLangId == rite && isWorkspaceTrusted"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "rite",
+      "properties": {
+        "rite.path": {
+          "type": "string",
+          "default": "rite",
+          "scope": "machine-overridable",
+          "markdownDescription": "The `rite` binary. A bare name is looked up on `PATH`; if the default `rite` isn't there, `~/.local/bin/rite` is tried. A leading `~` is expanded. Changing it restarts the language server."
+        },
+        "rite.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "scope": "window",
+          "description": "Log the messages between VS Code and the rite language server to the \"rite trace\" output."
+        }
+      }
+    }
   },
   "scripts": {
-    "test": "vscode-tmgrammar-test -g syntaxes/rite.tmLanguage.json \"test/**/*.test.rite\" && vscode-tmgrammar-snap -g syntaxes/rite.tmLanguage.json \"test/snap/*.rite\""
+    "typecheck": "tsc --noEmit -p .",
+    "bundle": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node20 --external:vscode --minify --outfile=out/extension.js",
+    "test": "vscode-tmgrammar-test -g syntaxes/rite.tmLanguage.json \"test/**/*.test.rite\" && vscode-tmgrammar-snap -g syntaxes/rite.tmLanguage.json \"test/snap/*.rite\"",
+    "check": "npm run typecheck && npm run bundle && npm test",
+    "package": "npm run check && vsce package --no-dependencies",
+    "vscode:prepublish": "npm run bundle",
+    "test:e2e": "npm run bundle && sh test/e2e/run.sh",
+    "test:e2e:real": "npm run bundle && sh test/e2e/run.sh real"
   },
   "devDependencies": {
+    "@types/node": "22.20.7",
+    "@types/vscode": "1.91.0",
+    "@vscode/vsce": "4.1.1",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
     "vscode-tmgrammar-test": "^0.1.3"
+  },
+  "dependencies": {
+    "vscode-languageclient": "12.0.0"
   }
 }

@@ -1,0 +1,7 @@
+use "./geo.rite"
+
+fn main() {
+    print("é€🦀 {nope}")
+    let total = geo.double(2)
+    print("{total}")
+}

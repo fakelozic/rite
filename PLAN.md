@@ -68,10 +68,11 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 
 Built (about 12,000 lines of Zig, 2026-12-06): lexer, parser with recovery (E000-E035), interned
 types, diagnostics (text + JSON), checker (E101-E305), reference interpreter, modules (`use
-"./x.rite"`), CLI (`run`, `check`, `spec`, `--docs`, `--json`), built-in modules `fs`, `env`, `hash`,
-`proc`, `time`, `json` (Linux syscalls, no libc), embedded docs with a page per error code, VS Code
-extension (grammar, snippets). Gate: unit tests, 62 case programs, module programs, 236 doc
-examples, process tests, stress tests, docs server and UI, crash fuzzers. Pushed to `main` up to the review
+"./x.rite"`), CLI (`run`, `check`, `spec`, `--docs`, `--json`, `lsp`), built-in modules `fs`, `env`, `hash`,
+`proc`, `time`, `json` (Linux syscalls, no libc), embedded docs with a page per error code, a language server (`rite lsp`, `src/lsp/`), VS Code
+extension (grammar, snippets, language client). Gate: unit tests, 62 case programs, module
+programs, 236 doc examples, process tests, stress tests, the language server, docs server and UI,
+crash fuzzers. Pushed to `main` up to the review
 fixes (0d57281); A2, modules, L1, L1b and L2 are local until checkpoint 2's code review.
 Code layout (user: "not bloating one file"): one job per file, none over ~650 lines. The checker
 is `check.zig` (shared state, entry points) plus one file per pass (`check_decl`, `check_stmt`,
@@ -150,7 +151,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
     LSP 3.17 (`-32002` before initialize, `-32600` after shutdown, `-32601` unknown, `$/` ignored,
     exit code 0/1, EOF = exit); stdout only protocol, flushed per message; one arena per document
     version. No `codeDescription.href` (the docs server isn't always running).
-  - **Extension:** TypeScript client (`vscode-languageclient` 9, esbuild bundle, `vscode` external,
+  - **Extension:** TypeScript client (TypeScript 7, `vscode-languageclient` 12, esbuild bundle, `vscode` external,
     `vsce package --no-dependencies`), server `{command: rite.path, args: ["lsp"]}` without a transport;
     checks the binary before starting (one message with "Set path", highlighting keeps working);
     `rite.path` (fallback `~/.local/bin/rite`), `rite.trace.server`; restart on path change; commands
@@ -164,6 +165,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   - **Build pieces (one at a time, each checked before the next):** A1 checker prep (crash fix,
     full-decl spans, `analyze`); A2 parser recovery + prefix test; B name index, hover,
     definition, symbols (pure functions); C server + `rite lsp`; D extension client; E docs.
+    **Status (2026-12-06): A1, A2, B, C, D and E done** (see §10).
 - Tested in an isolated VS Code profile (`--user-data-dir`, `--extensions-dir`); installed into the
   user's VS Code (they asked, 2026-12-06), settings changed only when they ask.
 
@@ -395,6 +397,21 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   a string literal needs `{{ }}` (interpolation), so real-task scripts read JSON from files; raw
   strings would fix it. No dynamic `json.Value` yet (an object of unknown shape is a `Map[Str, T]`
   with one value type); decide after the real-task test.
+- **2026-12-06 LSP B-E built** (§5c): `rite lsp` in `src/lsp/` (`protocol.zig` framing,
+  `position.zig` UTF-16/UTF-8 line tables, `uri.zig`, `workspace.zig` documents + open-buffers-first
+  provider, `server.zig` lifecycle/dispatch, `features.zig` answers, `complete.zig` completion v0);
+  the VS Code client uses `vscode-languageclient` 12 and TypeScript 7 (not 9 / plain JS). Decided
+  while building: diagnostics are published for the open document only; a document that changes
+  marks every open document whose last check loaded it dirty; "no `main`" (E107) is not shown for
+  a file with a `pub` declaration (it is a module); the client checks that `rite` with no
+  arguments mentions `rite lsp` and otherwise asks to update. Found: the checker reached the
+  interpreter through `lib/json.zig` (for `json.unsupported`), so the type check moved to
+  `lib/json_types.zig`; `scripts/lsp_test.sh` now fails if any file the server imports reaches
+  `interp*`, `builtins` or `stdlib_run`. Tested: in-process sessions (split/merged frames,
+  lifecycle, `é € 🦀` + CRLF, UTF-8 negotiation, two documents, close, untitled, broken code),
+  the real binary over pipes (`lsp_test.sh`, in `check.sh`) and VS Code against the real server
+  (`npm run test:e2e:real`, isolated, opt-in). Not built: member completion after `.`, locals in
+  a function whose body doesn't parse (only its parameters are offered).
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

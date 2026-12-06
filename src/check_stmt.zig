@@ -47,7 +47,9 @@ pub fn declare(c: *Checker, name: []const u8, s: Span, ty: Id, kind: LocalKind) 
     } else if (c.declaredAnywhere(name) != null) {
         c.err("E120", s, "choose another name", "`{s}` is already a top-level name", .{name});
     }
-    c.locals.append(c.arena, .{ .name = name, .ty = ty, .kind = kind, .span = s, .slot = slot }) catch {};
+    const l: Local = .{ .name = name, .ty = ty, .kind = kind, .span = s, .slot = slot };
+    c.locals.append(c.arena, l) catch {};
+    if (c.local_log) |log| log.append(c.arena, .{ .local = l, .func = if (c.cur) |f| f.decl.id else null, .file = c.file }) catch {};
     return slot;
 }
 

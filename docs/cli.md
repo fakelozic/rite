@@ -7,6 +7,7 @@
 | `rite check [--json] FILE` | Only check. Nothing runs. |
 | `rite spec` | Print the language spec (the [language reference](reference)) as text. |
 | `rite --docs [PAGE]` | Open these docs in your browser, offline. Also `rite docs`. |
+| `rite lsp` | The language server, for editors. It talks LSP on stdin and stdout. |
 
 `FILE` is a path. A path ending in `.rite` or containing a `/` runs directly, so `rite x.rite` and
 `./script` (with a `#!/usr/bin/env rite` line) both work.
@@ -71,3 +72,29 @@ browser. Nothing is downloaded. It runs until you press Ctrl+C.
 
 Why a local server and not a file: a browser installed as a Flatpak or Snap may only open the one
 file it is handed, without the pages, styles and scripts next to it.
+
+## The language server
+
+`rite lsp` is the language server built into the `rite` binary, for editors that speak the
+Language Server Protocol (LSP). The editor starts it and talks to it on stdin and stdout; you don't
+run it yourself. The [VS Code extension](https://github.com/fakelozic/rite/tree/main/editors/vscode)
+starts it for `.rite` files.
+
+It gives:
+
+- **Errors as you type**: the same problems as `rite check`, each with its code, and the fix on a
+  second line (`fix: ...`). After a syntax error only that first error shows, until it is fixed.
+- **Hover**: what the name under the cursor is, written as rite: `let total: Int`,
+  `fn area(s: Shape) -> Float`.
+- **Go to definition**, also into a file the program `use`s.
+- **Outline**: the file's functions, structs (fields, methods), enums (variants) and constants.
+- **Completion**: the names you can write at the cursor (locals in scope, the file's functions,
+  constants, types and modules, built-ins and keywords). Not yet after `.`.
+
+It checks what is in the editor, saved or not: when `main.rite` does `use "./util.rite"` and
+`util.rite` is open with unsaved changes, `main.rite` is checked against those. A file with no
+path yet (an untitled tab) is checked on its own.
+
+It only checks: it never runs your program. Messages to the editor go to stdout and its own log
+lines to stderr. It ends when the editor asks it to (exit code 0) or when stdin closes.
+

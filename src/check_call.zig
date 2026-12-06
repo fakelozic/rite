@@ -7,7 +7,7 @@ const diag = @import("diag.zig");
 const loader = @import("loader.zig");
 const lexer = @import("lexer.zig");
 const stdlib = @import("stdlib.zig");
-const json = @import("lib/json.zig");
+const json = @import("lib/json_types.zig");
 const chk = @import("check.zig");
 
 const Id = T.Id;
@@ -345,12 +345,18 @@ pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id)
 }
 
 pub fn methodSig(c: *Checker, recv: Id, name: []const u8) ?MethodSig {
+    return methodSigIn(c.types, c.arena, recv, name);
+}
+
+/// The built-in method `name` of a value of type `recv`, if there is one. May add types to
+/// `types` (`Int?`, `List[Str]`); `arena` holds the parameter lists. Editors call it too.
+pub fn methodSigIn(types: *T.Table, arena: std.mem.Allocator, recv: Id, name: []const u8) ?MethodSig {
     const eq = std.mem.eql;
-    const ty = c.types.get(recv);
-    const opt_int = c.types.optional(T.int) catch return null;
+    const ty = types.get(recv);
+    const opt_int = types.optional(T.int) catch return null;
     switch (ty) {
         .str => {
-            const strs = c.types.list(T.str) catch return null;
+            const strs = types.list(T.str) catch return null;
             if (eq(u8, name, "len")) return .{ .builtin = .str_len, .params = &.{}, .ret = T.int };
             if (eq(u8, name, "upper_ascii")) return .{ .builtin = .str_upper, .params = &.{}, .ret = T.str };
             if (eq(u8, name, "lower_ascii")) return .{ .builtin = .str_lower, .params = &.{}, .ret = T.str };
@@ -363,11 +369,11 @@ pub fn methodSig(c: *Checker, recv: Id, name: []const u8) ?MethodSig {
             if (eq(u8, name, "lines")) return .{ .builtin = .str_lines, .params = &.{}, .ret = strs };
             if (eq(u8, name, "replace")) return .{ .builtin = .str_replace, .params = &.{ T.str, T.str }, .ret = T.str };
             if (eq(u8, name, "to_int")) return .{ .builtin = .str_to_int, .params = &.{}, .ret = opt_int };
-            if (eq(u8, name, "to_float")) return .{ .builtin = .str_to_float, .params = &.{}, .ret = c.types.optional(T.float) catch return null };
+            if (eq(u8, name, "to_float")) return .{ .builtin = .str_to_float, .params = &.{}, .ret = types.optional(T.float) catch return null };
         },
         .list => |el| {
-            const opt_el = c.types.optional(el) catch return null;
-            const p1 = c.arena.alloc(Id, 1) catch return null;
+            const opt_el = types.optional(el) catch return null;
+            const p1 = arena.alloc(Id, 1) catch return null;
             p1[0] = el;
             if (eq(u8, name, "len")) return .{ .builtin = .list_len, .params = &.{}, .ret = T.int };
             if (eq(u8, name, "push")) return .{ .builtin = .list_push, .params = p1, .ret = T.unit };
@@ -382,14 +388,14 @@ pub fn methodSig(c: *Checker, recv: Id, name: []const u8) ?MethodSig {
             if (eq(u8, name, "join") and el == T.str) return .{ .builtin = .list_join, .params = &.{T.str}, .ret = T.str };
         },
         .map => |m| {
-            const pk = c.arena.alloc(Id, 1) catch return null;
+            const pk = arena.alloc(Id, 1) catch return null;
             pk[0] = m.k;
             if (eq(u8, name, "len")) return .{ .builtin = .map_len, .params = &.{}, .ret = T.int };
-            if (eq(u8, name, "get")) return .{ .builtin = .map_get, .params = pk, .ret = c.types.optional(m.v) catch return null };
+            if (eq(u8, name, "get")) return .{ .builtin = .map_get, .params = pk, .ret = types.optional(m.v) catch return null };
             if (eq(u8, name, "has")) return .{ .builtin = .map_has, .params = pk, .ret = T.bool_ };
             if (eq(u8, name, "remove")) return .{ .builtin = .map_remove, .params = pk, .ret = T.unit };
-            if (eq(u8, name, "keys")) return .{ .builtin = .map_keys, .params = &.{}, .ret = c.types.list(m.k) catch return null };
-            if (eq(u8, name, "values")) return .{ .builtin = .map_values, .params = &.{}, .ret = c.types.list(m.v) catch return null };
+            if (eq(u8, name, "keys")) return .{ .builtin = .map_keys, .params = &.{}, .ret = types.list(m.k) catch return null };
+            if (eq(u8, name, "values")) return .{ .builtin = .map_values, .params = &.{}, .ret = types.list(m.v) catch return null };
         },
         else => {},
     }
