@@ -7,6 +7,8 @@
 #   5. with clone3 refused by seccomp (as in Docker), rite falls back to clone and still runs programs
 #   6. the compiled child code (spawn_child.zig `childMain`, which runs in rite's memory until
 #      execve) only makes system calls: no call to any function, no thread-local access
+#   7. rite started with SIGCHLD ignored (that survives execve): exit codes are still right, and
+#      a failing program never reads as success
 # Processes are only ever signalled by the PIDs this script recorded.
 set -u
 cd "$(dirname "$0")/.."
@@ -142,6 +144,24 @@ elif ! grep -q syscall <<<"$dis"; then bad "childMain has no syscall instruction
 elif grep -P '\tcall|%[fg]s:' <<<"$dis"; then bad "childMain calls a function or reads a thread-local (above)"
 elif grep -P '\tj[a-z]+\s' <<<"$dis" | grep -v '<lib.spawn_child.childMain+'; then bad "childMain jumps out of itself (above)"
 else ok; fi
+
+# 7. SIGCHLD ignored by whoever started rite: the kernel would reap the children itself
+cat > "$d/sigchld.rite" <<'EOF'
+use proc
+fn main()! {
+    let r = proc.exec(["sh", "-c", "echo hi; exit 3"])?
+    print("code {r.code} signal {r.signal} out {r.out.trim()}")
+    match proc.run(["false"]) {
+        ok(_) => print("false succeeded")
+        err(e) => print("false: {e.kind}")
+    }
+}
+EOF
+got=$(/usr/bin/python3 -I -c 'import os, signal, sys
+signal.signal(signal.SIGCHLD, signal.SIG_IGN)
+os.execv(sys.argv[1], sys.argv[1:])' "$rite" "$d/sigchld.rite" 2>&1); st=$?
+want=$'code 3 signal 0 out hi\nfalse: ErrorKind.failed'
+[[ $st == 0 && $got == "$want" ]] && ok || bad "SIGCHLD ignored: exit $st, got [$got]"
 
 echo "proc: $pass passed, $fail failed"
 ((fail == 0))

@@ -27,6 +27,15 @@ fn main()! {
         err(e) => print("{e.kind} | {e.message}")
     }
     print("{fs.exists(fs.join(d, "file/x"))?} {fs.exists(fs.join(d, "dangling"))?}")
+    # write: a folder on the way that can't be searched is plain "permission denied" (the
+    # "can't be opened for reading" advice is only for a folder without its read bit), and "/"
+    # is a folder
+    for p in [fs.join(d, "locked/inner/x"), "/"] {
+        match fs.write(p, "x") {
+            ok(_) => print("wrote?")
+            err(e) => print("{e.kind} | {e.message}")
+        }
+    }
     # walk fails, naming the folder it can't read
     match fs.walk(d) {
         ok(_) => print("walked?")

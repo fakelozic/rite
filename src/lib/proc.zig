@@ -147,6 +147,8 @@ fn finish(c: *Ctx, cmd: start.Cmd) RunError!Finished {
     const outcome = try spawn.run(c.it.tmp, spec);
     const d = switch (outcome) {
         .no_start => |why| return start.explain(c, cmd, spec, why),
+        // never read as exit code 0: a failed command must not pass as a success
+        .lost => |en| return c.fail(cx.kindOf(en), "it ran, but its exit status couldn't be read ({s}), so whether it worked is unknown", .{cx.reason(en)}),
         .done => |d| d,
     };
     errdefer {

@@ -47,6 +47,10 @@ fn done(o: spawn.Outcome) !spawn.Done {
             std.debug.print("didn't start: {s} {s}\n", .{ @tagName(w.step), @tagName(w.errno) });
             return error.NoStart;
         },
+        .lost => |en| {
+            std.debug.print("exit status lost: {s}\n", .{@tagName(en)});
+            return error.Lost;
+        },
     };
 }
 
@@ -71,7 +75,7 @@ test "spawn: output, exit code, signal" {
 
 fn expectNoStart(o: spawn.Outcome, step: spawn.Step, en: linux.E) !void {
     switch (o) {
-        .done => return error.Started,
+        .done, .lost => return error.Started,
         .no_start => |w| {
             try testing.expectEqual(step, w.step);
             try testing.expectEqual(en, w.errno);
@@ -306,6 +310,28 @@ test "spawn: no fd or zombie left behind, on every ending" {
     var info: linux.siginfo_t = undefined;
     const rc = linux.waitid(.ALL, 0, &info, linux.W.EXITED | linux.W.NOHANG, null);
     try testing.expectEqual(linux.E.CHILD, linux.errno(rc));
+}
+
+test "spawn: an exit status wait4 can't give is `lost`, never exit code 0" {
+    // the first start sets an ignored SIGCHLD back to the default (scripts/proc_test.sh checks
+    // that through rite); ignoring it afterwards makes the kernel reap the child itself
+    try bothPaths(sh("exit 0"), struct {
+        fn f(o: spawn.Outcome) !void {
+            try testing.expectEqual(@as(i64, 0), (try done(o)).code);
+        }
+    }.f);
+    const ign: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.IGN }, .mask = linux.sigemptyset(), .flags = 0 };
+    var old: linux.Sigaction = undefined;
+    _ = linux.sigaction(.CHLD, &ign, &old);
+    defer _ = linux.sigaction(.CHLD, &old, null);
+    try bothPaths(sh("echo hi; exit 3"), struct {
+        fn f(o: spawn.Outcome) !void {
+            switch (o) {
+                .lost => |en| try testing.expectEqual(linux.E.CHILD, en),
+                else => return error.NotLost,
+            }
+        }
+    }.f);
 }
 
 test "spawn: the child stays far inside its stack" {

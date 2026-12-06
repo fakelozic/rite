@@ -19,7 +19,10 @@
 //!   returned in the child (the calling thread waits for that), so an `execve` stuck on a hung
 //!   network file system isn't covered by the timeout. After the child ends, pipes still held open
 //!   by its own children get 1 s more; then rite stops reading and returns (they keep running).
-//! - The child is always reaped (`wait4`), on every path.
+//! - The child is always reaped (`wait4`), on every path. rite sets SIGCHLD back to its default
+//!   before the first start: a parent that ran rite with SIGCHLD ignored (that survives `execve`)
+//!   would make the kernel reap children itself, and their exit codes would be lost. If `wait4`
+//!   still can't give the status, `run` says so (`lost`); it is never read as exit code 0.
 //! - SIGINT, SIGTERM, SIGHUP and SIGQUIT that reach rite while a child runs are passed on to the
 //!   child's whole group (it isn't in the terminal's group, so Ctrl-C wouldn't reach it); rite then
 //!   ends from the same signal, as it would have anyway. A signal rite ignores (`nohup`) stays
@@ -67,6 +70,8 @@ pub const Step = enum { setup, dir, exec };
 pub const Outcome = union(enum) {
     done: Done,
     no_start: struct { step: Step, errno: E },
+    /// the program ran, but `wait4` couldn't give its exit status (the errno); its output is freed
+    lost: E,
 };
 
 /// The process group of the child running now (0: none), for the signal handler.
@@ -84,10 +89,18 @@ fn forward(sig: linux.SIG) callconv(.c) void {
     _ = linux.kill(linux.getpid(), sig);
 }
 
-/// Install `forward` for each signal whose action is still the default (once per process).
+/// Install `forward` for each signal whose action is still the default, and set an ignored
+/// SIGCHLD back to the default so `wait4` gets every exit status (once per process).
 fn setHandlers() void {
     if (handlers_set) return;
     handlers_set = true;
+    var chld: linux.Sigaction = undefined;
+    if (linux.errno(linux.sigaction(.CHLD, null, &chld)) == .SUCCESS and
+        (chld.handler.handler == linux.SIG.IGN or chld.flags & linux.SA.NOCLDWAIT != 0))
+    {
+        const dfl: linux.Sigaction = .{ .handler = .{ .handler = linux.SIG.DFL }, .mask = linux.sigemptyset(), .flags = 0 };
+        _ = linux.sigaction(.CHLD, &dfl, null);
+    }
     for (forwarded) |sig| {
         var old: linux.Sigaction = undefined;
         if (linux.errno(linux.sigaction(sig, null, &old)) != .SUCCESS) continue;
@@ -191,7 +204,14 @@ pub fn run(scratch: Allocator, spec: Spec) Allocator.Error!Outcome {
         _ = reap(pid);
         return e;
     };
-    const status = reap(pid);
+    const status = switch (reap(pid)) {
+        .ok => |st| st,
+        .err => |en| {
+            out.deinit(a);
+            err.deinit(a);
+            return .{ .lost = en };
+        },
+    };
     if (linux.W.IFSIGNALED(status)) {
         done.signal = @backingInt(linux.W.TERMSIG(status));
         done.code = 128 + done.signal;
@@ -227,13 +247,17 @@ fn readReport(fd: linux.fd_t) ?@FieldType(Outcome, "no_start") {
     }, .errno = en };
 }
 
-/// Wait for `pid` to end and return its status.
-fn reap(pid: linux.pid_t) u32 {
+/// Wait for `pid` to end and return its status, or the errno when there is none (ECHILD: someone
+/// else reaped it). Never a made-up status.
+fn reap(pid: linux.pid_t) union(enum) { ok: u32, err: E } {
     var status: i32 = 0;
     while (true) {
         const rc = linux.wait4(pid, &status, 0, null);
-        if (linux.errno(rc) == .INTR) continue;
-        return @bitCast(status);
+        switch (linux.errno(rc)) {
+            .SUCCESS => return .{ .ok = @bitCast(status) },
+            .INTR => continue,
+            else => |en| return .{ .err = en },
+        }
     }
 }
 

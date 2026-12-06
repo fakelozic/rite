@@ -6,7 +6,9 @@
 //! - The order: write, `fsync` the file, rename, `fsync` the folder. A reader (or a crash) sees
 //!   the old file or the new one, never half of one. Each sync must work: a failure before the
 //!   rename removes the temporary file and leaves the old file; a failure of the folder sync
-//!   after it is an error that says the new file is in place but may not survive a crash.
+//!   after it is an error that says the new file is in place but may not survive a crash. A
+//!   file system that has no sync for folders (`fsync` gives EINVAL) is not an error: nothing
+//!   failed, and no stronger promise is possible there.
 //!   A folder that can be written but not read (opened) is refused before anything is written:
 //!   its sync can't be done.
 //! - A file that is replaced keeps its permission bits; a symlink is followed, so the file it
@@ -57,6 +59,9 @@ fn resolveLinks(c: *Ctx, path: []const u8) SysError![]const u8 {
     }
 }
 
+/// faccessat2's AT_EACCESS: check with the effective ids, as `openat` does (std has no name for it)
+const at_eaccess: u32 = 0x200;
+
 threadlocal var tmp_counter: u32 = 0;
 
 /// A new file being written in folder `dfd`, renamed over `base` by `commit`.
@@ -76,6 +81,8 @@ fn begin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
     const target = try resolveLinks(c, path);
     const dir = fs.dirOf(target);
     const base = try c.z(std.fs.path.basenamePosix(target));
+    // only "/" (and "") has no last name: "/" is a folder
+    if (base.len == 0) return c.failErrno(if (target.len == 0) .NOENT else .ISDIR);
     const drc = linux.openat(AT_FDCWD, try c.z(dir), .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0);
     switch (linux.errno(drc)) {
         .SUCCESS => {},
@@ -86,7 +93,10 @@ fn begin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
         },
         .ACCES => {
             c.at = dir;
-            c.why = "the folder can't be opened for reading, and the write needs that to sync the folder after the rename";
+            // the special case only when the folder itself lacks the read bit; when a folder on the
+            // way can't be searched, plain "permission denied" at `dir` is the right advice
+            if (linux.errno(linux.faccessat(AT_FDCWD, try c.z(dir), linux.W_OK | linux.X_OK, at_eaccess)) == .SUCCESS)
+                c.why = "the folder can't be opened for reading, and the write needs that to sync the folder after the rename";
             return c.failErrno(.ACCES);
         },
         else => |en| {
@@ -98,7 +108,7 @@ fn begin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
     errdefer _ = linux.close(dfd);
     var keep = mode;
     var st: linux.Statx = undefined;
-    if (base.len > 0) switch (linux.errno(linux.statx(dfd, base, 0, .{ .TYPE = true, .MODE = true }, &st))) {
+    switch (linux.errno(linux.statx(dfd, base, 0, .{ .TYPE = true, .MODE = true }, &st))) {
         .SUCCESS => {
             if (fs.isDirMode(st.mode)) {
                 if (!std.mem.eql(u8, target, path)) c.at = target;
@@ -109,8 +119,7 @@ fn begin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
         // the target became a link loop after `resolveLinks`: never rename over it
         .LOOP => return c.failErrno(.LOOP),
         else => {},
-    };
-    if (base.len == 0) return c.failErrno(.NOENT);
+    }
     // "x/" names a folder, and the new file can't be one
     if (target[target.len - 1] == '/') return c.failErrno(.NOTDIR);
     var tries: u32 = 0;
@@ -168,7 +177,8 @@ fn commit(c: *Ctx, at: Atomic) SysError!void {
         return c.failErrno(en);
     }
     en = fsync(at.dfd);
-    if (en != .SUCCESS) {
+    // EINVAL (or EOPNOTSUPP): this file system can't sync a folder at all, so nothing failed
+    if (en != .SUCCESS and en != .INVAL and en != .OPNOTSUPP) {
         c.at = at.dir;
         c.why = try c.it.tmp.print("the new file is in place, but the folder couldn't be synced ({s}), so after a crash the old file may be back", .{cx.reason(en)});
         return c.failErrno(en);
