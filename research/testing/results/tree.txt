@@ -1,0 +1,72 @@
+kernel=7.3.7-300.fc45.x86_64 x86_64
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Thread(s) per core:                      2
+Core(s) per socket:                      6
+Socket(s):                               1
+MemTotal:       16185508 kB
+filesystem=btrfs cpu=2 page_bytes=4096 as_limit_bytes=1500000000
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+prototype_elf_bytes=17360
+tree trial=0 mode=off ms=350.494 rss_KiB=1968 test_runs=24320 checksum=2800946176
+tree trial=0 mode=coverage ms=344.482 rss_KiB=2072 test_runs=24320 checksum=2800946176
+tree trial=0 mode=fresh-full ms=1059.961 rss_KiB=2012 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=0 mode=schema-full ms=754.154 rss_KiB=2136 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=0 mode=schema-selected ms=23.799 rss_KiB=2032 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=0 mode=schema-selected-all ms=68.322 rss_KiB=1964 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=0 mode=patch-selected ms=27.329 rss_KiB=1964 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=1 mode=coverage ms=345.618 rss_KiB=2096 test_runs=24320 checksum=2800946176
+tree trial=1 mode=fresh-full ms=1052.433 rss_KiB=2012 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=1 mode=schema-full ms=752.849 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=1 mode=schema-selected ms=23.811 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=1 mode=schema-selected-all ms=65.524 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=1 mode=patch-selected ms=24.766 rss_KiB=1956 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=1 mode=off ms=343.352 rss_KiB=2096 test_runs=24320 checksum=2800946176
+tree trial=2 mode=fresh-full ms=1053.731 rss_KiB=2072 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=2 mode=schema-full ms=763.230 rss_KiB=2136 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=2 mode=schema-selected ms=26.373 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=2 mode=schema-selected-all ms=72.628 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=2 mode=patch-selected ms=27.972 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=2 mode=off ms=383.633 rss_KiB=1968 test_runs=24320 checksum=2800946176
+tree trial=2 mode=coverage ms=381.595 rss_KiB=1968 test_runs=24320 checksum=2800946176
+tree trial=3 mode=schema-full ms=780.952 rss_KiB=2072 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=3 mode=schema-selected ms=25.065 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=3 mode=schema-selected-all ms=68.338 rss_KiB=2032 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=3 mode=patch-selected ms=26.213 rss_KiB=2032 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=3 mode=off ms=359.691 rss_KiB=1956 test_runs=24320 checksum=2800946176
+tree trial=3 mode=coverage ms=362.088 rss_KiB=2032 test_runs=24320 checksum=2800946176
+tree trial=3 mode=fresh-full ms=1083.359 rss_KiB=2008 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=4 mode=schema-selected ms=26.314 rss_KiB=1956 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=4 mode=schema-selected-all ms=68.306 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=4 mode=patch-selected ms=26.224 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=4 mode=off ms=360.804 rss_KiB=2072 test_runs=24320 checksum=2800946176
+tree trial=4 mode=coverage ms=358.718 rss_KiB=2028 test_runs=24320 checksum=2800946176
+tree trial=4 mode=fresh-full ms=1094.405 rss_KiB=2024 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=4 mode=schema-full ms=777.261 rss_KiB=1956 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=5 mode=schema-selected-all ms=68.222 rss_KiB=2136 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=5 mode=patch-selected ms=26.121 rss_KiB=2032 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=5 mode=off ms=357.831 rss_KiB=2072 test_runs=24320 checksum=2800946176
+tree trial=5 mode=coverage ms=360.901 rss_KiB=1956 test_runs=24320 checksum=2800946176
+tree trial=5 mode=fresh-full ms=1076.831 rss_KiB=2012 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=5 mode=schema-full ms=777.701 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=5 mode=schema-selected ms=25.716 rss_KiB=1964 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=6 mode=patch-selected ms=27.254 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=6 mode=off ms=358.853 rss_KiB=1968 test_runs=24320 checksum=2800946176
+tree trial=6 mode=coverage ms=361.654 rss_KiB=1956 test_runs=24320 checksum=2800946176
+tree trial=6 mode=fresh-full ms=1086.766 rss_KiB=2012 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=6 mode=schema-full ms=782.591 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=6 mode=schema-selected ms=24.896 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=6 mode=schema-selected-all ms=68.463 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=7 mode=off ms=357.436 rss_KiB=2096 test_runs=24320 checksum=2800946176
+tree trial=7 mode=coverage ms=361.616 rss_KiB=2072 test_runs=24320 checksum=2800946176
+tree trial=7 mode=fresh-full ms=1084.349 rss_KiB=2012 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=7 mode=schema-full ms=779.178 rss_KiB=1968 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=56467 checksum=1974026663
+tree trial=7 mode=schema-selected ms=25.805 rss_KiB=2136 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree trial=7 mode=schema-selected-all ms=67.974 rss_KiB=2096 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=4750 checksum=1974026663
+tree trial=7 mode=patch-selected ms=26.033 rss_KiB=2028 mutants=1000 killed=787 survived=163 uncovered=50 test_runs=1602 checksum=1974026663
+tree summary mode=off median_ms=358.853 min_ms=343.352 max_ms=383.633 median_rss_KiB=2072
+tree summary mode=coverage median_ms=361.616 min_ms=345.618 max_ms=381.595 median_rss_KiB=2028
+tree summary mode=fresh-full median_ms=1083.359 min_ms=1052.433 max_ms=1094.405 median_rss_KiB=2012
+tree summary mode=schema-full median_ms=777.701 min_ms=752.849 max_ms=782.591 median_rss_KiB=1968
+tree summary mode=schema-selected median_ms=25.716 min_ms=23.811 max_ms=26.373 median_rss_KiB=2096
+tree summary mode=schema-selected-all median_ms=68.306 min_ms=65.524 max_ms=72.628 median_rss_KiB=2096
+tree summary mode=patch-selected median_ms=26.213 min_ms=24.766 max_ms=27.972 median_rss_KiB=1968

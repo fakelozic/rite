@@ -1,0 +1,18 @@
+kernel=7.3.7-300.fc45.x86_64 x86_64
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Thread(s) per core:                      2
+Core(s) per socket:                      6
+Socket(s):                               1
+MemTotal:       16185508 kB
+filesystem=btrfs cpu=2 page_bytes=4096 as_limit_bytes=1500000000
+python=3.13.12 mutmut=3.10.0 pytest=9.0.2 max_children=1
+mutmut trial=0 mode=fork ms=3539.017 rss_KiB=64336 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=0 mode=spawn ms=61720.634 rss_KiB=64272 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=1 mode=spawn ms=61448.850 rss_KiB=64372 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=1 mode=fork ms=3528.055 rss_KiB=64368 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=2 mode=fork ms=3506.283 rss_KiB=64312 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=2 mode=spawn ms=62284.522 rss_KiB=64172 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=3 mode=spawn ms=65240.507 rss_KiB=64040 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut trial=3 mode=fork ms=3659.038 rss_KiB=64268 loc=111 mutants=176 killed=135, no tests=11, survived=30, hash=6ac2194f0420ed89
+mutmut summary mode=spawn median_ms=62284.522 min_ms=61448.850 max_ms=65240.507 median_rss_KiB=64172
+mutmut summary mode=fork median_ms=3528.055 min_ms=3506.283 max_ms=3659.038 median_rss_KiB=64312
