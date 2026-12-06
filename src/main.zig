@@ -189,6 +189,7 @@ test {
     _ = @import("parser.zig");
     _ = @import("types.zig");
     _ = @import("check_test.zig");
+    _ = @import("interp_test.zig");
     _ = @import("value.zig");
     _ = @import("docs.zig");
 }

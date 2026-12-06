@@ -1,0 +1,8 @@
+# expect-exit: 2
+# A key that changes the list being sorted stops the program (a bug), not the interpreter.
+fn main() {
+    var xs = [3, 1, 2]
+    print("before")
+    xs.sort_by_key(|x| xs.pop() ?? 0)
+    print(xs)
+}

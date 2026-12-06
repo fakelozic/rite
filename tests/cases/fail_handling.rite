@@ -1,0 +1,42 @@
+# `??` and `match` catch the call they handle; `?` and `fail` inside closures,
+# `var self` methods (which still copy out when they fail) and `?? fail(...)` still work.
+struct Acc {
+    n: Int
+    fn add(var self, k: Int) -> Int! {
+        self.n += k
+        if self.n > 10 { fail("too big: {self.n}") }
+        return self.n
+    }
+}
+fn key(x: Int) -> Int! {
+    if x < 0 { fail("negative key {x}") }
+    return 0 - x
+}
+fn sorted(xs: List[Int]) -> List[Int]! {
+    var ys = xs
+    ys.sort_by_key(|x| key(x)?)
+    return ys
+}
+fn bad() -> Int! { fail("inner") }
+fn outer(x: Int) -> Int! { return x }
+fn wrap() -> Int! {
+    return outer(bad() ?? fail("replaced"))?
+}
+fn main()! {
+    var a = Acc { n: 0 }
+    print(a.add(4) ?? -1)
+    print(a.add(9) ?? -1)
+    print(a.n)
+    print(sorted([1, 3, 2]) ?? [])
+    print(sorted([1, -3, 2]) ?? [])
+    match sorted([5, -1]) {
+        ok(v) => print(v)
+        err(e) => print("err: {e.message}")
+    }
+    match wrap() {
+        ok(v) => print(v)
+        err(e) => print("err: {e.message}")
+    }
+    print(outer(7) ?? 0)
+    print(outer(outer(8)?) ?? 0)
+}

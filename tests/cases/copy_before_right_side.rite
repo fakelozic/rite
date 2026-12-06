@@ -1,0 +1,16 @@
+# Values are copies: a right side (or argument) that changes the left side (or receiver)
+# doesn't change what was already read.
+fn main() {
+    var xs = [1, 2]
+    print(xs == [1, (xs.pop() ?? 0)])
+    print(xs)
+    var ys = [1, 2]
+    print(ys + [ys.pop() ?? 0])
+    var zs = [1, 2]
+    print(zs.contains(zs.pop() ?? 0))
+    var ws = [7, 8]
+    print(ws != [7, (ws.pop() ?? 0)])
+    var m = {"a": 1}
+    var ks = ["a"]
+    print(m == {(ks.pop() ?? "b"): 1})
+}

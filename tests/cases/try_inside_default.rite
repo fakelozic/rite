@@ -1,0 +1,13 @@
+# expect-exit: 1
+# A `?` inside the left side of `??` hands the error up; the `??` doesn't swallow it.
+fn bad() -> Int! {
+    fail("inner")
+}
+fn outer(x: Int) -> Int! {
+    return x
+}
+fn main()! {
+    print("before")
+    print(outer(bad()?) ?? 42)
+    print("never")
+}

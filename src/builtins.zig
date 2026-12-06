@@ -7,7 +7,7 @@ const V = @import("value.zig");
 const I = @import("interp.zig");
 
 const Interp = I.Interp;
-const Error = I.Error;
+const Error = I.EvalError;
 const Value = V.Value;
 const Expr = ast.Expr;
 
@@ -48,10 +48,13 @@ pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr)
         .list_sort_by_key => {
             // each key is computed once, then a stable sort on the keys
             const cl = &args[0].kind.closure;
-            const p = try it.placePtr(recv_expr, false);
-            const pairs = try it.heap.alloc(Keyed, p.list.items.len);
+            // Find the list once (`rows[next()].sort_by_key(...)` calls `next()` once). Keep the
+            // list itself, not the place holding it: a key that grows the outer list moves the
+            // place, but never the list.
+            const list = (try it.placePtr(recv_expr, false)).list;
+            const pairs = try it.heap.alloc(Keyed, list.items.len);
             defer it.heap.free(pairs);
-            for (p.list.items, pairs) |v, *pr| pr.* = .{ .key = .unit, .val = v };
+            for (list.items, pairs) |v, *pr| pr.* = .{ .key = .unit, .val = v };
             for (pairs) |*pr| {
                 it.slots[cl.params[0].slot] = pr.val;
                 pr.key = try it.eval(cl.body);
@@ -59,9 +62,11 @@ pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr)
                     return it.panicAt(args[0].span, "sort_by_key() got a NaN key, which has no order", .{});
                 }
             }
+            if (list.items.len != pairs.len) {
+                return it.panicAt(e.span, "the list changed length (from {d} to {d}) while sort_by_key() computed its keys; compute the keys without changing the list", .{ pairs.len, list.items.len });
+            }
             std.mem.sort(Keyed, pairs, {}, keyedLess);
-            const q = try it.placePtr(recv_expr, false);
-            for (q.list.items, pairs) |*d, pr| d.* = pr.val;
+            for (list.items, pairs) |*d, pr| d.* = pr.val;
             return .unit;
         },
         .map_remove => {
@@ -72,7 +77,9 @@ pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr)
         },
         else => {},
     }
-    const recv = try it.eval(recv_expr);
+    // values are copies: an argument that changes the receiver (`xs.contains(xs.pop() ?? 0)`)
+    // must not change what the receiver already read
+    const recv = if (allPure(args)) try it.eval(recv_expr) else try it.evalStore(recv_expr);
     const a = it.a;
     switch (b) {
         .str_len => return .{ .int = @intCast(recv.str.len) },
@@ -185,8 +192,15 @@ fn parseInt(s: []const u8) Value {
     return .{ .int = n };
 }
 
+fn allPure(args: []*Expr) bool {
+    for (args) |x| if (!Interp.isPure(x)) return false;
+    return true;
+}
+
 pub fn slice(it: *Interp, e: *Expr, obj: *Expr, lo_e: ?*Expr, hi_e: ?*Expr) Error!Value {
-    const o = try it.eval(obj);
+    // a bound that changes the list (`xs[0..xs.pop() ?? 0]`) slices the list as it was read
+    const pure = (if (lo_e) |x| Interp.isPure(x) else true) and (if (hi_e) |x| Interp.isPure(x) else true);
+    const o = if (pure) try it.eval(obj) else try it.evalStore(obj);
     const len: i64 = switch (o) {
         .str => |s| @intCast(s.len),
         .list => |l| @intCast(l.items.len),
