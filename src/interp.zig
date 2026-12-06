@@ -517,9 +517,11 @@ pub const Interp = struct {
                 return .{ .struct_ = obj };
             },
             .closure => unreachable, // only inside sort_by_key, which evaluates the body itself
-            .fail => |msg| {
-                it.fail_msg = (try it.eval(msg)).str;
-                it.fail_kind = .other;
+            .fail => |fl| {
+                const msg = (try it.eval(fl.msg)).str;
+                const kind: stdlib.ErrorKind = if (fl.kind) |k| @enumFromInt((try it.eval(k)).enum_.tag) else .other;
+                it.fail_msg = msg;
+                it.fail_kind = kind;
                 it.fail_span = e.span;
                 it.fail_file = it.file;
                 it.fail_fn = if (it.stack.items.len > 0) it.stack.items[it.stack.items.len - 1].name else "";

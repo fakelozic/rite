@@ -18,7 +18,7 @@ Read this once and write rite.
 
 | Type | Literals | Notes |
 | --- | --- | --- |
-| `Int` | `42`, `-7`, `1_000`, `0xff` | 64-bit. Overflow stops the program. |
+| `Int` | `42`, `-7`, `1_000`, `0xff`, `0o755` | 64-bit. Overflow stops the program. |
 | `Float` | `3.14`, `1e9`, `2.0` | 64-bit. Never mixed with `Int`: convert with `Float(n)` or `Int(x)`. |
 | `Bool` | `true`, `false` | |
 | `Str` | `"hi {name}"`, `"a\nb"`, `"{{\"a\": 1}}"` | Immutable UTF-8. `{expr}` puts any value in. `{{` and `}}` (or `\{`) are literal braces. |
@@ -129,7 +129,9 @@ fn area(s: Shape) -> Float {
 
 `match` arms are `pattern => statement` or `pattern => { ... }`, one per line, no commas. A `match`
 covers every case or ends with `_ =>`. It works on enums, optionals (`some(v)`, `none`), results
-(`ok(v)`, `err(e)`), and `Int`/`Str` values (these need `_ =>`).
+(`ok(v)`, `err(e)`), and `Int`/`Str` values (these need `_ =>`). An enum variant may be written
+with its type in front, as it is built: `Shape.circle(r) =>`, `ErrorKind.not_found =>`,
+`fs.Kind.file =>`, `geo.Shape.empty =>`; the type must be the matched value's.
 
 ## Errors
 
@@ -160,20 +162,47 @@ Handle each one:
 `fail(...)` can also stand where a value is expected, as in `?? fail(...)` above. In `err(e)`, `e`
 is the error; `e.message` is its text and `e.kind` says what it is about. `?` is only for calls
 that can fail; for an optional use `??` or `if let`.
-An error that reaches the top of `main` prints `error: <message>` and the place, and exits with 1.
+An error that reaches the top of `main` prints `error[<kind>]: <message>` and the place, and exits
+with 1 (`--json` gives the kind as `"error_kind"`).
 
-`e.kind` is an `ErrorKind`, a built-in enum. The built-in modules set it; `fail(...)` gives `other`.
+`e.kind` is an `ErrorKind`, a built-in enum. The built-in modules set it; `fail(msg)` gives `other`
+and `fail(msg, kind)` the kind given. To add context to an error and keep its kind, pass `e.kind`
+on:
+
+```
+use fs
+
+fn load(path: Str) -> Str! {
+    match fs.read(path) {
+        ok(text) => return text
+        err(e) => fail("loading the settings: {e.message}", e.kind)
+    }
+}
+fn main()! {
+    match load("settings.txt") {
+        ok(text) => print(text)
+        err(e) => match e.kind {
+            ErrorKind.not_found => print("no settings yet")
+            _ => fail("{e.message}", e.kind)
+        }
+    }
+}
+```
 
 | Kind | The error is about |
 | --- | --- |
 | `not_found` | a file or folder that doesn't exist |
 | `permission` | something not allowed: file permissions, a read-only file system |
-| `exists` | something in the way: the path exists already, or a folder isn't empty |
+| `exists` | something in the way: the path exists already |
+| `not_empty` | a folder that isn't empty (`fs.remove`) |
 | `not_dir`, `is_dir` | a folder was expected, or a file was expected but it is a folder |
-| `invalid` | bad input: a file that isn't UTF-8 text, a path with a NUL byte |
+| `loop` | too many levels of symbolic links |
+| `busy` | the file is in use (a mount point, a running program) |
+| `no_space` | the disk is full, or the disk quota is used up |
+| `invalid` | bad input: a file that isn't UTF-8 text, a path with a NUL byte, a rename across file systems |
 | `failed`, `timeout` | a command that failed or took too long (with `proc`, coming next) |
-| `io` | the system failed: no space left, an I/O error, ... |
-| `other` | anything else, and every `fail(...)` |
+| `io` | the system failed: an I/O error, a file over `fs.read`'s 1 GiB, ... |
+| `other` | anything else, and `fail(msg)` without a kind |
 
 ```
 use fs
@@ -199,6 +228,7 @@ that led there (exit 2). Each has a safe form that never stops:
 | `s[a..b]` or `xs[a..b]` out of range, or cutting a character | check `len()` first |
 | Int overflow, division by zero | check the values first |
 | `Int(x)` with a Float that is NaN, infinite or too big | check the value first |
+| `fs.join(a, b)` with an absolute `b` | check `b.starts_with("/")` first |
 
 ## Modules
 
@@ -265,25 +295,31 @@ give `T!`, and their messages start with the call: `fs.read("notes.txt"): no suc
 
 | Function | Gives | Notes |
 | --- | --- | --- |
-| `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text |
+| `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text, `io` when it is over 1 GiB |
 | `lines(path)` | `List[Str]!` | the file's lines, like `s.lines()` |
-| `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, renamed over it), keeps its permissions, writes through a symlink |
+| `read_lossy(path)`, `lines_lossy(path)` | `Str!`, `List[Str]!` | the same, but bytes that aren't UTF-8 become U+FFFD (`�`): for logs and other text of unknown origin |
+| `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, synced to disk, renamed over it), keeps its permissions, writes through a symlink (a dangling one makes the file it points to) |
 | `append(path, text)` | nothing, `!` | adds at the end; makes the file if needed |
-| `exists(path)` | `Bool` | true when anything is there, a broken symlink too |
+| `exists(path)` | `Bool!` | true when anything is there, a broken symlink too; false only when nothing is: a folder that can't be searched is an error (`permission`), not false |
 | `info(path)` | `fs.Info!` | a symlink is reported as kind `link`, not followed |
-| `list(dir)` | `List[fs.Info]!` | the folder's entries, sorted by name |
-| `walk(dir)` | `List[fs.Info]!` | every entry below `dir`: each folder, then its contents, sorted by name; never enters a symlink |
+| `list(dir)` | `List[fs.Info]!` | the folder's entries, sorted by name (byte order: `"10" < "9" < "A" < "a"`) |
+| `walk(dir)` | `List[fs.Info]!` | every entry below `dir`: each folder, then its contents, sorted by name; never enters a symlink; fails naming a folder it can't read, or below 256 levels |
 | `mkdir(path)` | nothing, `!` | makes missing parents too; fine if the folder exists |
-| `remove(path)` | nothing, `!` | a file, a symlink or an empty folder |
-| `rename(from, to)` | nothing, `!` | replaces `to` if it is a file |
-| `copy(from, to)` | nothing, `!` | a file, with its permissions; replaces `to` in one step |
-| `join(a, b)` | `Str` | `a/b`; just `b` when it starts with `/` |
-| `base(p)`, `dir(p)`, `ext(p)` | `Str` | `"a/b.txt"` gives `"b.txt"`, `"a"`, `".txt"`; `dir("b.txt")` is `"."` |
+| `remove(path)` | nothing, `!` | a file, a symlink or an empty folder (else kind `not_empty`) |
+| `remove_tree(path)` | nothing, `!` | a folder and everything in it (or a file); fine if nothing is there; never follows a symlink, removes a link inside as a link; refuses `/`, a path ending in `.` or `..`, the home folder and a symlink given as `path` (kind `invalid`) |
+| `rename(from, to)` | nothing, `!` | `to` is the new path: replaces a file there, never moves into a folder (kind `is_dir`); across file systems it fails (`invalid`): use `copy` then `remove` |
+| `copy(from, to)` | nothing, `!` | a regular file (a symlink to one is followed), with its permissions, written like `write`; refuses a fifo or device (`invalid`), the same file (`invalid`), and a folder as `to` (`is_dir`) |
+| `chmod(path, mode)` | nothing, `!` | sets the permission bits, e.g. `fs.chmod(p, 0o755)`; follows a symlink |
+| `join(a, b)` | `Str` | `a/b` with one `/` between; an absolute `b` stops the program (a bug: Python would give `b`, Go `a/b`) |
+| `base(p)`, `dir(p)`, `ext(p)` | `Str` | `"a/b.txt"` gives `"b.txt"`, `"a"`, `".txt"`; `dir("b.txt")` is `"."`, `ext(".bashrc")` is `""` |
 | `cwd()` | `Str` | the working folder |
 
 `fs.Info` is a struct: `path: Str` (as given; `list` and `walk` join it to the folder), `name: Str`,
-`kind: fs.Kind`, `size: Int` (bytes), `mtime: Int` (Unix seconds) and `mode: Int` (the permission
-bits: 420 is `0o644`). `fs.Kind` is an enum: `file`, `dir`, `link`, `other`.
+`kind: fs.Kind`, `size: Int` (bytes), `mtime: Int` (Unix seconds), `mode: Int` (the permission
+bits: `0o644` is 420), `inode: Int` and `links: Int` (two paths with the same inode are one file;
+`links` counts its names) and `target: Str?` (where a symlink points, as written in the link;
+`none` for anything else). `fs.Kind` is an enum: `file`, `dir`, `link`, `other`. A name that isn't
+UTF-8 text makes `list` and `walk` fail (`invalid`), showing it with `\xff` escapes.
 
 ```
 use fs

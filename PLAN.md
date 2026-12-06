@@ -195,6 +195,41 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
     json.decode(s)?`): structs by field name, `T?` fields may be missing or null, extra keys ignored,
     List/Map/Int/Float/Bool/Str; a mismatch fails with kind `invalid` and the JSON path (`.items[3].size`).
     No annotation is a check error with the fix. `json.encode(v) -> Str` and `json.pretty(v) -> Str`.
+- **Changes from reading real implementations (2026-12-06, notes/research/proc-fs.md and
+  json-and-tasks.md, local):**
+  - **fs (L1b):** `write`/`copy` fsync the file and the directory, delete the temp file on any
+    error; `rename` never moves into a directory, and across filesystems fails `invalid` with the
+    fix "fs.copy + fs.remove"; `exists -> Bool!` (permission/loop are errors, not false); `join(a, b)`
+    with an absolute `b` fails; `copy` copies regular files only, refuses the same file and a
+    directory target; `walk` fails naming an unreadable directory, depth cap 256; new
+    `remove_tree(p)` (directory fds, never follows links, refuses `/` `.` `..` `$HOME` and a symlink
+    root, ok if missing); `chmod(p, mode)`; `read_lossy(p)` and `lines_lossy(p)` (bad bytes become
+    U+FFFD, for logs); `read` caps at 1 GiB (kind `io`); `fs.Info` gains `inode`, `links`, `target: Str?`;
+    `ErrorKind` gains `loop`, `busy`, `no_space`, `not_empty`. Skipped as rare: chown as root, xattrs,
+    mount boundaries.
+  - **proc (L2):** a builder instead of option combos: `proc.cmd(argv)` then `.dir(p)`,
+    `.timeout_ms(n)`, `.input(s)`, `.env(k, v)`, ending in `.run() -> Str!` / `.exec() -> proc.Result!`;
+    `proc.run(argv)` / `proc.exec(argv)` stay as shorthands; `run_line` drops one trailing newline and
+    fails on more than one line. PATH is searched in rite (empty/relative entries skipped; default
+    `/usr/local/bin:/usr/bin:/bin`); `dir` checked first and named; a missing `#!` interpreter is named;
+    ENOEXEC is `invalid` ("missing #! line?"), never retried through a shell. stdin is /dev/null
+    unless `.input`. stdout and stderr are read together (poll), capped at 16 MiB each (kill + `io`);
+    the `failed` message carries the last ~20 lines of stderr. `proc.Result {code signal out err}`.
+    Output is UTF-8 checked (`invalid` with the offset). Each child gets its own process group and
+    PDEATHSIG; the child resets signals and closes fds above 2; started with clone3 + pidfd and always
+    reaped. Timeout: TERM to the group, 2 s, KILL, then at most 1 s for the pipes to close.
+  - **json (L3):** strict RFC 8259 (no comments, trailing commas, NaN); one BOM skipped; lone
+    surrogates fail; depth 512; keys match exactly; unknown keys ignored; duplicate keys fail; `T?` is
+    `none` when missing or null, a required field missing or null fails; Int takes only integer syntax
+    that fits (no `1.0`, no `"1"`); Float rejects overflow; enums without payloads from their name;
+    first error only: `json: .items[3].size: expected Int, got string "12" (line 4, column 17)`.
+    Encode: declaration order, insertion order, `none` -> null, shortest round-trip floats, NaN/Inf
+    make `json.encode -> Str!` fail with the path; `pretty` indents by 2.
+  - **AI test:** the 15 real tasks in notes/research/json-and-tasks.md, in a throwaway `$W` with
+    `HOME=$W/home`, no network, bubblewrap; fixtures from a seed, hidden checks on a fresh fixture;
+    scored first-try pass, pass within 3 repair rounds, silent wrong output (worst, counted apart),
+    errors caught before running, runtime/memory, start-up; same prompt per language, fresh sessions,
+    >= 5 trials, 2 models, 8 dev + 7 held-out tasks.
 - **Effects, honest model:** `allow read|write|run|net` lines. Literal paths are checked statically;
   computed paths are checked at run time (`openat2` with `RESOLVE_BENEATH`). Landlock + seccomp are
   installed at start-up, before any thread exists, as the backstop. `allow run` implies the system
@@ -293,6 +328,19 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   and excludes the root, `list(".")` paths are bare names, a non-empty folder is kind `exists`,
   `cwd()` and `home()` panic when the system can't answer, `exit` has type `Never` (code after it
   is E131). Arguments after FILE go to `env.args()`; options only before FILE.
+- Built (2026-12-06): L1b (the fs list in §7) plus three fixes from the L1 trial: patterns may
+  name the type (`ErrorKind.not_found =>`, `fs.Kind.file =>`, `geo.Shape.circle(r) =>`; checked
+  against the matched value, E183); `fail(msg, kind)` (optional second argument, so
+  `fail("...: {e.message}", e.kind)` re-wraps and keeps the kind; E251 for a non-ErrorKind); the
+  plain report is `error[kind]: ...`. Choices left open by the list: `fs.join` with an absolute `b`
+  is a panic, not `Str!` (a bug, like an index out of range; a fallible `join` would put `?` on
+  every join); `exists` is false for ENOENT and ENOTDIR only; a non-empty folder is now
+  `not_empty`, a full disk `no_space`; a non-UTF-8 name makes `list`/`walk` fail `invalid` (shown
+  with `\xff`); writing through a dangling symlink makes its target; `remove_tree` has no depth
+  cap (fd-relative; the open-file limit is the bound), removes a plain file too, and also refuses
+  `""`; `copy` refuses fifos/devices via `O_NONBLOCK` + fstat; the folder fsync after a rename only
+  reports EIO; `0o755` literals were added for `fs.chmod`. Not tested: crash mid-write, a full
+  disk, a dir swapped for a symlink during `remove_tree` (the code opens with O_NOFOLLOW).
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

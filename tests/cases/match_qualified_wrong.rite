@@ -1,0 +1,25 @@
+# The type in front of a pattern must be the matched value's type; an optional's or a result's
+# patterns take no type at all.
+# expect-exit: 3
+# expect-code: E183
+enum Shape {
+    circle(r: Float)
+    empty
+}
+
+enum Color {
+    red
+}
+
+fn main() {
+    let s = Shape.empty
+    match s {
+        Color.red => print("red")
+        _ => print("other")
+    }
+    let o: Int? = none
+    match o {
+        Option.some(v) => print(v)
+        none => print("none")
+    }
+}

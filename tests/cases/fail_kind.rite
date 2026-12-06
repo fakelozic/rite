@@ -1,0 +1,30 @@
+# `fail(message, kind)` fails with a kind; re-wrapping an error with `e.kind` keeps it, and the
+# report at the top of main shows it: `error[not_found]: ...`.
+# expect-exit: 1
+# expect-err: error[not_found]: loading settings: fs.read(".zig-cache/rite-test/fail_kind/settings.txt"): no such file or directory
+# expect-json: "error_kind":"not_found"
+use fs
+
+fn port(s: Str) -> Int! {
+    let n = s.to_int() ?? fail("not a number: {s}", ErrorKind.invalid)
+    return n
+}
+
+fn load(p: Str) -> Str! {
+    match fs.read(p) {
+        ok(t) => return t
+        err(e) => fail("loading settings: {e.message}", e.kind)
+    }
+}
+
+fn main()! {
+    match port("x") {
+        ok(_) => print("?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match port("80") {
+        ok(n) => print(n)
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print(load(".zig-cache/rite-test/fail_kind/settings.txt")?)
+}

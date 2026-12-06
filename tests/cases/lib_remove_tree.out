@@ -1,0 +1,18 @@
+ErrorKind.invalid | fs.remove_tree("/"): refusing to remove the root folder
+ErrorKind.invalid | fs.remove_tree("//"): refusing to remove the root folder
+ErrorKind.invalid | fs.remove_tree("."): refusing to remove a path ending in `.`: name the folder itself
+ErrorKind.invalid | fs.remove_tree(".."): refusing to remove a path ending in `..`: name the folder itself
+ErrorKind.invalid | fs.remove_tree(".zig-cache/rite-test/lib_remove_tree/tree/.."): refusing to remove a path ending in `..`: name the folder itself
+ErrorKind.invalid | fs.remove_tree(".zig-cache/rite-test/lib_remove_tree/tree/."): refusing to remove a path ending in `.`: name the folder itself
+ErrorKind.invalid | fs.remove_tree(""): refusing to remove an empty path
+ErrorKind.invalid | fs.remove_tree(".zig-cache/rite-test/lib_remove_tree/home"): refusing to remove the home folder (".zig-cache/rite-test/lib_remove_tree/home")
+ErrorKind.invalid | fs.remove_tree(".zig-cache/rite-test/lib_remove_tree/home/"): refusing to remove the home folder (".zig-cache/rite-test/lib_remove_tree/home")
+ErrorKind.invalid | fs.remove_tree(".zig-cache/rite-test/lib_remove_tree/rootlink"): refusing to remove a symbolic link (and what it points to); `fs.remove` removes the link itself
+true
+ErrorKind.invalid | true
+removed .zig-cache/rite-test/lib_remove_tree/tree
+false
+true
+removed .zig-cache/rite-test/lib_remove_tree/tree
+removed .zig-cache/rite-test/lib_remove_tree/outside/keep.txt
+false

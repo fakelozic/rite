@@ -1,0 +1,25 @@
+ErrorKind.permission | fs.write(".zig-cache/rite-test/lib_fs_traps/ro/f.txt", "new"): permission denied (at ".zig-cache/rite-test/lib_fs_traps/ro")
+old ["f.txt"]
+ErrorKind.permission | fs.exists(".zig-cache/rite-test/lib_fs_traps/locked/inner/x"): permission denied
+false true
+ErrorKind.permission | fs.walk(".zig-cache/rite-test/lib_fs_traps"): permission denied (at ".zig-cache/rite-test/lib_fs_traps/locked")
+fs.Kind.link missing-target.txt made
+ErrorKind.invalid | fs.copy(".zig-cache/rite-test/lib_fs_traps/fifo", ".zig-cache/rite-test/lib_fs_traps/x"): ".zig-cache/rite-test/lib_fs_traps/fifo" isn't a regular file (a fifo, socket or device); fs.copy copies files only
+ErrorKind.invalid | fs.copy(".zig-cache/rite-test/lib_fs_traps/a.txt", ".zig-cache/rite-test/lib_fs_traps/a.txt"): the two paths are the same file, so copying would empty it
+ErrorKind.invalid | fs.copy(".zig-cache/rite-test/lib_fs_traps/a.txt", ".zig-cache/rite-test/lib_fs_traps/hard.txt"): the two paths are the same file, so copying would empty it
+ErrorKind.is_dir | fs.copy(".zig-cache/rite-test/lib_fs_traps/a.txt", ".zig-cache/rite-test/lib_fs_traps/sorted"): it is a folder; fs.copy doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))` (at ".zig-cache/rite-test/lib_fs_traps/sorted")
+data links=2 same inode=true target=none
+ErrorKind.is_dir | fs.rename(".zig-cache/rite-test/lib_fs_traps/a.txt", ".zig-cache/rite-test/lib_fs_traps/sorted"): it is a folder; fs.rename doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))` (at ".zig-cache/rite-test/lib_fs_traps/sorted")
+ErrorKind.invalid | fs.rename(".zig-cache/rite-test/lib_fs_traps/a.txt", "/proc/rite-test-a.txt"): the two paths are on different file systems, so the file can't just be renamed; use `fs.copy(from, to)` and then `fs.remove(from)`
+true
+ErrorKind.not_dir | fs.mkdir(".zig-cache/rite-test/lib_fs_traps/file/y"): a part of the path is not a folder
+["10", "9", "A", "a", "b"]
+ErrorKind.invalid | fs.list(".zig-cache/rite-test/lib_fs_traps/odd"): the name "\xff" in ".zig-cache/rite-test/lib_fs_traps/odd" isn't UTF-8 text, and rite's paths are text; rename it, e.g. with `mv`
+13
+["ab�c", "line2"]
+ErrorKind.io | fs.read(".zig-cache/rite-test/lib_fs_traps/big.bin"): the file is bigger than 1 GiB, the most `fs.read` reads at once
+ErrorKind.io | fs.lines_lossy(".zig-cache/rite-test/lib_fs_traps/big.bin"): the file is bigger than 1 GiB, the most `fs.lines_lossy` reads at once
+true
+ErrorKind.invalid | fs.chmod(".zig-cache/rite-test/lib_fs_traps/file", 0o10000): a mode is 0 to 0o7777, e.g. `0o644` or `0o755`
+ErrorKind.not_found | fs.chmod(".zig-cache/rite-test/lib_fs_traps/nope", 0o644): no such file or directory
+false

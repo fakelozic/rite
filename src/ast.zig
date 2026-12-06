@@ -116,8 +116,8 @@ pub const Expr = struct {
         /// `Point { ... }`, or `util.Point { ... }` with `module` set
         struct_lit: struct { name: []const u8, fields: []FieldInit, module: ?[]const u8 = null, module_span: Span = .{ .start = 0, .end = 0 } },
         closure: struct { params: []Param, body: *Expr },
-        /// `fail("...")`: never produces a value
-        fail: *Expr,
+        /// `fail("...")` or `fail("...", kind)`: never produces a value
+        fail: struct { msg: *Expr, kind: ?*Expr },
     };
 };
 
@@ -168,8 +168,9 @@ pub const Pattern = struct {
     span: Span,
     kind: union(enum) {
         wildcard,
-        /// `circle(r)`, `empty`, `some(v)`, `ok(v)`, `err(e)`
-        variant: struct { name: []const u8, binds: []Param },
+        /// `circle(r)`, `empty`, `some(v)`, `ok(v)`, `err(e)`; `qual` is the type written in
+        /// front (`Shape.circle(r)`, `fs.Kind.file`), checked against the matched value's type
+        variant: struct { name: []const u8, binds: []Param, qual: ?*TypeExpr = null },
         none_,
         int: i64,
         string: []const u8,

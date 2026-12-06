@@ -1,0 +1,42 @@
+# fs.remove_tree removes a folder and everything in it, never following a symlink: a link inside
+# is removed as a link and what it points to stays. It refuses `/`, `.`, `..`, a path ending in
+# them, the home folder ($HOME, faked here) and a symlink given as the root. Nothing there is fine.
+# setup: d=.zig-cache/rite-test/lib_remove_tree && rm -rf $d && mkdir -p $d/home $d/outside $d/tree/a/b && touch $d/outside/keep.txt $d/tree/a/b/f.txt $d/tree/top.txt && ln -s ../../outside $d/tree/a/out && ln -s ../outside/keep.txt $d/tree/k && ln -s outside $d/rootlink && cd $d/tree && mkdir -p $(printf 'level-%03d-padding/' $(seq 1 300))
+# env: HOME=.zig-cache/rite-test/lib_remove_tree/home
+use fs
+
+fn try_remove(p: Str) {
+    match fs.remove_tree(p) {
+        ok(_) => print("removed {p}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_remove_tree"
+    try_remove("/")
+    try_remove("//")
+    try_remove(".")
+    try_remove("..")
+    try_remove(fs.join(d, "tree/.."))
+    try_remove(fs.join(d, "tree/."))
+    try_remove("")
+    try_remove(fs.join(d, "home"))             # $HOME
+    try_remove(fs.join(d, "home/"))
+    try_remove(fs.join(d, "rootlink"))         # a symlink to a folder: refused, target kept
+    print(fs.exists(fs.join(d, "outside/keep.txt"))?)
+    # 300 levels below tree/, over 4096 bytes of path (walk stops at 256 levels; remove_tree has no
+    # such limit, and works relative to each folder, so the long path doesn't matter)
+    match fs.walk(fs.join(d, "tree")) {
+        ok(_) => print("walked?")
+        err(e) => print("{e.kind} | {e.message.contains("more than 256 levels deep")}")
+    }
+    try_remove(fs.join(d, "tree"))             # holds links to outside/: they go, outside stays
+    print(fs.exists(fs.join(d, "tree"))?)
+    print(fs.exists(fs.join(d, "outside/keep.txt"))?)
+    try_remove(fs.join(d, "tree"))             # nothing there any more: fine
+    try_remove(fs.join(d, "outside/keep.txt"))  # a file is removed too
+    fs.remove(fs.join(d, "rootlink"))?
+    fs.remove_tree(d)?
+    print(fs.exists(d)?)
+}

@@ -1,0 +1,10 @@
+# The second argument of `fail` is an ErrorKind.
+# expect-exit: 3
+# expect-code: E251
+fn f() -> Int! {
+    fail("bad", "not_found")
+}
+
+fn main() {
+    print(f() ?? 0)
+}

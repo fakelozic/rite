@@ -788,6 +788,27 @@ pub const Parser = struct {
                 _ = p.advance();
                 var binds: std.ArrayList(ast.Param) = .empty;
                 var end = span(t);
+                // `Shape.circle(r)`, `ErrorKind.not_found`, `fs.Kind.file`: the type in front is
+                // optional (the checker makes sure it is the matched value's type)
+                var name_tok = t;
+                var qual: ?*ast.TypeExpr = null;
+                if (p.peek() == .dot) {
+                    var parts: [3]Token = .{ t, undefined, undefined };
+                    var n: usize = 1;
+                    while (p.peek() == .dot) {
+                        _ = p.advance();
+                        const part = try p.expectIdent("a variant name after `.`");
+                        if (n == parts.len) return p.fail("E021", span(t).to(span(part)), p.diags.fmtHint("write the variant's name alone: `{s} =>`", .{p.text(part)}), "a pattern is a variant, `Type.variant` or `module.Type.variant`", .{});
+                        parts[n] = part;
+                        n += 1;
+                    }
+                    name_tok = parts[n - 1];
+                    end = span(name_tok);
+                    qual = try p.create(ast.TypeExpr, if (n == 2)
+                        .{ .span = span(t), .kind = .{ .name = p.text(t) } }
+                    else
+                        .{ .span = span(t).to(span(parts[1])), .kind = .{ .qualified = .{ .module = p.text(t), .module_span = span(t), .name = p.text(parts[1]), .name_span = span(parts[1]) } } });
+                }
                 if (p.eat(.l_paren)) {
                     while (p.peek() != .r_paren) {
                         const b = if (p.peek() == .underscore) p.advance() else try p.expectIdent("a name to bind");
@@ -796,7 +817,7 @@ pub const Parser = struct {
                     }
                     end = span(try p.expect(.r_paren, "after the pattern's names"));
                 }
-                return .{ .span = span(t).to(end), .kind = .{ .variant = .{ .name = p.text(t), .binds = try binds.toOwnedSlice(p.arena) } } };
+                return .{ .span = span(t).to(end), .kind = .{ .variant = .{ .name = p.text(name_tok), .binds = try binds.toOwnedSlice(p.arena), .qual = qual } } };
             },
             else => return p.fail("E021", span(t), "patterns are a variant like `circle(r)`, `some(v)`, `none`, a number, a string, or `_`", "expected a pattern, found {s}", .{describe(t.tag)}),
         }
@@ -1010,8 +1031,9 @@ pub const Parser = struct {
         switch (t.tag) {
             .int => {
                 _ = p.advance();
-                const v = std.fmt.parseInt(i64, p.text(t), 0) catch {
-                    return p.fail("E025", span(t), "use a Float (e.g. `1e20`), which keeps about 16 digits", "this number doesn't fit in a 64-bit Int", .{});
+                const v = std.fmt.parseInt(i64, p.text(t), 0) catch |err| switch (err) {
+                    error.Overflow => return p.fail("E025", span(t), "use a Float (e.g. `1e20`), which keeps about 16 digits", "this number doesn't fit in a 64-bit Int", .{}),
+                    error.InvalidCharacter => return p.fail("E025", span(t), "write digits like `42`, `1_000`, `0xff` or `0o755` (octal digits are 0 to 7)", "this isn't a valid number", .{}),
                 };
                 return p.newExpr(span(t), .{ .int = v });
             },
@@ -1025,7 +1047,7 @@ pub const Parser = struct {
                     buf[n] = c;
                     n += 1;
                 }
-                const v = std.fmt.parseFloat(f64, buf[0..n]) catch return p.fail("E025", span(t), "write digits like `42`, `1_000`, `0xff`, `3.14` or `1e9`", "this isn't a valid number", .{});
+                const v = std.fmt.parseFloat(f64, buf[0..n]) catch return p.fail("E025", span(t), "write digits like `42`, `1_000`, `0xff`, `0o755`, `3.14` or `1e9`", "this isn't a valid number", .{});
                 return p.newExpr(span(t), .{ .float = v });
             },
             .string => {
@@ -1050,8 +1072,13 @@ pub const Parser = struct {
                 if (std.mem.eql(u8, name, "fail") and p.peek() == .l_paren) {
                     _ = p.advance();
                     const msg = try p.parseExpr();
+                    var kind: ?*Expr = null;
+                    if (p.eat(.comma) and p.peek() != .r_paren) {
+                        kind = try p.parseExpr();
+                        _ = p.eat(.comma);
+                    }
                     const close = try p.expect(.r_paren, "to close `fail(...)`");
-                    return p.newExpr(span(t).to(span(close)), .{ .fail = msg });
+                    return p.newExpr(span(t).to(span(close)), .{ .fail = .{ .msg = msg, .kind = kind } });
                 }
                 if (std.mem.eql(u8, name, "null") or std.mem.eql(u8, name, "nil") or std.mem.eql(u8, name, "None")) {
                     return p.fail("E026", span(t), "write `none`", "rite's empty value is `none`", .{});

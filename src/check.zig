@@ -1059,6 +1059,12 @@ pub const Checker = struct {
                     switch (arm.pattern.kind) {
                         .wildcard => wildcard = true,
                         .variant => |v| {
+                            if (v.qual) |q| if (!c.patternQual(q, st, v.name)) {
+                                for (v.binds) |*b| b.slot = c.declare(b.name, b.span, T.invalid, .bind);
+                                c.checkBlockNoScope(arm.body);
+                                c.popScope();
+                                continue;
+                            };
                             const idx = variantIndex(info, v.name);
                             if (idx) |vi| {
                                 arm.pattern.index = vi;
@@ -1103,6 +1109,7 @@ pub const Checker = struct {
                             got_b = true;
                         } else c.err("E183", arm.pattern.span, "use `err(e)`", "a call that can fail has `ok(v)` and `err(e)`, not `none`", .{}),
                         .variant => |v| {
+                            if (v.qual) |q| _ = c.patternQual(q, st, v.name);
                             const a_name: []const u8 = if (is_opt) "some" else "ok";
                             const b_name: []const u8 = if (is_opt) "none" else "err";
                             if (std.mem.eql(u8, v.name, a_name)) {
@@ -1163,6 +1170,20 @@ pub const Checker = struct {
             c.err("E186", arms[i + 1].pattern.span, "move `_ =>` to the end", "arms after `_` can never match", .{});
             break;
         };
+    }
+
+    /// `Shape.circle(r) =>`: the type written in front of a variant must be the matched value's.
+    /// Gives false (after reporting it) when it isn't.
+    fn patternQual(c: *Checker, q: *ast.TypeExpr, st: Id, name: []const u8) bool {
+        if (c.types.get(st) != .enum_) {
+            c.err("E183", q.span, c.hint("write `{s}` without the type in front", .{name}), "`{s}` patterns are written without a type in front", .{c.tname(st)});
+            return false;
+        }
+        const qt = c.resolveType(q);
+        if (qt == st or qt == T.invalid) return true; // an unknown type is reported already
+        const info = c.types.enums.items[c.types.get(st).enum_];
+        c.err("E183", q.span, c.oneOf("variants", variantNames(c, info)), "this pattern is for a `{s}`, but the value is a `{s}`", .{ c.tname(qt), c.tname(st) });
+        return false;
     }
 
     fn variantShape(c: *Checker, v: T.VariantInfo) []const u8 {
@@ -1531,9 +1552,14 @@ pub const Checker = struct {
                 c.err("E250", e.span, "a closure is only allowed as the argument of `sort_by_key`, e.g. `xs.sort_by_key(|x| x.size)`", "a closure can't be used here", .{});
                 return T.invalid;
             },
-            .fail => |msg| {
+            .fail => |fl| {
+                const msg = fl.msg;
                 const t = c.checkExpr(msg, T.str);
                 if (t != T.str and t != T.invalid) c.err("E251", msg.span, "pass a message: `fail(\"...\")`", "`fail` takes a Str, not `{s}`", .{c.tname(t)});
+                if (fl.kind) |k| {
+                    const kt = c.checkExpr(k, c.lib.error_kind);
+                    if (kt != c.lib.error_kind and kt != T.invalid and kt != T.never) c.err("E251", k.span, "pass an `ErrorKind`, e.g. `fail(\"...\", ErrorKind.not_found)` or `e.kind`", "the second argument of `fail` is an `ErrorKind`, not `{s}`", .{c.tname(kt)});
+                }
                 const f = c.cur;
                 if (f == null or !f.?.fallible) {
                     const fname = if (f) |x| x.decl.name else "this";
@@ -2239,7 +2265,16 @@ fn libAlias(m: stdlib.Module, name: []const u8) ?[]const u8 {
         .{ .fs, "basename", "use `fs.base(path)`" },
         .{ .fs, "dirname", "use `fs.dir(path)`" },
         .{ .fs, "getcwd", "use `fs.cwd()`" },
-        .{ .fs, "move", "use `fs.rename(from, to)?`" },
+        .{ .fs, "move", "use `fs.rename(from, to)?` (`to` is the new path); across file systems `fs.copy` then `fs.remove`" },
+        .{ .fs, "rmtree", "use `fs.remove_tree(path)?`" },
+        .{ .fs, "remove_all", "use `fs.remove_tree(path)?`" },
+        .{ .fs, "remove_dir_all", "use `fs.remove_tree(path)?`" },
+        .{ .fs, "lstat", "use `fs.info(path)?` (it never follows a symlink)" },
+        .{ .fs, "readlink", "use `fs.info(path)?.target` (a `Str?`)" },
+        .{ .fs, "is_file", "use `fs.info(path)?.kind == fs.Kind.file`" },
+        .{ .fs, "is_dir", "use `fs.info(path)?.kind == fs.Kind.dir`" },
+        .{ .fs, "isfile", "use `fs.info(path)?.kind == fs.Kind.file`" },
+        .{ .fs, "isdir", "use `fs.info(path)?.kind == fs.Kind.dir`" },
         .{ .env, "argv", "use `env.args()` (the arguments after the script)" },
         .{ .env, "getenv", "use `env.get(name)` (a `Str?`)" },
         .{ .env, "environ", "use `env.get(name)` (a `Str?`)" },

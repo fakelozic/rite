@@ -1,0 +1,10 @@
+# fs.join with an absolute second part is a bug (Python would give "/b", Go "a/b"): it stops the
+# program, and the message says how to check first.
+# expect-exit: 2
+# expect-err: panic: fs.join("logs", "/etc/passwd"): the second part is an absolute path
+use fs
+
+fn main() {
+    print(fs.join("logs", "today.txt"))
+    print(fs.join("logs", "/etc/passwd"))
+}

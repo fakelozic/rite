@@ -36,6 +36,9 @@ running.
 | `os.environ.get("K")` | `env.get("K")` (a `Str?`) |
 | `Path.home()` | `env.home()` |
 | `except FileNotFoundError:` | `err(e) => if e.kind == ErrorKind.not_found { ... }` |
+| `raise FileNotFoundError("no config")` | `fail("no config", ErrorKind.not_found)` |
+| `raise RuntimeError(f"loading: {e}") from e` | `fail("loading: {e.message}", e.kind)` (keeps the kind) |
+| `0o755` | `0o755` (also `0xff`) |
 
 ## A small program in both
 
@@ -104,17 +107,21 @@ exception class to remember.
 | --- | --- |
 | `open(p).read()`, `Path(p).read_text()` | `fs.read(p)?` |
 | `open(p).read().splitlines()` | `fs.lines(p)?` |
+| `open(p, errors="replace").read()` | `fs.read_lossy(p)?` (also `fs.lines_lossy(p)?`) |
 | `open(p, "w").write(s)` | `fs.write(p, s)?` |
 | `open(p, "a").write(s)` | `fs.append(p, s)?` |
-| `os.path.exists(p)` | `fs.exists(p)` |
-| `os.stat(p)` | `fs.info(p)?` (`size`, `mtime`, `mode`, `kind`) |
+| `os.path.exists(p)` | `fs.exists(p)?` (an unreadable folder is an error, not `False`) |
+| `os.stat(p)`, `os.lstat(p)` | `fs.info(p)?` (`size`, `mtime`, `mode`, `kind`, `inode`, `links`, `target`) |
 | `os.listdir(d)`, `Path(d).iterdir()` | `fs.list(d)?` |
 | `os.walk(d)`, `Path(d).rglob("*")` | `fs.walk(d)?` |
 | `os.makedirs(p, exist_ok=True)` | `fs.mkdir(p)?` |
 | `os.remove(p)`, `os.rmdir(p)` | `fs.remove(p)?` |
-| `os.replace(a, b)` | `fs.rename(a, b)?` |
-| `shutil.copy(a, b)` | `fs.copy(a, b)?` |
-| `os.path.join(a, b)` | `fs.join(a, b)` |
+| `shutil.rmtree(p, ignore_errors=False)` | `fs.remove_tree(p)?` (fine if missing) |
+| `os.replace(a, b)` | `fs.rename(a, b)?` (never into a folder) |
+| `shutil.move(a, b)` across disks | `fs.copy(a, b)?` then `fs.remove(a)?` |
+| `shutil.copy(a, b)` | `fs.copy(a, b)?` (`b` is the new file's path, not a folder) |
+| `os.chmod(p, 0o755)` | `fs.chmod(p, 0o755)?` |
+| `os.path.join(a, b)` | `fs.join(a, b)` (an absolute `b` is a bug, not a reset) |
 | `Path(p).name`, `Path(p).parent`, `Path(p).suffix` | `fs.base(p)`, `fs.dir(p)`, `fs.ext(p)` |
 | `os.getcwd()` | `fs.cwd()` |
 | `hashlib.sha256(s.encode()).hexdigest()` | `hash.sha256(s)` |
@@ -131,7 +138,7 @@ fn main()! {
     match fs.read("rite-demo/missing.txt") {
         ok(text) => print(text)
         err(e) => match e.kind {
-            not_found => print("no such file, as expected")
+            ErrorKind.not_found => print("no such file, as expected")
             _ => print("can't read it: {e.message}")
         }
     }
@@ -143,8 +150,19 @@ fn main()! {
 Where Python surprises, rite doesn't:
 
 - **Half-written files.** `open(p, "w")` empties the file first, so a crash or a full disk leaves it
-  cut short. `fs.write` writes a new file next to it and renames it over the old one: a reader sees
-  the old file or the new one. It also keeps the old file's permissions.
+  cut short. `fs.write` writes a new file next to it, syncs it to disk and renames it over the old
+  one: a reader, or the disk after a crash, has the old file or the new one. It also keeps the old
+  file's permissions.
+- **Calls that change meaning.** `shutil.move(a, b)` and `shutil.copy(a, b)` put `a` *into* `b` when
+  `b` is a folder, and `move` silently copies across disks. `fs.rename` and `fs.copy` always take
+  the new path, fail (`is_dir`) when it is a folder, and `rename` fails across disks with the fix.
+- **A quiet `False`.** `os.path.exists` says `False` when it can't look (a folder without
+  permission). `fs.exists` fails with kind `permission` instead.
+- **`os.path.join("logs", "/etc/x")` is `"/etc/x"`.** The first part is silently dropped. In rite an
+  absolute second part stops the program (`fs.join`).
+- **Deleting too much.** `shutil.rmtree` removes whatever it is given, the home folder included.
+  `fs.remove_tree` refuses `/`, `.`, `..`, the home folder and a symlink, and never follows a link
+  inside.
 - **Random order.** `os.listdir` and `os.walk` give entries in whatever order the disk has.
   `fs.list` and `fs.walk` sort by name, so the same folder always gives the same output.
 - **Swallowed errors.** `os.walk` skips folders it can't read unless you pass `onerror`. `fs.walk`
@@ -154,7 +172,9 @@ Where Python surprises, rite doesn't:
 - **Edge cases of paths.** `os.path.basename("a/b/")` is `""` and `os.path.dirname("x")` is `""`.
   In rite `fs.base("a/b/")` is `"b"` and `fs.dir("x")` is `"."`.
 - **Text that isn't text.** `open(p).read()` decodes with the locale's encoding. `fs.read` reads
-  UTF-8 and fails with kind `invalid` (and the byte offset) when the file isn't.
+  UTF-8 and fails with kind `invalid` (and the byte offset) when the file isn't; `fs.read_lossy`
+  turns the bad bytes into `�` when you want the text anyway. A file over 1 GiB fails (kind `io`)
+  instead of filling memory.
 
 ## Python bugs rite refuses
 

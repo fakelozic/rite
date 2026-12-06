@@ -1,0 +1,106 @@
+# The file traps from notes/research/proc-fs.md that fit fs: a failed write leaves the old file
+# and no temporary one; exists, walk, copy, rename, mkdir, list and read on awkward inputs; the
+# lossy readers; the 1 GiB cap (a sparse file); chmod; fs.Info's inode, links and target.
+# needs-nonroot
+# setup: d=.zig-cache/rite-test/lib_fs_traps && { chmod -R u+rwx $d 2>/dev/null; rm -rf $d; } && mkdir -p $d/ro $d/locked/inner $d/sorted $d/odd && printf old > $d/ro/f.txt && chmod 555 $d/ro && touch $d/locked/inner/x && chmod 000 $d/locked && mkfifo $d/fifo && printf data > $d/a.txt && ln $d/a.txt $d/hard.txt && ln -s missing-target.txt $d/dangling && touch $d/sorted/b $d/sorted/A $d/sorted/a $d/sorted/10 $d/sorted/9 && printf 'ab\377c\nline2\n' > $d/bad.txt && truncate -s 2G $d/big.bin && touch $d/odd/$'\xff' && printf x > $d/file
+use fs
+
+fn names(d: Str) -> List[Str]! {
+    var out: List[Str] = []
+    for x in fs.list(d)? {
+        out.push(x.name)
+    }
+    return out
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_fs_traps"
+    # a write that fails (a 555 folder) keeps the old file and leaves no temporary file
+    match fs.write(fs.join(d, "ro/f.txt"), "new") {
+        ok(_) => print("wrote?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print("{fs.read(fs.join(d, "ro/f.txt"))?} {names(fs.join(d, "ro"))?}")
+    # exists: a folder that can't be searched is an error, not false
+    match fs.exists(fs.join(d, "locked/inner/x")) {
+        ok(b) => print("exists? {b}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print("{fs.exists(fs.join(d, "file/x"))?} {fs.exists(fs.join(d, "dangling"))?}")
+    # walk fails, naming the folder it can't read
+    match fs.walk(d) {
+        ok(_) => print("walked?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # writing through a dangling symlink makes the file it points to
+    fs.write(fs.join(d, "dangling"), "made")?
+    let li = fs.info(fs.join(d, "dangling"))?
+    print("{li.kind} {li.target ?? "-"} {fs.read(fs.join(d, "missing-target.txt"))?}")
+    # copy: regular files only (a fifo doesn't block), never onto itself, never into a folder
+    match fs.copy(fs.join(d, "fifo"), fs.join(d, "x")) {
+        ok(_) => print("copied?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.copy(fs.join(d, "a.txt"), fs.join(d, "a.txt")) {
+        ok(_) => print("copied?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.copy(fs.join(d, "a.txt"), fs.join(d, "hard.txt")) {
+        ok(_) => print("copied?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.copy(fs.join(d, "a.txt"), fs.join(d, "sorted")) {
+        ok(_) => print("copied?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    let ai = fs.info(fs.join(d, "a.txt"))?
+    print("{fs.read(fs.join(d, "a.txt"))?} links={ai.links} same inode={ai.inode == fs.info(fs.join(d, "hard.txt"))?.inode} target={ai.target ?? "none"}")
+    # rename: never into a folder; across file systems the fix says what to do
+    match fs.rename(fs.join(d, "a.txt"), fs.join(d, "sorted")) {
+        ok(_) => print("renamed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.rename(fs.join(d, "a.txt"), "/proc/rite-test-a.txt") {
+        ok(_) => print("renamed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print(fs.exists(fs.join(d, "a.txt"))?)
+    match fs.mkdir(fs.join(d, "file/y")) {
+        ok(_) => print("made?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # list: byte order; a name that isn't UTF-8 fails and is shown escaped
+    print(names(fs.join(d, "sorted"))?)
+    match fs.list(fs.join(d, "odd")) {
+        ok(_) => print("listed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # the lossy readers turn bad bytes into U+FFFD
+    print(fs.read_lossy(fs.join(d, "bad.txt"))?.len())
+    print(fs.lines_lossy(fs.join(d, "bad.txt"))?)
+    # a 2 GiB (sparse) file is over the 1 GiB cap
+    match fs.read(fs.join(d, "big.bin")) {
+        ok(_) => print("read?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.lines_lossy(fs.join(d, "big.bin")) {
+        ok(_) => print("read?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # chmod
+    fs.chmod(fs.join(d, "file"), 0o600)?
+    print(fs.info(fs.join(d, "file"))?.mode == 0o600)
+    match fs.chmod(fs.join(d, "file"), 0o10000) {
+        ok(_) => print("changed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.chmod(fs.join(d, "nope"), 0o644) {
+        ok(_) => print("changed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # clean up: give the folders their permissions back, then remove everything
+    fs.chmod(fs.join(d, "ro"), 0o755)?
+    fs.chmod(fs.join(d, "locked"), 0o755)?
+    fs.remove_tree(d)?
+    print(fs.exists(d)?)
+}

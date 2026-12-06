@@ -183,6 +183,10 @@ pub fn tokenizeOpts(gpa: std.mem.Allocator, src: []const u8, opts: Options) !Res
             if (c == '0' and i + 1 < n and (src[i + 1] == 'x' or src[i + 1] == 'X')) {
                 i += 2;
                 while (i < n and (std.ascii.isHex(src[i]) or src[i] == '_')) i += 1;
+            } else if (c == '0' and i + 1 < n and src[i + 1] == 'o') {
+                // `0o755`, for file modes (a digit 8 or 9 is caught when the number is parsed)
+                i += 2;
+                while (i < n and (std.ascii.isDigit(src[i]) or src[i] == '_')) i += 1;
             } else {
                 while (i < n and (std.ascii.isDigit(src[i]) or src[i] == '_')) i += 1;
                 // a fraction needs a digit after the dot, so `0..n` stays a range

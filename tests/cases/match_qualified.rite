@@ -1,0 +1,40 @@
+# A variant pattern may name its type in front, the way the value is built: `Shape.circle(r)`,
+# `ErrorKind.not_found`, `fs.Kind.file`. The plain `circle(r)` works the same.
+use fs
+
+enum Shape {
+    circle(r: Float)
+    rect(w: Float, h: Float)
+    empty
+}
+
+fn area(s: Shape) -> Float {
+    match s {
+        Shape.circle(r) => return 3.0 * r * r
+        Shape.rect(w, h) => return w * h
+        empty => return 0.0
+    }
+}
+
+fn kind_of(p: Str) -> Str {
+    match fs.info(p) {
+        ok(i) => match i.kind {
+            fs.Kind.file => return "file"
+            fs.Kind.dir => return "dir"
+            _ => return "something else"
+        }
+        err(e) => match e.kind {
+            ErrorKind.not_found => return "missing"
+            _ => return "error"
+        }
+    }
+}
+
+fn main() {
+    print(area(Shape.circle(1.0)))
+    print(area(Shape.rect(2.0, 3.0)))
+    print(area(Shape.empty))
+    print(kind_of("tests"))
+    print(kind_of("tests/cases/match_qualified.rite"))
+    print(kind_of("tests/no-such-file"))
+}

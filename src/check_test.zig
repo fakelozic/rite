@@ -748,12 +748,19 @@ test "modules: names of used files" {
 
 test "built-in modules: use, calls, types, error kinds" {
     // calls are typed from the table; results that can fail must be handled
-    try expectOk("use fs\nfn main()! {\n    let s: Str = fs.read(\"/proc/self/status\")?\n    let b: Bool = fs.exists(s)\n    let xs: List[fs.Info] = fs.list(\".\")?\n    print(\"{b} {xs.len()}\")\n}\n");
+    try expectOk("use fs\nfn main()! {\n    let s: Str = fs.read(\"/proc/self/status\")?\n    let b: Bool = fs.exists(s)?\n    let xs: List[fs.Info] = fs.list(\".\")?\n    print(\"{b} {xs.len()}\")\n}\n");
     try expectErr("use fs\nfn main() {\n    let s = fs.read(\"x\")\n}\n", "E142", null);
     try expectErr("fn main() {\n    print(fs.exists(\"x\"))\n}\n", "E290", "use fs");
     try expectErr("fn main() {\n    let i: fs.Info? = none\n}\n", "E110", "use fs");
     try expectErr("use fs\nfn main() {\n    print(fs.exist(\"x\"))\n}\n", "E290", "fs.exists");
     try expectErr("use fs\nfn main() {\n    print(fs.listdir(\".\"))\n}\n", "E290", "fs.list");
+    try expectErr("use fs\nfn main()! {\n    fs.rmtree(\"x\")?\n}\n", "E290", "fs.remove_tree");
+    // octal literals for modes; a bad digit is "not a valid number", not "doesn't fit"
+    try expectOk("fn main() {\n    print(0o755 + 0o1_0)\n}\n");
+    try expectErr("fn main() {\n    print(0o8)\n}\n", "E025", "octal digits are 0 to 7");
+    try expectErr("fn main() {\n    print(0x)\n}\n", "E025", "0o755");
+    // a pattern's type in front: three parts at most
+    try expectErr("enum E {\n    a\n}\nfn main() {\n    match E.a {\n        x.y.E.a => print(1)\n    }\n}\n", "E021", "`a =>`");
     try expectErr("use fs\nfn main() {\n    print(fs.exists(1))\n}\n", "E201", null);
     try expectErr("use fs\nfn main() {\n    print(fs.exists())\n}\n", "E270", "fs.exists(path: Str) -> Bool");
     try expectErr("use fs\nfn main() {\n    let f = fs.read\n}\n", "E212", null);

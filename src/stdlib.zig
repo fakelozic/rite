@@ -11,14 +11,15 @@ pub const Module = enum { fs, env, hash };
 /// Module names that come in a later version: `use proc` says so instead of "no such module".
 pub const later = [_][]const u8{ "proc", "time", "json", "csv", "regex" };
 
-/// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`.
-pub const ErrorKind = enum { not_found, permission, exists, not_dir, is_dir, invalid, failed, timeout, io, other };
+/// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`,
+/// `fail(msg, kind)` the kind given.
+pub const ErrorKind = enum { not_found, permission, exists, not_empty, not_dir, is_dir, loop, busy, no_space, invalid, failed, timeout, io, other };
 
 /// `fs.Kind`: what `fs.info` found at a path. Symlinks are never followed, so a link is `link`.
 pub const FsKind = enum { file, dir, link, other };
 
 /// The fields of `fs.Info`, in order.
-pub const InfoField = enum { path, name, kind, size, mtime, mode };
+pub const InfoField = enum { path, name, kind, size, mtime, mode, inode, links, target };
 
 /// A parameter or result type, before the checker turns it into a type id.
 pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info };
@@ -26,6 +27,8 @@ pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs
 pub const Id = enum(u16) {
     fs_read,
     fs_lines,
+    fs_read_lossy,
+    fs_lines_lossy,
     fs_write,
     fs_append,
     fs_exists,
@@ -34,8 +37,10 @@ pub const Id = enum(u16) {
     fs_walk,
     fs_mkdir,
     fs_remove,
+    fs_remove_tree,
     fs_rename,
     fs_copy,
+    fs_chmod,
     fs_join,
     fs_base,
     fs_dir,
@@ -78,16 +83,20 @@ fn isPathName(name: []const u8) bool {
 pub const fns = [_]Fn{
     .{ .id = .fs_read, .module = .fs, .name = "read", .params = &.{p("path", .str)}, .ret = .str, .fallible = true },
     .{ .id = .fs_lines, .module = .fs, .name = "lines", .params = &.{p("path", .str)}, .ret = .list_str, .fallible = true },
+    .{ .id = .fs_read_lossy, .module = .fs, .name = "read_lossy", .params = &.{p("path", .str)}, .ret = .str, .fallible = true },
+    .{ .id = .fs_lines_lossy, .module = .fs, .name = "lines_lossy", .params = &.{p("path", .str)}, .ret = .list_str, .fallible = true },
     .{ .id = .fs_write, .module = .fs, .name = "write", .params = &.{ p("path", .str), p("text", .str) }, .ret = .unit, .fallible = true },
     .{ .id = .fs_append, .module = .fs, .name = "append", .params = &.{ p("path", .str), p("text", .str) }, .ret = .unit, .fallible = true },
-    .{ .id = .fs_exists, .module = .fs, .name = "exists", .params = &.{p("path", .str)}, .ret = .bool_ },
+    .{ .id = .fs_exists, .module = .fs, .name = "exists", .params = &.{p("path", .str)}, .ret = .bool_, .fallible = true },
     .{ .id = .fs_info, .module = .fs, .name = "info", .params = &.{p("path", .str)}, .ret = .fs_info, .fallible = true },
     .{ .id = .fs_list, .module = .fs, .name = "list", .params = &.{p("dir", .str)}, .ret = .list_fs_info, .fallible = true },
     .{ .id = .fs_walk, .module = .fs, .name = "walk", .params = &.{p("dir", .str)}, .ret = .list_fs_info, .fallible = true },
     .{ .id = .fs_mkdir, .module = .fs, .name = "mkdir", .params = &.{p("path", .str)}, .ret = .unit, .fallible = true },
     .{ .id = .fs_remove, .module = .fs, .name = "remove", .params = &.{p("path", .str)}, .ret = .unit, .fallible = true },
+    .{ .id = .fs_remove_tree, .module = .fs, .name = "remove_tree", .params = &.{p("path", .str)}, .ret = .unit, .fallible = true },
     .{ .id = .fs_rename, .module = .fs, .name = "rename", .params = &.{ p("from", .str), p("to", .str) }, .ret = .unit, .fallible = true },
     .{ .id = .fs_copy, .module = .fs, .name = "copy", .params = &.{ p("from", .str), p("to", .str) }, .ret = .unit, .fallible = true },
+    .{ .id = .fs_chmod, .module = .fs, .name = "chmod", .params = &.{ p("path", .str), p("mode", .int) }, .ret = .unit, .fallible = true },
     .{ .id = .fs_join, .module = .fs, .name = "join", .params = &.{ p("a", .str), p("b", .str) }, .ret = .str },
     .{ .id = .fs_base, .module = .fs, .name = "base", .params = &.{p("path", .str)}, .ret = .str },
     .{ .id = .fs_dir, .module = .fs, .name = "dir", .params = &.{p("path", .str)}, .ret = .str },
@@ -177,7 +186,7 @@ pub fn register(t: *T.Table, arena: std.mem.Allocator) !TypeIds {
     const field_names = @typeInfo(InfoField).@"enum".field_names;
     const fnames = try arena.alloc([]const u8, field_names.len);
     inline for (field_names, 0..) |n, i| fnames[i] = n;
-    const ftypes = try arena.dupe(T.Id, &.{ T.str, T.str, ids.fs_kind, T.int, T.int, T.int });
+    const ftypes = try arena.dupe(T.Id, &.{ T.str, T.str, ids.fs_kind, T.int, T.int, T.int, T.int, T.int, try t.optional(T.str) });
     ids.fs_info_struct = @intCast(t.structs.items.len);
     try t.structs.append(arena, .{ .name = "fs.Info", .field_names = fnames, .field_types = ftypes, .file = T.builtin_file });
     ids.fs_info = try t.structType(ids.fs_info_struct);

@@ -10,6 +10,7 @@
 #   - `# args: A B` passes A and B to the program (`env.args()`; split on spaces)
 #   - `# setup: CMD` lines run in bash from the repo root before each run (files the program
 #     can't make itself, e.g. a file with mode 000); `# needs-nonroot` skips the case for root
+#   - `# env: NAME=VALUE` lines set environment variables for the run (e.g. a fake HOME)
 set -u
 cd "$(dirname "$0")/.."
 zig build test || { echo "unit tests FAILED"; exit 1; }
@@ -21,13 +22,14 @@ setup() { # FILE.rite
   while IFS= read -r t; do bash -c "$t" || echo "setup failed in $1: $t"; done < <(grep -oP '^# setup: \K.*' "$1")
 }
 one() { # FILE.rite OUT
-  local f=$1 outf=$2 ok=1 want_exit codes out got_exit json t args=()
+  local f=$1 outf=$2 ok=1 want_exit codes out got_exit json t args=() envs=()
   if grep -q '^# needs-nonroot' "$f" && [[ $(id -u) == 0 ]]; then echo "skip $f (root)"; return; fi
   want_exit=$(grep -m1 -oP '^# expect-exit: \K\d+' "$f" || echo 0)
   codes=$(grep -oP '^# expect-code: \K\S+' "$f" || true)
   read -ra args <<<"$(grep -m1 -oP '^# args: \K.*' "$f" || true)"
+  mapfile -t envs < <(grep -oP '^# env: \K.*' "$f")
   setup "$f"
-  out=$($rite run "$f" "${args[@]}" 2>.zig-cache/rite-err); got_exit=$?
+  out=$(env "${envs[@]}" $rite run "$f" "${args[@]}" 2>.zig-cache/rite-err); got_exit=$?
   if [[ $got_exit != "$want_exit" ]]; then echo "FAIL $f: exit $got_exit, want $want_exit"; cat .zig-cache/rite-err; ok=0; fi
   if [[ -f $outf ]] && [[ "$(cat "$outf")" != "$out" ]]; then
     echo "FAIL $f: stdout differs"; diff -u "$outf" <(printf '%s\n' "$out") | head -20; ok=0
@@ -43,7 +45,7 @@ one() { # FILE.rite OUT
   done < <(grep -oP '^# expect-err: \K.*' "$f")
   if grep -q '^# expect-json: ' "$f"; then
     setup "$f"
-    json=$($rite run --json "$f" "${args[@]}" 2>&1 >/dev/null)
+    json=$(env "${envs[@]}" $rite run --json "$f" "${args[@]}" 2>&1 >/dev/null)
     while IFS= read -r t; do
       grep -qF -- "$t" <<<"$json" || { echo "FAIL $f: --json lacks: $t"; echo "$json"; ok=0; }
     done < <(grep -oP '^# expect-json: \K.*' "$f")

@@ -70,7 +70,7 @@ fn main()! {
         err(e) => print("{tag(e.kind)} | {e.message}")
     }
     show("bad\0name")                          # a path can't hold a NUL byte: kind invalid
-    print(fs.exists("bad\0name"))
+    print(fs.exists("bad\0name") ?? false)
     let fallback = fs.read(fs.join(d, "missing.txt")) ?? "default"
     print(fallback)
     # clean up (a 000 file can still be removed: that needs the folder's permission)

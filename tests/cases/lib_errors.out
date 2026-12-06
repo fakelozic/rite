@@ -1,12 +1,12 @@
 ErrorKind.not_found | fs.read(".zig-cache/rite-test/lib_errors/missing.txt"): no such file or directory
 ErrorKind.is_dir | fs.read(".zig-cache/rite-test/lib_errors"): it is a folder
 ErrorKind.permission | fs.read(".zig-cache/rite-test/lib_errors/locked.txt"): permission denied
-ErrorKind.invalid | fs.read(".zig-cache/rite-test/lib_errors/bad.txt"): the file isn't valid UTF-8 text (bad byte at offset 2)
+ErrorKind.invalid | fs.read(".zig-cache/rite-test/lib_errors/bad.txt"): the file isn't valid UTF-8 text (bad byte at offset 2); `fs.read_lossy` reads it anyway
 ErrorKind.not_dir | fs.read(".zig-cache/rite-test/lib_errors/bad.txt/x"): a part of the path is not a folder
 ErrorKind.not_found | fs.write(".zig-cache/rite-test/lib_errors/no/such/dir/x.txt", "x"): the folder ".zig-cache/rite-test/lib_errors/no/such/dir" doesn't exist; make it first with `fs.mkdir`
 ErrorKind.is_dir | fs.write(".zig-cache/rite-test/lib_errors", "x"): it is a folder
 ErrorKind.exists | fs.mkdir(".zig-cache/rite-test/lib_errors/bad.txt"): it exists and isn't a folder
-ErrorKind.exists | fs.remove(".zig-cache/rite-test/lib_errors/full"): the folder isn't empty (fs.remove takes a file or an empty folder)
+ErrorKind.not_empty | fs.remove(".zig-cache/rite-test/lib_errors/full"): the folder isn't empty (fs.remove takes a file or an empty folder; `fs.remove_tree` removes everything in it)
 ErrorKind.not_dir | fs.list(".zig-cache/rite-test/lib_errors/bad.txt"): it isn't a folder (`fs.info` looks at one file)
 ErrorKind.not_found | fs.rename(".zig-cache/rite-test/lib_errors/missing.txt", ".zig-cache/rite-test/lib_errors/y.txt"): no such file or directory (at ".zig-cache/rite-test/lib_errors/missing.txt")
 ErrorKind.is_dir | fs.copy(".zig-cache/rite-test/lib_errors", ".zig-cache/rite-test/lib_errors/y.txt"): it is a folder (at ".zig-cache/rite-test/lib_errors")

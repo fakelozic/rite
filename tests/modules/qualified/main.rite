@@ -1,5 +1,6 @@
 # Every way to use another file's names: functions, constants, types in annotations, struct
-# literals, enum variants (with and without fields), match on an imported enum, methods, `as`.
+# literals, enum variants (with and without fields), match on an imported enum (patterns with and
+# without `geo.Shape.` in front), methods, `as`.
 # `unused` is never used, which is fine. lib/geo.rite has its own `main`, which doesn't run.
 use "./lib/geo.rite"
 use "./lib/text.rite" as t
@@ -9,9 +10,9 @@ const TWICE = geo.MAX * 2
 
 fn describe(s: geo.Shape) -> Str {
     match s {
-        circle(r) => return "circle {r}"
+        geo.Shape.circle(r) => return "circle {r}"
         rect(w, h) => return "rect {w}x{h}"
-        empty => return "empty"
+        geo.Shape.empty => return "empty"
     }
 }
 

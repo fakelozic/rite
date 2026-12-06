@@ -48,7 +48,8 @@ An error that reached `main` (exit 1), and a panic with the calls that led to it
 ```
 
 `error_kind` is the error's `e.kind`: `not_found` for `fs.read("x.txt"): no such file or
-directory`, `other` for a `fail(...)`.
+directory`, `other` for a `fail(msg)`, the kind given for `fail(msg, kind)`. Without `--json` the
+kind is in the first line: `error[not_found]: fs.read("x.txt"): no such file or directory`.
 
 In a program of several files, each problem has its own `file`, and each call in a `trace` has the
 file of the place it was called from: `{"function":"nth","file":"main.rite","line":9,"col":11,"times":1}`.

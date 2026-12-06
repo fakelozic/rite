@@ -152,10 +152,10 @@ fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
     result.* = it.run();
 }
 
-/// `error: msg` (exit 1) or `file:line:col: panic: msg` with the calls that led there (exit 2).
+/// `error[kind]: msg` (exit 1) or `file:line:col: panic: msg` with the calls that led there (exit 2).
 /// Runs of the same call (deep recursion) are folded into one line with a count.
 /// Each place is in its own file: `at` for the error itself, `Frame.file` for each call site.
-/// `error_kind` (an error's `e.kind`) goes into the JSON form only.
+/// `error_kind` is the error's `e.kind`.
 fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []const u8, msg: []const u8, at: u32, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame, error_kind: ?[]const u8) !void {
     const file = files[at].path;
     const p = diag.position(files[at].src, span.start);
@@ -171,7 +171,7 @@ fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []con
         }
         try w.writeAll(",\"trace\":[");
     } else if (std.mem.eql(u8, kind, "error")) {
-        try w.print("error: {s}\n  at {s}:{d}:{d}", .{ msg, file, p.line, p.col });
+        try w.print("error[{s}]: {s}\n  at {s}:{d}:{d}", .{ error_kind orelse "other", msg, file, p.line, p.col });
         if (in_fn.len > 0) try w.print(" in `{s}`", .{in_fn});
         try w.writeByte('\n');
         return;

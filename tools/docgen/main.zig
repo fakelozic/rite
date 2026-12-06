@@ -195,7 +195,7 @@ fn example(g: *Gen, w: *std.Io.Writer, src: []const u8, wrong: bool) !void {
     const th = try std.Thread.spawn(.{ .stack_size = 256 << 20 }, runInterp, .{ &it, &result });
     th.join();
     result catch |e| switch (e) {
-        error.Fail => try out.writer.print("error: {s}\n", .{it.fail_msg}),
+        error.Fail => try out.writer.print("error[{s}]: {s}\n", .{ @tagName(it.fail_kind), it.fail_msg }),
         error.Panic => try out.writer.print("panic: {s}\n", .{it.panic_msg}),
         error.Exit => {},
         else => return e,
