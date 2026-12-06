@@ -1,0 +1,49 @@
+# regex.Match values: `==` compares what a match shows (start, end, text), groups are cut from
+# the match's own text, and a single search has a work budget like a walk (kind `limit`).
+use regex
+
+fn main()! {
+    # equal when they print the same, whatever the pattern or the rest of the text
+    let a = regex.compile("a")?.find("xa")?
+    let b = regex.compile("a|z")?.find("xa")?
+    let c = regex.compile("a")?.find("ya")?
+    let d = regex.compile("(a)")?.find("xa")?
+    print(a)
+    print(a == b)
+    print(a == c)
+    print(a == d)
+    print(a == regex.compile("a")?.find("aa")?)
+    let ms = regex.compile("(\\w)(\\d)?")?.find_all("..x1..y..z2")?
+    print(ms == regex.compile("(\\w)(\\d)?")?.find_all("..x1..y..z2")?)
+    print(ms[1] == ms[2])
+
+    # groups far into the text: offsets are kept per match, spans come back absolute
+    let kv = regex.compile("(?P<k>\\w+)=(?P<v>\\d*)(;)?")?
+    for m in kv.find_all("pad pad pad k=12; key= x=7")? {
+        let ks = m.span(1) ?? regex.Span { start: -1, end: -1 }
+        let semi = m.span(3)
+        print("{m.start} {m.end} {m.text} k={m.named("k")} v={m.group(2)} {ks.start}-{ks.end} {semi == none} {(m.group(0) ?? "") == m.text}")
+    }
+
+    # an empty result is the empty text; a replace that changes nothing gives the text back
+    print(regex.compile("x")?.replace("xxx", "")?.len())
+    print(regex.compile("q")?.replace("abc", "Z")?)
+    print(regex.compile("b")?.replace_expand("abc", "[$<0>$<0>]")?)
+
+    # a single search on a pattern that is very slow per byte stops with kind `limit`
+    var text = "a"
+    for text.len() < 20000 {
+        text = text + text
+    }
+    let slow = regex.compile(".{{1000}}.{{1000}}.{{1000}}.{{900}}z")?
+    match slow.find(text) {
+        ok(m) => print("found {m}")
+        err(e) => print("{e.kind}")
+    }
+    match slow.is_match(text) {
+        ok(x) => print("is_match {x}")
+        err(e) => print("{e.kind}")
+    }
+    # on a short text the same pattern answers
+    print(slow.is_match(text[0..1000])?)
+}

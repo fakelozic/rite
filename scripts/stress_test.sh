@@ -163,6 +163,75 @@ fn main()! {
 EOF2
 check json 5 120 0 "50000 user 49999"
 
+# regex: memory that stays proportional (checkpoint-4 review items 4-6)
+# 64 distinct big patterns (32 groups, ~3,900 instructions) are cached as programs only, with one
+# shared VM scratch: ~14 MB, not 281 MB (4.3 MB of scratch kept per pattern)
+cat > "$d/rxcache.rite" <<'EOF2'
+use regex
+fn main()! {
+    var groups = ""
+    for _ in 0..32 {
+        groups = groups + "(.)"
+    }
+    var found = 0
+    for i in 0..64 {
+        let re = regex.compile(groups + ".{{1000}}.{{1000}}.{{1000}}.{{900}}" + "{i}")?
+        if re.find("xxxxxxxxxx")? == none {
+            found += 1
+        }
+    }
+    print(found)
+}
+EOF2
+check rxcache 5 40 0 "64"
+# find_all: 1M one-byte matches take ~240 MB (364 MB when every match held six fields), and 100k
+# matches with 32 groups ~80 MB (246 MB when the groups were a List of Ints)
+cat > "$d/rxfindall.rite" <<'EOF2'
+use regex
+fn main()! {
+    var text = "a"
+    for text.len() < 1000000 {
+        text = text + text
+    }
+    let ms = regex.compile("a")?.find_all(text[0..1000000])?
+    print("{ms.len()} {ms[999999].start}")
+}
+EOF2
+check rxfindall 5 290 0 "1000000 999999"
+cat > "$d/rxgroups.rite" <<'EOF2'
+use regex
+fn main()! {
+    var groups = "(a)"
+    for _ in 0..31 {
+        groups = groups + "(b)?"
+    }
+    var text = "a"
+    for text.len() < 100000 {
+        text = text + text
+    }
+    let ms = regex.compile(groups)?.find_all(text[0..100000])?
+    print("{ms.len()} {ms[99999].span(1)} {ms[99999].group(2) == none}")
+}
+EOF2
+check rxgroups 5 120 0 "100000 regex.Span { start: 99999, end: 100000 } true"
+# replace: 100 MiB of output peaks at ~105 MB (the output grows in place and becomes the result
+# without a copy), not 266 MB
+cat > "$d/rxreplace.rite" <<'EOF2'
+use regex
+fn main()! {
+    var text = "a"
+    for text.len() < 102400 {
+        text = text + text
+    }
+    var with = "b"
+    for with.len() < 1024 {
+        with = with + with
+    }
+    print(regex.compile("a")?.replace(text[0..102400], with)?.len())
+}
+EOF2
+check rxreplace 5 150 0 "104857600"
+
 # a reader that stops early (`| head`) ends the program quietly (141, like SIGPIPE), and a full
 # disk is a plain message, not "a bug in rite"
 cat > "$d/pipe.rite" <<'EOF2'

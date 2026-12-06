@@ -3,7 +3,7 @@
 //! parameters inside the closure) come first, then the file's top-level names, built-in
 //! functions and types, and keywords. Each name once; an inner name hides an outer one.
 //! After `name.` the members of what `name` means there (`members.zig`); nothing inside a `#`
-//! comment.
+//! comment or the text of a string (inside a string's `{...}` it is code again).
 
 const std = @import("std");
 const ast = @import("../ast.zig");
@@ -45,7 +45,7 @@ pub fn items(arena: Allocator, w: World, file: u32, off_in: u32) Allocator.Error
     const off = @min(off_in, @as(u32, @intCast(src.len)));
     var word = off;
     while (word > 0 and isIdent(src[word - 1])) word -= 1;
-    if (inComment(src, off)) return &.{};
+    if (where(src, off) != .code) return &.{};
     // `name.`: the name before the dot (nothing for `f().`, `xs[0].` or `1.`)
     var recv: ?[]const u8 = null;
     if (word > 0 and src[word - 1] == '.') {
@@ -84,18 +84,78 @@ fn isIdent(ch: u8) bool {
     return std.ascii.isAlphanumeric(ch) or ch == '_';
 }
 
-/// A `#` outside a string earlier on the cursor's line.
-fn inComment(src: []const u8, off: u32) bool {
+pub const Where = enum { code, string, comment };
+
+/// Is the cursor at `off` in code, in the text of a string, or in a `#` comment? Read from the
+/// start of the cursor's line (a string never spans lines): `"..."` is text, `{...}` inside it
+/// is code again (strings nest there), `{{` is a plain brace, `\` skips the next byte.
+pub fn where(src: []const u8, off: u32) Where {
     var i: usize = off;
     while (i > 0 and src[i - 1] != '\n') i -= 1;
-    var in_str = false;
-    while (i < off) : (i += 1) switch (src[i]) {
-        '\\' => i += 1,
-        '"' => in_str = !in_str,
-        '#' => if (!in_str) return true,
-        else => {},
+    // what each open string or `{...}` is: true for a string, false for an interpolation
+    var stack: [32]bool = undefined;
+    var n: usize = 0;
+    // `{` depth inside the innermost interpolation (a map literal or block there)
+    var depth: [32]u32 = undefined;
+    while (i < off) : (i += 1) {
+        const ch = src[i];
+        const in_str = n > 0 and stack[n - 1];
+        if (in_str) switch (ch) {
+            '\\' => i += 1,
+            '"' => n -= 1,
+            '{' => if (i + 1 < src.len and src[i + 1] == '{') {
+                i += 1;
+            } else if (n < stack.len) {
+                stack[n] = false;
+                depth[n] = 0;
+                n += 1;
+            },
+            else => {},
+        } else switch (ch) {
+            '#' => return .comment,
+            '"' => if (n < stack.len) {
+                stack[n] = true;
+                n += 1;
+            },
+            '{' => if (n > 0) {
+                depth[n - 1] += 1;
+            },
+            '}' => if (n > 0) {
+                if (depth[n - 1] == 0) n -= 1 else depth[n - 1] -= 1;
+            },
+            else => {},
+        }
+    }
+    return if (n > 0 and stack[n - 1]) .string else .code;
+}
+
+test "where the cursor is: code, string text, comment" {
+    const cases = [_]struct { []const u8, Where }{
+        .{ "re.", .code },
+        .{ "print(\"use regex.", .string },
+        .{ "print(\"use regex. then\") re.", .code },
+        .{ "print(\"{re.", .code },
+        .{ "print(\"{m.text} and re.", .string },
+        .{ "print(\"{{re.", .string },
+        .{ "print(\"{x + \"y {re.", .code },
+        .{ "print(\"{x + \"y {z} re.", .string },
+        .{ "print(\"{x + \"y\"} re.", .string },
+        .{ "print(\"a\\\"b re.", .string },
+        .{ "x = 1 # re.", .comment },
+        .{ "print(\"# re.", .string },
+        .{ "print(\"{m} # re.", .string },
+        .{ "f({\"a\": 1}) re.", .code },
+        .{ "print(\"{ {\"a\": 1}[\"a\"] } re.", .string },
+        .{ "print(\"{ {\"a\": re.", .code },
+        .{ "let s = \"x\"\nre.", .code },
     };
-    return false;
+    for (cases) |cs| {
+        const got = where(cs[0], @intCast(cs[0].len));
+        if (got != cs[1]) {
+            std.debug.print("{s}: want {t}, got {t}\n", .{ cs[0], cs[1], got });
+            return error.TestUnexpectedResult;
+        }
+    }
 }
 
 const Collect = struct {

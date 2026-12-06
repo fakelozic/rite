@@ -1,53 +1,53 @@
 0.17.1
 Python 3.15.2
-backend=rite build=safe case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=8748 insts=8 scan_ns=[12088550, 12039526, 12062360, 12094021, 11932338, 12132697, 12113749] peak_rss_kib=16008
-backend=rite build=safe case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=14048 insts=8 scan_ns=[271290158, 277433870, 276564986, 279759846, 275103269, 271480865, 273028420] peak_rss_kib=16008
-backend=rite build=fast case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=12839 insts=8 scan_ns=[10855681, 10809416, 10707432, 10797259, 10700479, 10873512, 10928939] peak_rss_kib=15748
-backend=rite build=fast case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=7538 insts=8 scan_ns=[232048435, 235282604, 234954402, 235105196, 232529094, 234260481, 234196359] peak_rss_kib=15732
-matches=32 span_sum=475402016 scan_ms=[10, 11, 11, 10, 11, 10, 11] peak_rss_kib=40016
-backend=python-re case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=86333 scan_ns=[4086395, 3970914, 4586416, 3990855, 4078514, 3988888, 4060987] peak_rss_kib=41700
-backend=rite build=safe case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=29670 insts=47 scan_ns=[53200139, 55022936, 53285628, 52316702, 52779862, 52445693, 52654074] peak_rss_kib=16008
-backend=rite build=safe case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=24458 insts=47 scan_ns=[286773121, 288276473, 284952969, 284681846, 287239135, 288205749, 284611524] peak_rss_kib=16008
-backend=rite build=fast case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=17124 insts=47 scan_ns=[44082539, 44207479, 44124526, 44417567, 44205263, 44226469, 44203450] peak_rss_kib=15732
-backend=rite build=fast case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=15499 insts=47 scan_ns=[263382495, 263217945, 264460901, 264595674, 264446651, 267807613, 270061189] peak_rss_kib=15732
-matches=3574 span_sum=54801840572 scan_ms=[51, 51, 51, 51, 51, 51, 51] peak_rss_kib=40016
-backend=python-re case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=201018 scan_ns=[8466806, 8388029, 8326442, 8339365, 8244792, 8523331, 8352933] peak_rss_kib=41812
-backend=rite build=safe case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=23983 insts=46 scan_ns=[109203719, 110996353, 112284975, 110056468, 109323592, 109120713, 109122358] peak_rss_kib=16008
-backend=rite build=safe case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=29587 insts=46 scan_ns=[108511571, 108422047, 109213676, 109281910, 109319263, 109773234, 108296348] peak_rss_kib=16008
-backend=rite build=fast case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=22952 insts=46 scan_ns=[118318597, 117745041, 117839349, 118058266, 118155625, 117637686, 118195024] peak_rss_kib=15732
-backend=rite build=fast case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=15803 insts=46 scan_ns=[93908303, 94339564, 94116091, 94931613, 94132901, 94052927, 94014138] peak_rss_kib=15732
-matches=3542 span_sum=54326331784 scan_ms=[113, 111, 111, 111, 111, 113, 111] peak_rss_kib=40016
-backend=python-re case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=172493 scan_ns=[69632319, 69527973, 70011923, 70316096, 71937737, 70118612, 70767080] peak_rss_kib=41752
-backend=rite build=safe case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=19427 insts=40 scan_ns=[346738661, 345089445, 345942756, 345252379, 346059264, 345915828, 345101946] peak_rss_kib=16008
-backend=rite build=safe case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=23794 insts=40 scan_ns=[468364717, 469106431, 464059946, 463874323, 468565492, 470102238, 467876750] peak_rss_kib=16008
-backend=rite build=fast case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=11899 insts=40 scan_ns=[302740596, 299245847, 301585114, 303984561, 296233603, 299846186, 300458939] peak_rss_kib=15732
-backend=rite build=fast case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=9126 insts=40 scan_ns=[406924450, 452670656, 412481691, 411536536, 404733313, 405556043, 404950547] peak_rss_kib=15732
-matches=0 span_sum=0 scan_ms=[351, 350, 356, 352, 351, 352, 352] peak_rss_kib=40016
-backend=python-re case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=147201 scan_ns=[16180165, 16496567, 16901774, 16680821, 16323730, 16582648, 16392797] peak_rss_kib=41812
+backend=rite build=safe case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=6199 insts=8 scan_ns=[11844140, 11549180, 10921407, 10795850, 10785260, 10799995, 10776028] peak_rss_kib=16012
+backend=rite build=safe case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=4998 insts=8 scan_ns=[244739612, 245568284, 240001276, 238301905, 239573277, 238678607, 238283058] peak_rss_kib=16012
+backend=rite build=fast case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=5047 insts=8 scan_ns=[9659640, 9624860, 9602737, 9642108, 9610750, 9598666, 9585937] peak_rss_kib=15740
+backend=rite build=fast case=rare-literal mode=none lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=5264 insts=8 scan_ns=[207948608, 211951783, 213257532, 206681699, 208375454, 213210813, 212356617] peak_rss_kib=15724
+matches=32 span_sum=475402016 scan_ms=[10, 9, 10, 9, 10, 9, 10] peak_rss_kib=39892
+backend=python-re case=rare-literal mode=auto lines=131072 bytes=15335488 matches=32 span_hash=3090d436cb42bca0 build_ns=70077 scan_ns=[3663730, 3569973, 3591224, 3567774, 3572889, 3587875, 3572557] peak_rss_kib=41692
+backend=rite build=safe case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=29142 insts=47 scan_ns=[46335423, 46562115, 46343572, 47071889, 46488668, 46538200, 46701070] peak_rss_kib=16012
+backend=rite build=safe case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=24790 insts=47 scan_ns=[253426657, 253161408, 257258241, 254408077, 254967665, 252126066, 300372158] peak_rss_kib=16012
+backend=rite build=fast case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=24202 insts=47 scan_ns=[46694467, 43973436, 43352231, 41774924, 42264886, 40772962, 42622941] peak_rss_kib=15724
+backend=rite build=fast case=fields mode=none lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=18163 insts=47 scan_ns=[223511024, 233737482, 228214099, 227210201, 223534580, 237339233, 227162525] peak_rss_kib=15724
+matches=3574 span_sum=54801840572 scan_ms=[49, 47, 49, 49, 48, 47, 48] peak_rss_kib=39892
+backend=python-re case=fields mode=auto lines=131072 bytes=15335488 matches=3574 span_hash=8afe7151307f1c6a build_ns=177349 scan_ns=[7891089, 7179047, 7086892, 7088013, 7239269, 7332696, 7086403] peak_rss_kib=41812
+backend=rite build=safe case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=31662 insts=46 scan_ns=[104387435, 104559096, 102198084, 104476530, 101626759, 103553984, 102647852] peak_rss_kib=16012
+backend=rite build=safe case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=22460 insts=46 scan_ns=[101611585, 105206439, 102559815, 103418392, 101553963, 102831322, 100174482] peak_rss_kib=16012
+backend=rite build=fast case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=14115 insts=46 scan_ns=[117156736, 93579545, 87914030, 85993209, 88744865, 88312479, 87208931] peak_rss_kib=15724
+backend=rite build=fast case=anchored mode=none lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=15380 insts=46 scan_ns=[96431226, 97584394, 95852478, 96015788, 92564433, 93765366, 93954368] peak_rss_kib=15724
+matches=3542 span_sum=54326331784 scan_ms=[102, 103, 103, 104, 103, 102, 102] peak_rss_kib=39892
+backend=python-re case=anchored mode=auto lines=131072 bytes=15335488 matches=3542 span_hash=0d6b84c004dfcd12 build_ns=168696 scan_ns=[63862120, 63728122, 64052885, 63210974, 63662339, 63484995, 63353197] peak_rss_kib=41812
+backend=rite build=safe case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=22497 insts=40 scan_ns=[330073348, 319324224, 314017203, 311720891, 314102375, 312273029, 315407008] peak_rss_kib=16012
+backend=rite build=safe case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=20061 insts=40 scan_ns=[420091553, 418372244, 417078788, 420352209, 431058435, 427357578, 418599995] peak_rss_kib=16012
+backend=rite build=fast case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=10640 insts=40 scan_ns=[274301245, 278706537, 278283215, 276111092, 278375891, 277681920, 275718571] peak_rss_kib=15724
+backend=rite build=fast case=absent mode=none lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=8954 insts=40 scan_ns=[370468601, 383365978, 369153547, 373197351, 381600749, 369707396, 371265635] peak_rss_kib=15724
+matches=0 span_sum=0 scan_ms=[325, 319, 321, 328, 320, 317, 320] peak_rss_kib=39892
+backend=python-re case=absent mode=auto lines=131072 bytes=15335488 matches=0 span_hash=0000000000000000 build_ns=126443 scan_ns=[14886423, 14725660, 14566037, 14590230, 14376240, 14542036, 14712710] peak_rss_kib=41812
 
 | case | runner | median scan ms | peak RSS MiB |
 | --- | --- | ---: | ---: |
-| rare-literal | rite-engine safe auto | 12.1 | 16 |
-| rare-literal | rite-engine safe none | 275.1 | 16 |
-| rare-literal | rite-engine fast auto | 10.8 | 15 |
-| rare-literal | rite-engine fast none | 234.3 | 15 |
-| rare-literal | rite-script | 11.0 | 39 |
-| rare-literal | python-re | 4.1 | 41 |
-| fields | rite-engine safe auto | 52.8 | 16 |
-| fields | rite-engine safe none | 286.8 | 16 |
-| fields | rite-engine fast auto | 44.2 | 15 |
-| fields | rite-engine fast none | 264.5 | 15 |
-| fields | rite-script | 51.0 | 39 |
-| fields | python-re | 8.4 | 41 |
-| anchored | rite-engine safe auto | 109.3 | 16 |
-| anchored | rite-engine safe none | 109.2 | 16 |
-| anchored | rite-engine fast auto | 118.1 | 15 |
-| anchored | rite-engine fast none | 94.1 | 15 |
-| anchored | rite-script | 111.0 | 39 |
-| anchored | python-re | 70.1 | 41 |
-| absent | rite-engine safe auto | 345.9 | 16 |
-| absent | rite-engine safe none | 468.4 | 16 |
-| absent | rite-engine fast auto | 300.5 | 15 |
-| absent | rite-engine fast none | 406.9 | 15 |
-| absent | rite-script | 352.0 | 39 |
-| absent | python-re | 16.5 | 41 |
+| rare-literal | rite-engine safe auto | 10.8 | 16 |
+| rare-literal | rite-engine safe none | 239.6 | 16 |
+| rare-literal | rite-engine fast auto | 9.6 | 15 |
+| rare-literal | rite-engine fast none | 212.0 | 15 |
+| rare-literal | rite-script | 10.0 | 39 |
+| rare-literal | python-re | 3.6 | 41 |
+| fields | rite-engine safe auto | 46.5 | 16 |
+| fields | rite-engine safe none | 254.4 | 16 |
+| fields | rite-engine fast auto | 42.6 | 15 |
+| fields | rite-engine fast none | 227.2 | 15 |
+| fields | rite-script | 48.0 | 39 |
+| fields | python-re | 7.2 | 41 |
+| anchored | rite-engine safe auto | 103.6 | 16 |
+| anchored | rite-engine safe none | 102.6 | 16 |
+| anchored | rite-engine fast auto | 88.3 | 15 |
+| anchored | rite-engine fast none | 95.9 | 15 |
+| anchored | rite-script | 103.0 | 39 |
+| anchored | python-re | 63.7 | 41 |
+| absent | rite-engine safe auto | 314.1 | 16 |
+| absent | rite-engine safe none | 420.1 | 16 |
+| absent | rite-engine fast auto | 277.7 | 15 |
+| absent | rite-engine fast none | 371.3 | 15 |
+| absent | rite-script | 320.0 | 39 |
+| absent | python-re | 14.6 | 41 |

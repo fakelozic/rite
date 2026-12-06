@@ -40,5 +40,5 @@ while ((SECONDS < end)); do
   fi
   batches=$((batches + 1))
 done
-echo "regex fuzz: $batches batches, $cases cases, $found findings, $notes notes (patterns only one side accepts: $out/notes.txt)"
+echo "regex fuzz: $batches batches, $cases cases, $found findings, $notes notes (patterns only Go accepts: $out/notes.txt)"
 ((found == 0))

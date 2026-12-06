@@ -1,9 +1,10 @@
 //! regex-check FILE [--any]: check rite's regex engine against the answers of Go's `regexp` in
 //! FILE (JSON lines from research/regex/oracle), for the differential fuzzer
 //! (scripts/regex_fuzz.sh). Prints one line per disagreement and exits 1 if there was any.
-//! With `--any` (random bytes as patterns) a pattern only one side rejects is printed as
-//! `note:` (rite refuses some patterns Go takes, on purpose) and doesn't fail the run; patterns
-//! both accept must still give the same answers. A crash or a hang is the fuzzer's to catch.
+//! With `--any` (random bytes as patterns) a pattern only rite rejects is printed as `note:`
+//! (rite refuses some patterns Go takes, on purpose) and doesn't fail the run; one only rite
+//! accepts fails it, and patterns both accept must still give the same answers. A crash or a
+//! hang is the fuzzer's to catch.
 
 const std = @import("std");
 const rite = @import("rite");
@@ -44,9 +45,15 @@ pub fn main(init: std.process.Init) !u8 {
                 },
                 .err => false,
             };
+            if (rite_ok and c.e != null) {
+                // rite refuses some patterns Go takes, on purpose; never the other way round
+                bad += 1;
+                try out.print("FAIL only rite accepts {f}: Go says {s}\n", .{ std.json.fmt(c.p, .{}), c.e.? });
+                continue;
+            }
             if (rite_ok != (c.e == null)) {
                 notes += 1;
-                try out.print("note: {s} accepts {f}\n", .{ if (rite_ok) "only rite" else "only Go", std.json.fmt(c.p, .{}) });
+                try out.print("note: only Go accepts {f}\n", .{std.json.fmt(c.p, .{})});
                 continue;
             }
         }

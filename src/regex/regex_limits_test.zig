@@ -82,8 +82,7 @@ test "a single search is linear in the text" {
         const text = try gpa.alloc(u8, (@as(usize, 1) << @intCast(12 + i)));
         defer gpa.free(text);
         @memset(text, 'a');
-        r.vm.work = 0;
-        _ = r.findOnce(text, true);
+        _ = try r.findOnce(text, true);
         w.* = r.vm.work;
     }
     // doubling the text doubles the work (within a few percent), never squares it
@@ -139,4 +138,56 @@ test "an ordinary walk stays far under the budget" {
     for (0..20000) |_| try text.appendSlice(gpa, "word, ");
     try std.testing.expectEqual(@as(usize, 20000), try walk(&r, text.items));
     try std.testing.expect(r.vm.work * 10 < re.budget(r.p, text.items.len));
+}
+
+test "a single search is under the budget too: a big program stops, it doesn't run for a minute" {
+    // `.{1000}...z` keeps ~3,900 threads alive at every position of "aaa...": linear, but
+    // ~7,800 units (~50 ms) per byte, about 50 s on 1 MB before the per-byte cap
+    var r = try compileOk(".{1000}.{1000}.{1000}.{900}z");
+    defer r.deinit();
+    const text = try gpa.alloc(u8, 1 << 20);
+    defer gpa.free(text);
+    @memset(text, 'a');
+    const b = re.budget(r.p, text.len);
+    try std.testing.expectEqual(re.budget_ceiling, b);
+    try std.testing.expectError(error.Limit, r.findOnce(text, false));
+    // it stopped right after the budget: within one position's worth of work
+    try std.testing.expect(r.vm.work > b and r.vm.work < b + 4 * r.p.insts.len);
+    try std.testing.expectError(error.Limit, r.isMatch(text));
+    // a short text is under the floor and gets its answer
+    try std.testing.expect(try r.findOnce(text[0..1000], false) == null);
+}
+
+test "the budget: per byte capped, never over the ceiling, the floor for small texts" {
+    var small = try compileOk("a+b");
+    defer small.deinit();
+    var big = try compileOk("[a-z]{1000}[0-9]{1000}");
+    defer big.deinit();
+    // a small program: budget_factor units per instruction per byte
+    try std.testing.expectEqual(re.budget_factor * (small.p.insts.len + 1) * 1001 + re.budget_floor, re.budget(small.p, 1000));
+    // a big one: at most max_per_byte
+    try std.testing.expectEqual(re.max_per_byte * 1001 + re.budget_floor, re.budget(big.p, 1000));
+    // any program, any text: at most the ceiling
+    try std.testing.expectEqual(re.budget_ceiling, re.budget(small.p, std.math.maxInt(usize)));
+    try std.testing.expectEqual(re.budget_floor + re.max_per_byte, re.budget(big.p, 0));
+}
+
+test "copying capture slots is charged" {
+    // the same search, with 32 groups tracked or only the span: the copies cost extra work
+    var g: std.ArrayList(u8) = .empty;
+    defer g.deinit(gpa);
+    for (0..32) |_| try g.appendSlice(gpa, "(.)");
+    try g.appendSlice(gpa, ".{100}z");
+    var r = try compileOk(g.items);
+    defer r.deinit();
+    const text = try gpa.alloc(u8, 4096);
+    defer gpa.free(text);
+    @memset(text, 'a');
+    _ = try r.findOnce(text, false);
+    const spans = r.vm.work;
+    _ = try r.findOnce(text, true);
+    const groups = r.vm.work;
+    // each thread copies 66 slots (2 units) when queued and when it steps: about 4 units more
+    // per visit than the 1 a visit costs, at least twice the work
+    try std.testing.expect(groups > 2 * spans);
 }

@@ -1,9 +1,9 @@
 # Regular expressions
 
 `use regex` brings in regular expressions with the syntax of Go and RE2. Matching never
-backtracks: the time a search takes grows in step with the text, whatever the pattern, so a pattern
-written by an agent can't hang a script. In return there are no lookarounds and no
-backreferences; each is refused with a rewrite.
+backtracks: the time a search takes grows in step with the text, whatever the pattern, and every
+call has a work budget (see [Limits](#limits)), so a pattern written by an agent can't hang a
+script. In return there are no lookarounds and no backreferences; each is refused with a rewrite.
 
 ```rite
 use regex
@@ -34,12 +34,15 @@ which fails with kind `invalid`. `regex.escape(text)` gives a pattern that match
 | --- | --- | --- |
 | `regex.compile(pattern)` | `regex.Pattern!` | checks and compiles a pattern; kind `invalid` with the byte and the fix |
 | `regex.escape(text)` | `Str` | `text` with a `\` before each of `\.+*?()\|[]{}^$` |
-| `re.is_match(text)` | `Bool` | is there a match anywhere |
-| `re.find(text)` | `regex.Match?` | the first match, or `none` |
+| `re.is_match(text)` | `Bool!` | is there a match anywhere |
+| `re.find(text)` | `regex.Match?!` | the first match, or `none` |
 | `re.find_all(text)` | `List[regex.Match]!` | every match, left to right, none overlapping |
 | `re.replace(text, with)` | `Str!` | every match replaced by `with`, taken literally |
 | `re.replace_expand(text, template)` | `Str!` | every match replaced by `template`, with groups put in |
 | `re.split(text)` | `List[Str]!` | the parts between the matches |
+
+Every search can fail with kind `limit` when it goes over its work budget, so each one is
+handled like any other call that can fail (`?`, `??` or `match`).
 
 A `regex.Pattern` has one field, `source`, the pattern's text. A `regex.Match` has `start` and
 `end` (byte offsets into the text, `end` not included) and `text`, the matched text. A
@@ -60,7 +63,7 @@ use regex
 
 fn main()! {
     let re = regex.compile("(\\w+)=(\\d*)|(-)")?
-    if let m = re.find("port=") {
+    if let m = re.find("port=")? {
         print(m.group(2) == none)
         print(m.group(2) ?? "unset")
         print(m.group(3) == none)
@@ -69,7 +72,9 @@ fn main()! {
 ```
 
 The `regex` values are made only by the library: they can be read, printed, compared and passed
-around, but not built with `{ ... }` or changed (E283).
+around, but not built with `{ ... }` or changed (E283). `==` compares what a value shows: two
+matches are equal when their `start`, `end` and `text` are, whatever pattern or text they came
+from.
 
 ## Which match
 
@@ -177,17 +182,32 @@ an error names it.
 | capture groups | 32 |
 | a repeat count (`{n,m}`) | 1000 |
 | compiled size (repeats expanded) | 4096 instructions |
-| character ranges in one class | 16,384 |
+| character ranges, all classes of the pattern together | 16,384 |
 
-One search is linear by construction. A walk (`find_all`, `replace`, `replace_expand`, `split`)
-runs a search from each match on, and with a pattern such as `a.*z|a` each of those searches can
-read the rest of the text again. So a walk has a work budget, linear in the text:
-`8 × (instructions + 1) × (bytes + 1) + 4,194,304` steps. Past it the call fails with kind
-`limit`, saying how much work it did and how to bound the pattern. Ordinary patterns stay far
-under it. A walk also stops with kind `limit` past 2^24 matches or parts, or 1 GiB of new text.
+Every call that searches (`is_match`, `find`, and the walks `find_all`, `replace`,
+`replace_expand` and `split`) has a work budget. One search is linear by construction, but how
+much work each byte costs grows with the pattern: `.{1000}.{1000}.{1000}z` keeps thousands of
+searches going at once. A walk runs a search from each match on, and with a pattern such as `a.*z|a` each of
+those can read the rest of the text again. The budget, in steps (each step is one instruction of
+the compiled pattern visited at one place in the text, or a copy of 32 group offsets):
 
-Compiled patterns are kept by their text (the last 64), so compiling the same pattern in a loop is
-cheap.
+- `min(8 × (instructions + 1), 2048)` per byte of text, plus 4,194,304 for any text,
+- and never more than 2^30 (about 1.07 billion).
+
+So a call takes at most about 10 µs per byte, and at most 4 to 10 seconds in all, whatever the
+pattern and the text. Ordinary patterns use 2 to 10 steps per byte (a 300-word alternation about
+260), far under the budget; a simple pattern can search a few hundred MB in one call. Past the
+budget the call fails with kind `limit`, saying how much work it did and how to make the pattern
+cheaper. Split a very big text into lines or parts first.
+
+Results are bounded too: `find_all` and `split` stop with kind `limit` when the values they give
+back would take more than 1 GiB (a match is about 220 bytes plus its text, and 8 to 16 bytes
+more per group; a part about 50 bytes plus its text), and `replace` and `replace_expand` when they would make more
+than 1 GiB of text.
+
+Compiled patterns are kept by their text (the last 64, at most 4 MiB of them), so compiling the
+same pattern in a loop is cheap. The memory a search needs while it runs is shared by all
+patterns: at most about 4 MB for the biggest pattern with 32 groups, given back after the call.
 
 ## Coming from Python's `re`
 
@@ -195,9 +215,9 @@ cheap.
 | --- | --- |
 | `re.compile(p)` | `regex.compile(p)?` |
 | `r"\d+"` | `"\\d+"` (rite has no raw strings yet) |
-| `re.search(p, s)` | `re.find(s)` |
-| `re.match(p, s)` | `re.find(s)` with a pattern starting `^` (or `\A`) |
-| `re.fullmatch(p, s)` | a pattern `^(?:...)$`, then `re.is_match(s)` |
+| `re.search(p, s)` | `re.find(s)?` |
+| `re.match(p, s)` | `re.find(s)?` with a pattern starting `^` (or `\A`) |
+| `re.fullmatch(p, s)` | a pattern `^(?:...)$`, then `re.is_match(s)?` |
 | `re.findall(p, s)` | `re.find_all(s)?`, then `m.text` or `m.group(1)` |
 | `re.finditer(p, s)` | `for m in re.find_all(s)? { ... }` |
 | `re.sub(p, r"\1", s)` | `re.replace_expand(s, "$<1>")?` |

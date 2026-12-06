@@ -49,7 +49,7 @@ pub fn checkPattern(c: *Checker, arg: *Expr) void {
     var gpa_arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
     defer gpa_arena.deinit();
     const ga = gpa_arena.allocator();
-    switch (rx.Regex.compile(ga, ga, pat.items) catch return) {
+    switch (rx.compiler.compile(ga, ga, pat.items) catch return) {
         .ok => {},
         .err => |e| {
             const start = sourceOffset(src, arg.span, e.start);

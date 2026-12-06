@@ -75,6 +75,22 @@ pub fn allocStr(heap: Allocator, len: usize, cap: usize) Allocator.Error![]u8 {
     return (mem.ptr + @sizeOf(StrHdr))[0..len];
 }
 
+/// A Str made from `buf` without copying the text: `buf` was allocated from `heap` with the
+/// alignment of `StrHdr`, its first `@sizeOf(StrHdr)` bytes are room for the header, and the
+/// text follows. The Str takes `buf` over.
+pub fn adoptStr(heap: Allocator, buf: []align(@alignOf(StrHdr)) u8) []const u8 {
+    std.debug.assert(buf.len >= @sizeOf(StrHdr));
+    const len = buf.len - @sizeOf(StrHdr);
+    if (len == 0) {
+        heap.free(buf);
+        return emptyStr();
+    }
+    const h: *StrHdr = @ptrCast(buf.ptr);
+    h.* = .{ .rc = 1, .tag = .str, .cap = len };
+    live += 1;
+    return (buf.ptr + @sizeOf(StrHdr))[0..len];
+}
+
 /// A new Str holding a copy of `bytes`.
 pub fn newStr(heap: Allocator, bytes: []const u8) Allocator.Error!Value {
     return .{ .str = try dupeStr(heap, bytes) };
@@ -157,7 +173,7 @@ pub fn newMap(heap: Allocator) Allocator.Error!Value {
 pub fn newObj(heap: Allocator, ty: u32, n: usize) Allocator.Error!*V.Obj {
     const fields = try heap.alloc(Value, n);
     @memset(fields, .unit);
-    return newBox(V.Obj, heap, .obj, .{ .ty = ty, .fields = fields });
+    return newBox(V.Obj, heap, .obj, .{ .ty = ty, .visible = @intCast(n), .fields = fields });
 }
 
 /// An enum value; it takes over `fields` (allocated from `heap`, or empty).
@@ -377,6 +393,7 @@ pub fn uniqueObj(heap: Allocator, p: *Value) Allocator.Error!*V.Obj {
     if (unique(p.*)) return p.struct_;
     const old = p.struct_;
     const o = try newObj(heap, old.ty, old.fields.len);
+    o.visible = old.visible;
     for (old.fields, o.fields) |x, *d| d.* = retain(x);
     release(heap, p.*);
     p.* = .{ .struct_ = o };

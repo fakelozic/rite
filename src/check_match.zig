@@ -53,7 +53,11 @@ pub fn checkMatch(c: *Checker, s: *Stmt, subject: *Expr, arms: []ast.Arm) void {
                 c.checkBlockNoScope(arm.body);
                 c.popScope();
             }
-            if (!wildcard) {
+            if (!wildcard and st == c.lib.error_kind) {
+                // the library adds kinds as it grows (`limit` came with `regex`): a program that
+                // lists every kind of today must still compile when one more comes
+                c.err("E184", s.span, "add `_ => ...` for the other kinds; rite adds kinds as its library grows", "a match on `ErrorKind` needs a `_` arm", .{});
+            } else if (!wildcard) {
                 var missing: std.ArrayList(u8) = .empty;
                 for (seen, 0..) |ok, i| if (!ok) {
                     if (missing.items.len > 0) missing.appendSlice(c.arena, ", ") catch {};

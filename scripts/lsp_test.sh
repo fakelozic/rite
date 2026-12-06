@@ -90,7 +90,7 @@ by_id = {m["id"]: m for m in got if "id" in m}
 mod = {c["label"]: c.get("detail") for c in by_id[2]["result"]}
 assert mod.get("compile") == "regex.compile(pattern: Str) -> regex.Pattern!" and "Match" in mod and "total" not in mod, mod
 pat = {c["label"]: c.get("detail") for c in by_id[3]["result"]}
-assert pat.get("find") == "regex.Pattern.find(text: Str) -> regex.Match?" and pat.get("source") == "Str", pat
+assert pat.get("find") == "regex.Pattern.find(text: Str) -> regex.Match?!" and pat.get("source") == "Str", pat
 assert by_id[4]["result"]["contents"]["value"] == "```rite\nregex.compile(pattern: Str) -> regex.Pattern!\n```", by_id[4]
 diags = [m["params"] for m in got if m.get("method") == "textDocument/publishDiagnostics"][-1]["diagnostics"]
 assert [x["code"] for x in diags] == ["E001"], diags

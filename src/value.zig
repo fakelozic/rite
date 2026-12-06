@@ -37,7 +37,9 @@ pub const KeyCtx = struct {
 pub const MapData = std.array_hash_map.Custom(Key, Value, KeyCtx, true);
 pub const ListData = std.ArrayList(Value);
 
-pub const Obj = struct { ty: u32, fields: []Value };
+/// A struct value. `fields[0..visible]` are the fields a program sees (and `==` compares); a
+/// library value can keep hidden fields after them (`regex.Match`).
+pub const Obj = struct { ty: u32, visible: u32, fields: []Value };
 /// An error: its text and what it is about (`e.message`, `e.kind`; `kind` is an
 /// `stdlib.ErrorKind` value).
 pub const Err = struct { message: []const u8, kind: u8 };
@@ -104,7 +106,7 @@ pub fn eql(a: Value, b: Value) TooDeep!bool {
         },
         .struct_ => |x| {
             if (b != .struct_ or b.struct_.ty != x.ty) return false;
-            for (x.fields, b.struct_.fields) |p, q| if (!try eql(p, q)) return false;
+            for (x.fields[0..x.visible], b.struct_.fields[0..x.visible]) |p, q| if (!try eql(p, q)) return false;
             return true;
         },
         .enum_ => |x| {

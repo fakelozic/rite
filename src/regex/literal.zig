@@ -7,6 +7,9 @@
 //!     prefix occurs instead of stepping byte by byte (Go's `exec.go` does the same);
 //!   - `literal`: the whole pattern is that prefix (no groups, classes or assertions), so a search
 //!     is a substring search.
+//! The prefix never holds U+FFFD: the VM reads a byte that isn't UTF-8 as U+FFFD, so the bytes
+//! `EF BF BD` aren't the only text it matches. Every fast path gives exactly the plain VM's
+//! answer (`Program.plain`; `fixture.zig` checks both on every table and fuzz case).
 //! Case-insensitive letters compile to classes, so `(?i)` patterns get no prefix: the skip must
 //! never pass over a possible match.
 
@@ -25,6 +28,10 @@ pub fn analyze(p: *prog.Program, a: std.mem.Allocator) std.mem.Allocator.Error!v
         switch (insts[pc].op) {
             .save => continue,
             .char => {
+                // the VM reads a byte that isn't UTF-8 as U+FFFD, so U+FFFD in the pattern can
+                // match text that doesn't hold its bytes: the prefix stops before it (Go's
+                // `Prog.Prefix` does the same)
+                if (insts[pc].a == 0xFFFD) break;
                 var buf: [4]u8 = undefined;
                 const n = std.unicode.utf8Encode(@intCast(insts[pc].a), &buf) catch unreachable;
                 try bytes.appendSlice(a, buf[0..n]);

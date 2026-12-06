@@ -10,8 +10,9 @@
 //!   found, instead of compiling a `.*?` in front.
 //! - The epsilon closure (`add`) uses an explicit stack, never recursion: frames are "explore
 //!   this instruction" and "put this capture slot back".
-//! - `work` counts every instruction a thread visits (one per position); a search stops with
-//!   `error.Limit` once it passes `limit` (see `regex.zig` for the budget of a whole operation).
+//! - `work` counts every instruction a thread visits (one per position) and every copy of
+//!   capture slots (`copyCost`); a search stops with `error.Limit` once it passes `limit` (see
+//!   `regex.zig` for the budget of a call).
 //! - The text is UTF-8 (rite's `Str`); a byte that isn't is read as U+FFFD, one byte wide, like Go.
 
 const std = @import("std");
@@ -24,22 +25,44 @@ const Program = prog.Program;
 pub const none = std.math.maxInt(usize);
 
 const Queue = struct {
-    sparse: []u32,
-    dense: []u32,
+    sparse: []u32 = &.{},
+    dense: []u32 = &.{},
     len: u32 = 0,
-    /// `stride` slots per dense entry
-    slots: []usize,
+    /// `nslots` slots per dense entry
+    slots: []usize = &.{},
 
-    fn init(a: Allocator, n: usize, nslots: usize) Allocator.Error!Queue {
-        const sparse = try a.alloc(u32, n);
-        @memset(sparse, 0);
-        return .{ .sparse = sparse, .dense = try a.alloc(u32, n), .slots = try a.alloc(usize, n * nslots) };
+    /// Room for `n` instructions with `nslots` slots each; the old contents are dropped.
+    fn ensure(q: *Queue, a: Allocator, n: usize, nslots: usize) Allocator.Error!void {
+        q.len = 0;
+        if (q.sparse.len < n) {
+            q.free(a);
+            q.sparse = try a.alloc(u32, n);
+            // any value works for a sparse set, but it must not be undefined memory
+            @memset(q.sparse, 0);
+            q.dense = try a.alloc(u32, n);
+        }
+        if (q.slots.len < n * nslots) {
+            a.free(q.slots);
+            q.slots = &.{};
+            q.slots = try a.alloc(usize, n * nslots);
+        }
+    }
+
+    fn free(q: *Queue, a: Allocator) void {
+        a.free(q.sparse);
+        a.free(q.dense);
+        q.sparse = &.{};
+        q.dense = &.{};
     }
 
     fn deinit(q: *Queue, a: Allocator) void {
-        a.free(q.sparse);
-        a.free(q.dense);
+        q.free(a);
         a.free(q.slots);
+        q.slots = &.{};
+    }
+
+    fn bytes(q: *const Queue) usize {
+        return (q.sparse.len + q.dense.len) * @sizeOf(u32) + q.slots.len * @sizeOf(usize);
     }
 
     inline fn contains(q: *const Queue, pc: u32) bool {
@@ -61,45 +84,71 @@ const Frame = union(enum) {
     restore: struct { slot: u32, val: usize },
 };
 
+/// The VM's scratch memory, not tied to one program: `bind` makes it ready for a program (it
+/// grows to fit, never shrinks), `release` gives the memory back. An interpreter keeps one for
+/// all its patterns (`lib/regex_cache.zig`); its size is about `2 * insts * (8 + 8 * slots)`
+/// bytes for the largest program bound since the last `release` (4.3 MB at the limits:
+/// 4,096 instructions, 32 groups).
 pub const Vm = struct {
     gpa: Allocator,
-    p: *const Program,
-    q0: Queue,
-    q1: Queue,
-    stack: std.ArrayList(Frame),
+    p: *const Program = undefined,
+    q0: Queue = .{},
+    q1: Queue = .{},
+    stack: std.ArrayList(Frame) = .empty,
     /// the slots of the thread being followed through `add`
-    caps: []usize,
+    caps: []usize = &.{},
     /// the slots of the best match so far
-    matched: []usize,
+    matched: []usize = &.{},
     /// slots this search tracks: 0 (is there a match), 2 (its span) or `p.slotCount()`
     nslots: usize = 0,
     found: bool = false,
-    /// instructions visited, across searches until reset by the caller
+    /// work done (see `cost`), across searches until reset by the caller
     work: u64 = 0,
     limit: u64 = std.math.maxInt(u64),
 
-    pub fn init(gpa: Allocator, p: *const Program) Allocator.Error!Vm {
+    pub fn init(gpa: Allocator) Vm {
+        return .{ .gpa = gpa };
+    }
+
+    /// Make the scratch ready for `p`.
+    pub fn bind(vm: *Vm, p: *const Program) Allocator.Error!void {
         const n = p.insts.len;
         const ns = p.slotCount();
-        var q0 = try Queue.init(gpa, n, ns);
-        errdefer q0.deinit(gpa);
-        var q1 = try Queue.init(gpa, n, ns);
-        errdefer q1.deinit(gpa);
+        errdefer vm.release();
+        try vm.q0.ensure(vm.gpa, n, ns);
+        try vm.q1.ensure(vm.gpa, n, ns);
         // each instruction is explored at most once per `add`, and pushes at most one frame
-        var stack = try std.ArrayList(Frame).initCapacity(gpa, n + 1);
-        errdefer stack.deinit(gpa);
-        const caps = try gpa.alloc(usize, ns);
-        errdefer gpa.free(caps);
-        const matched = try gpa.alloc(usize, ns);
-        return .{ .gpa = gpa, .p = p, .q0 = q0, .q1 = q1, .stack = stack, .caps = caps, .matched = matched };
+        vm.stack.clearRetainingCapacity();
+        try vm.stack.ensureTotalCapacityPrecise(vm.gpa, n + 1);
+        if (vm.caps.len < ns) {
+            vm.gpa.free(vm.caps);
+            vm.caps = &.{};
+            vm.caps = try vm.gpa.alloc(usize, ns);
+            vm.gpa.free(vm.matched);
+            vm.matched = &.{};
+            vm.matched = try vm.gpa.alloc(usize, ns);
+        }
+        vm.p = p;
+    }
+
+    /// Bytes of scratch memory held now.
+    pub fn bytes(vm: *const Vm) usize {
+        return vm.q0.bytes() + vm.q1.bytes() + vm.stack.capacity * @sizeOf(Frame) + (vm.caps.len + vm.matched.len) * @sizeOf(usize);
+    }
+
+    /// Give all the scratch memory back; `bind` again before the next search.
+    pub fn release(vm: *Vm) void {
+        vm.q0.deinit(vm.gpa);
+        vm.q1.deinit(vm.gpa);
+        vm.stack.clearAndFree(vm.gpa);
+        vm.gpa.free(vm.caps);
+        vm.gpa.free(vm.matched);
+        vm.caps = &.{};
+        vm.matched = &.{};
     }
 
     pub fn deinit(vm: *Vm) void {
-        vm.q0.deinit(vm.gpa);
-        vm.q1.deinit(vm.gpa);
-        vm.stack.deinit(vm.gpa);
-        vm.gpa.free(vm.caps);
-        vm.gpa.free(vm.matched);
+        vm.release();
     }
 
     /// Search `hay` from byte `from` (a character boundary) for the leftmost-first match,
@@ -198,7 +247,10 @@ pub const Vm = struct {
                         pc += 1;
                     },
                     .char, .class, .any, .any_not_nl, .match => {
-                        if (ns > 0) @memcpy(q.slots[j * ns ..][0..ns], vm.caps[0..ns]);
+                        if (ns > 0) {
+                            @memcpy(q.slots[j * ns ..][0..ns], vm.caps[0..ns]);
+                            vm.work += copyCost(ns);
+                        }
                         break;
                     },
                 }
@@ -219,7 +271,10 @@ pub const Vm = struct {
                 .match => {
                     vm.found = true;
                     if (earliest) return true;
-                    if (ns > 0) @memcpy(vm.matched[0..ns], runq.slots[j * ns ..][0..ns]);
+                    if (ns > 0) {
+                        @memcpy(vm.matched[0..ns], runq.slots[j * ns ..][0..ns]);
+                        vm.work += copyCost(ns);
+                    }
                     // leftmost-first: every thread after this one has lower priority
                     return false;
                 },
@@ -231,12 +286,23 @@ pub const Vm = struct {
             };
             if (!ok) continue;
             vm.work += 1;
-            if (ns > 0) @memcpy(vm.caps[0..ns], runq.slots[j * ns ..][0..ns]);
+            if (ns > 0) {
+                @memcpy(vm.caps[0..ns], runq.slots[j * ns ..][0..ns]);
+                vm.work += copyCost(ns);
+            }
             vm.add(nextq, pc + 1, next_pos, len, c, nx);
         }
         return false;
     }
 };
+
+/// The work a copy of `ns` capture slots costs: one unit per 32 slots. Measured (ReleaseSafe,
+/// x86-64): an instruction visit takes about 5 ns and a copy of 66 slots (32 groups) about
+/// 8 ns, so `work` tracks time for patterns with many groups too; spans (2 slots) cost nothing
+/// extra.
+inline fn copyCost(ns: usize) u64 {
+    return ns >> 5;
+}
 
 fn isWord(c: i32) bool {
     return switch (c) {

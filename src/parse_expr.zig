@@ -216,6 +216,13 @@ pub fn parsePostfix(p: *Parser) ParseError!*Expr {
                     _ = p.expectIdent("a field or method name") catch {};
                     // one syntax error per file, as `rite check` reports
                     p.silent = true;
+                    // the lexer dropped the newline after the dot (a statement can't end there),
+                    // so the next line's `let`, `if`, ... would run into this statement: end it
+                    // here, and the function around it still parses
+                    switch (p.peek()) {
+                        .newline, .eof, .r_brace => {},
+                        else => p.line_end_at = p.pos,
+                    }
                     const at: Span = .{ .start = span(dot).end, .end = span(dot).end };
                     e = try p.newExpr(e.span.to(span(dot)), .{ .field = .{ .obj = e, .name = "", .name_span = at } });
                     continue;

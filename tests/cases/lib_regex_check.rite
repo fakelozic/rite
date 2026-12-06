@@ -13,7 +13,7 @@ fn main()! {
     let bad = regex.compile("(\\w+)=(?=\\d)")?
     let count = regex.compile("[0-9]{4}")?
     let fake = regex.Match { start: 0, end: 1, text: "a" }
-    if let m = count.find("2026") {
+    if let m = count.find("2026")? {
         var mine = m
         mine.start = 3
     }

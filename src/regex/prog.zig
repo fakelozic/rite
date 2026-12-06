@@ -118,6 +118,15 @@ pub const Program = struct {
         p.arena.deinit();
     }
 
+    /// Turn every fast path off (`literal.zig`): the plain VM, which must give the same answers
+    /// (tests and the fuzzer run both, `fixture.zig`).
+    pub fn plain(p: *Program) void {
+        p.anchored = false;
+        p.line_anchored = false;
+        p.prefix = "";
+        p.literal = false;
+    }
+
     /// Capture slots a full search needs: a start and an end per group, group 0 included.
     pub fn slotCount(p: *const Program) usize {
         return 2 * (@as(usize, p.ngroups) + 1);

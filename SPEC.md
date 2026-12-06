@@ -167,7 +167,9 @@ An error that reaches the top of `main` prints `error[<kind>]: <message>` and th
 with 1 (`--json` gives the kind as `"error_kind"`).
 
 `e.kind` is an `ErrorKind`, a built-in enum. The built-in modules set it; `fail(msg)` gives `other`
-and `fail(msg, kind)` the kind given. To add context to an error and keep its kind, pass `e.kind`
+and `fail(msg, kind)` the kind given. `ErrorKind` is open: rite adds kinds as its library grows, so
+a `match` on it needs a `_` arm (E184), and a program that handles some kinds keeps compiling
+when a new one comes. To add context to an error and keep its kind, pass `e.kind`
 on:
 
 ```
@@ -202,9 +204,9 @@ fn main()! {
 | `no_space` | the disk is full, or the disk quota is used up |
 | `invalid` | bad input: a file that isn't UTF-8 text, a path with a NUL byte, a rename across file systems |
 | `failed`, `timeout` | a command that failed or took too long (with `proc`, coming next) |
-| `limit` | a published limit was reached: a `regex` walk over its work budget, too many matches |
 | `io` | the system failed: an I/O error, a file over `fs.read`'s 1 GiB, ... |
 | `other` | anything else, and `fail(msg)` without a kind |
+| `limit` | a published limit was reached: a `regex` search over its work budget, a result over 1 GiB |
 
 ```
 use fs
@@ -495,8 +497,8 @@ limits and examples.
 | --- | --- | --- |
 | `regex.compile(pattern)` | `regex.Pattern!` | kind `invalid` with the pattern byte and the fix; a literal pattern is checked by `rite check` (E282, E284) |
 | `regex.escape(text)` | `Str` | a pattern that matches exactly `text` |
-| `re.is_match(text)` | `Bool` | |
-| `re.find(text)` | `regex.Match?` | the first match: leftmost, then the first alternative and the greediest repeat |
+| `re.is_match(text)` | `Bool!` | |
+| `re.find(text)` | `regex.Match?!` | the first match: leftmost, then the first alternative and the greediest repeat |
 | `re.find_all(text)` | `List[regex.Match]!` | every match, none overlapping; after an empty match one character on |
 | `re.replace(text, with)` | `Str!` | `with` literally |
 | `re.replace_expand(text, template)` | `Str!` | `$<1>`, `$<name>`, `$$`; any other `$` fails with kind `invalid` |
@@ -505,9 +507,10 @@ limits and examples.
 | `m.span(i)` | `regex.Span?` | `start`, `end` |
 
 `regex.Pattern { source }` and `regex.Match { start, end, text }` (byte offsets) are made only by
-the library (E283). The walks (`find_all`, `replace`, `replace_expand`, `split`) share a work budget
-of `8 × (instructions + 1) × (bytes + 1) + 2^22` steps and fail with kind `limit` past it, past 2^24
-results or past 1 GiB of new text. Classes, `\b` and `(?i)` are ASCII; `.` is one UTF-8 character.
+the library (E283); `==` on a match compares `start`, `end` and `text`. Every search has a work
+budget of `min(8 × (instructions + 1), 2048) × (bytes + 1) + 2^22` steps, at most 2^30 (a walk,
+`find_all`, `replace`, `replace_expand`, `split`, shares one), and fails with kind `limit` past it;
+so does a `find_all` or `split` result over 1 GiB, or over 1 GiB of new text. Classes, `\b` and `(?i)` are ASCII; `.` is one UTF-8 character.
 
 ```
 use regex

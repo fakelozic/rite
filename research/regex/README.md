@@ -102,9 +102,10 @@ Here, `m` is the size of the *compiled* program, including expanded repetitions 
 **verified** What was built: the ordered Pike VM of "First implementation" 1–3 (`src/regex/`), a
 whole-literal search, a required-prefix skip, and a skip to the next line start for `(?m)^...`
 patterns (the "anchored" case below). There is no lazy DFA. Its answers equal Go's `regexp` on
-123 rite cases and on 94 cases of Go's `find_test.go` (`src/regex/testdata/`, checked in
-`zig build test`), and on 1.6 million generated cases from the differential fuzzer
-(`scripts/regex_fuzz.sh`, 0 disagreements in 60 s). On this corpus each rite run reported the
+147 rite cases and on 94 cases of Go's `find_test.go` (`src/regex/testdata/`, checked in
+`zig build test`, which also compares every case with the fast paths on and off), and on 4.4
+million generated cases from the differential fuzzer (`scripts/regex_fuzz.sh`, 0 disagreements
+in 240 s). On this corpus each rite run reported the
 same match count and span hash as bench.rs (`results/host.txt`) in every case.
 
 **verified** Method: `bash research/regex/bench_rite.sh`. It uses the same generated log as
@@ -125,23 +126,27 @@ Raw output: [results/rite.txt](results/rite.txt). Same machine as above, Zig 0.1
 
 | Case | Matches | rite engine (safe) | rite engine (fast) | rite engine, no literal paths (safe) | `rite run` script | Python `re` | rite ÷ Python (script) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rare literal | 32 | 12.1 | 10.8 | 275.1 | 11 | 4.1 | 2.7× slower |
-| Log fields | 3,574 | 52.8 | 44.2 | 286.8 | 51 | 8.4 | 6.1× slower |
-| Line anchored | 3,542 | 109.3 | 118.1 | 109.2 | 111 | 70.1 | 1.6× slower |
-| Missing suffix | 0 | 345.9 | 300.5 | 468.4 | 352 | 16.5 | 21× slower |
+| Rare literal | 32 | 10.8 | 9.6 | 239.6 | 10 | 3.6 | 2.8× slower |
+| Log fields | 3,574 | 46.5 | 42.6 | 254.4 | 48 | 7.2 | 6.7× slower |
+| Line anchored | 3,542 | 103.6 | 88.3 | 102.6 | 103 | 63.7 | 1.6× slower |
+| Missing suffix | 0 | 314.1 | 277.7 | 420.1 | 320 | 14.6 | 22× slower |
 
 Times are median milliseconds per scan of the whole log. Peak RSS was 15–16 MiB for the engine,
 39 MiB for `rite run` (the log is read from a file and held as a Str), and 41 MiB for Python.
 
-**verified** rite is slower than Python's `re` in all four cases: 1.6× to 21×. Python's engine
+**verified** rite is slower than Python's `re` in all four cases: 1.6× to 22×. Python's engine
 is a backtracking matcher in C with literal search tricks. On these patterns it tries each
 candidate line with a few dozen cheap steps. Without its literal paths, rite's Pike VM steps
 every live thread at every byte. It is close to the Rust Pike VM measured above (rare literal
-275 against 284 ms, fields 287 against 285, missing suffix 468 against 410) and far from the Rust
+240 against 284 ms, fields 254 against 285, missing suffix 420 against 410) and far from the Rust
 lazy DFA (about 21 ms). The worst case is "missing
 suffix": `request_id=[0-9a-f]{16}[^\n]*expired` with no match. The prefix skip only reaches
 the next line's `request_id=`, and the VM then runs to the end of each line. Run-to-run variation
 was up to about 10% (the line-anchored ReleaseFast run measured 94–118 ms across runs).
+The table was measured again after the checkpoint-4 fixes (the budget now also charges
+capture copies, and the VM's scratch memory is reused between searches). Every time was 4–25%
+lower than in the first run, Python's too (9–14%, with no code change), so the drop is the
+machine, not rite; the fixes cost nothing measurable here.
 
 **verified** Before the line-start skip, the line-anchored case took 261 ms (ReleaseSafe). With
 it, the case takes 109 ms. It was the only change kept because of this measurement. Another one

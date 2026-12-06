@@ -13,7 +13,9 @@ pub const later = [_][]const u8{"csv"};
 
 /// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`,
 /// `fail(msg, kind)` the kind given.
-pub const ErrorKind = enum { not_found, permission, exists, not_empty, not_dir, is_dir, loop, busy, no_space, invalid, failed, timeout, limit, io, other };
+/// What an error is about (`e.kind`). Open: new kinds are added at the end as the library grows,
+/// so a `match` on it needs a `_` arm (E184).
+pub const ErrorKind = enum { not_found, permission, exists, not_empty, not_dir, is_dir, loop, busy, no_space, invalid, failed, timeout, io, other, limit };
 
 /// `fs.Kind`: what `fs.info` found at a path. Symlinks are never followed, so a link is `link`.
 pub const FsKind = enum { file, dir, link, other };
@@ -32,8 +34,8 @@ pub const CmdField = enum { argv, dir, timeout_ms, input, env };
 pub const ResultField = enum { code, signal, out, err };
 /// The fields of `regex.Pattern` (made by `regex.compile`), in order.
 pub const PatternField = enum { source };
-/// The fields of `regex.Match` a program sees, in order. A match value has three more, hidden
-/// (`lib/regex.zig`): the text searched, the groups' offsets and the pattern.
+/// The fields of `regex.Match` a program sees, in order. A match value has two more, hidden
+/// (`lib/regex.zig`): the groups' offsets and the pattern.
 pub const MatchField = enum { start, end, text };
 /// The fields of `regex.Span`, in order.
 pub const SpanField = enum { start, end };
@@ -177,8 +179,8 @@ pub const fns = [_]Fn{
     .{ .id = .json_pretty, .module = .json, .name = "pretty", .params = &.{p("value", .any)}, .ret = .str, .fallible = true },
     .{ .id = .regex_compile, .module = .regex, .name = "compile", .params = &.{p("pattern", .str)}, .ret = .regex_pattern, .fallible = true },
     .{ .id = .regex_escape, .module = .regex, .name = "escape", .params = &.{p("text", .str)}, .ret = .str },
-    .{ .id = .re_is_match, .module = .regex, .name = "is_match", .params = &.{p("text", .str)}, .ret = .bool_, .recv = .regex_pattern },
-    .{ .id = .re_find, .module = .regex, .name = "find", .params = &.{p("text", .str)}, .ret = .opt_regex_match, .recv = .regex_pattern },
+    .{ .id = .re_is_match, .module = .regex, .name = "is_match", .params = &.{p("text", .str)}, .ret = .bool_, .fallible = true, .recv = .regex_pattern },
+    .{ .id = .re_find, .module = .regex, .name = "find", .params = &.{p("text", .str)}, .ret = .opt_regex_match, .fallible = true, .recv = .regex_pattern },
     .{ .id = .re_find_all, .module = .regex, .name = "find_all", .params = &.{p("text", .str)}, .ret = .list_regex_match, .fallible = true, .recv = .regex_pattern },
     .{ .id = .re_replace, .module = .regex, .name = "replace", .params = &.{ p("text", .str), p("with", .str) }, .ret = .str, .fallible = true, .recv = .regex_pattern },
     .{ .id = .re_replace_expand, .module = .regex, .name = "replace_expand", .params = &.{ p("text", .str), p("template", .str) }, .ret = .str, .fallible = true, .recv = .regex_pattern },

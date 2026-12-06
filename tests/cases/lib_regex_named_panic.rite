@@ -4,7 +4,7 @@ use regex
 
 fn main()! {
     let re = regex.compile("(?P<year>\\d+)-(?P<month>\\d+)")?
-    if let m = re.find("2026-12") {
+    if let m = re.find("2026-12")? {
         print(m.named("year") ?? "")
         print(m.named("yaer") ?? "")
     }

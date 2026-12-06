@@ -34,6 +34,10 @@ pub fn parseBlock(p: *Parser) ParseError!ast.Block {
 /// A statement ends at a newline, or right before a `}` that closes its block.
 pub fn endStmt(p: *Parser, what: []const u8) ParseError!void {
     if (p.peek() == .r_brace) return;
+    if (p.line_end_at == p.pos) {
+        p.line_end_at = null;
+        return;
+    }
     _ = try p.expect(.newline, what);
 }
 

@@ -6,10 +6,12 @@
 //! - Matching is leftmost-first, as in Go and RE2, and linear in the text: no backtracking.
 //! - `Iter` walks the non-overlapping matches the way Go's `FindAll` does: after an empty match
 //!   it moves one character on, and an empty match right where the previous match ended is
-//!   skipped. A whole walk (`find_all`, `replace`, `split`) shares one work budget,
-//!   `budget(prog, len)`: a fixed pattern can't take more than linear time even when every
-//!   search rescans the rest of the text (`a.*z|a` on "aaaa..."); past it the walk fails with
-//!   `error.Limit`. A single search needs no budget: it is linear by construction.
+//!   skipped.
+//! - Every call has a work budget, `budget(prog, len)`: a single search (`is_match`, `find`)
+//!   and a whole walk (`find_all`, `replace`, `split`, which share one). A single search is
+//!   linear by construction, but its constant grows with the program; a walk can rescan the
+//!   rest of the text after each match (`a.*z|a` on "aaaa..."). The budget bounds both in time
+//!   per byte and in total; past it the call fails with `error.Limit`.
 
 const std = @import("std");
 pub const prog = @import("prog.zig");
@@ -23,13 +25,30 @@ pub const Error = syntax.Error;
 pub const limits = prog.limits;
 pub const none = pike.none;
 
-/// The work budget of a walk over `len` bytes: `budget_factor` steps per instruction per byte,
-/// plus `budget_floor` so small texts never hit it.
+/// The work budget of one call over `len` bytes (a single search or a whole walk), in the VM's
+/// work units (`pike.zig`: instruction visits and capture copies; measured at 3.5 to 10 ns
+/// each, ReleaseSafe on x86-64): `perByte(p)` per byte, plus `budget_floor` (about 20-40 ms)
+/// so small texts never hit it, and never more than `budget_ceiling`.
+///   - `budget_factor` units per instruction per byte lets a walk rescan the text a few times
+///     (a fixed pattern is still linear) but stops `a.*z|a` on "aaa...", where every search
+///     rescans the rest of the text;
+///   - `max_per_byte` caps that for big programs: at most about 10 us per byte of text, where a
+///     plain search with a small pattern takes 20-100 ns. A single search with a big program
+///     can need more: `.{3900}z` keeps 3,900 threads alive and needed 7,800 units (50 ms) per
+///     byte before the cap;
+///   - `budget_ceiling` bounds one call whatever the text: about 4 to 10 s of work. A simple
+///     pattern (2 to 7 units per byte) can search a few hundred MB in one call.
 pub const budget_factor: u64 = 8;
+pub const max_per_byte: u64 = 2048;
 pub const budget_floor: u64 = 1 << 22;
+pub const budget_ceiling: u64 = 1 << 30;
+
+pub fn perByte(p: *const Program) u64 {
+    return @min(budget_factor * (@as(u64, p.insts.len) + 1), max_per_byte);
+}
 
 pub fn budget(p: *const Program, len: usize) u64 {
-    return budget_factor *| (@as(u64, p.insts.len) +| 1) *| (@as(u64, len) +| 1) +| budget_floor;
+    return @min(perByte(p) *| (@as(u64, len) +| 1) +| budget_floor, budget_ceiling);
 }
 
 pub const Regex = struct {
@@ -39,13 +58,16 @@ pub const Regex = struct {
 
     pub const Compiled = union(enum) { ok: Regex, err: Error };
 
-    /// Compile `pattern`. An error's text is allocated in `err_arena`.
+    /// Compile `pattern` into a program and scratch memory of its own (`deinit` frees both).
+    /// An error's text is allocated in `err_arena`.
     pub fn compile(gpa: Allocator, err_arena: Allocator, pattern: []const u8) Allocator.Error!Compiled {
         switch (try compiler.compile(gpa, err_arena, pattern)) {
             .err => |e| return .{ .err = e },
             .ok => |p| {
                 errdefer compiler.destroy(gpa, p);
-                return .{ .ok = .{ .gpa = gpa, .p = p, .vm = try pike.Vm.init(gpa, p) } };
+                var vm: pike.Vm = .init(gpa);
+                try vm.bind(p);
+                return .{ .ok = .{ .gpa = gpa, .p = p, .vm = vm } };
             },
         }
     }
@@ -59,16 +81,16 @@ pub const Regex = struct {
         return r.p.ngroups;
     }
 
-    /// Is there a match anywhere in `hay`? Stops at the first one reached.
-    pub fn isMatch(r: *Regex, hay: []const u8) bool {
+    /// Is there a match anywhere in `hay`? Stops at the first one reached. Under the budget.
+    pub fn isMatch(r: *Regex, hay: []const u8) error{Limit}!bool {
         if (r.p.literal) return std.mem.find(u8, hay, r.p.prefix) != null;
-        r.vm.limit = std.math.maxInt(u64);
-        return r.vm.search(hay, 0, 0, true) catch unreachable;
+        r.start(hay.len);
+        return r.vm.search(hay, 0, 0, true);
     }
 
     /// The leftmost-first match at or after `from`: its capture slots (2 per group, group 0
     /// first; `none` when a group took no part), or only group 0 without `groups`. The slice is
-    /// the VM's: valid until the next search.
+    /// the VM's: valid until the next search. Adds to the work of the current call (`start`).
     pub fn find(r: *Regex, hay: []const u8, from: usize, groups: bool) error{Limit}!?[]const usize {
         if (r.p.literal) {
             const at = from + (std.mem.find(u8, hay[from..], r.p.prefix) orelse return null);
@@ -83,18 +105,22 @@ pub const Regex = struct {
         return r.vm.matched[0..ns];
     }
 
-    /// A single search, with no budget.
-    pub fn findOnce(r: *Regex, hay: []const u8, groups: bool) ?[]const usize {
-        r.vm.work = 0;
-        r.vm.limit = std.math.maxInt(u64);
-        return r.find(hay, 0, groups) catch unreachable;
+    /// A single search, under the budget.
+    pub fn findOnce(r: *Regex, hay: []const u8, groups: bool) error{Limit}!?[]const usize {
+        r.start(hay.len);
+        return r.find(hay, 0, groups);
     }
 
-    /// Walk every match of `hay` under one budget (`budget`).
+    /// Walk every match of `hay` under one budget.
     pub fn iter(r: *Regex, hay: []const u8, groups: bool) Iter {
-        r.vm.work = 0;
-        r.vm.limit = budget(r.p, hay.len);
+        r.start(hay.len);
         return .{ .r = r, .hay = hay, .groups = groups };
+    }
+
+    /// Start a call over `len` bytes: no work done yet, and its budget.
+    pub fn start(r: *Regex, len: usize) void {
+        r.vm.work = 0;
+        r.vm.limit = budget(r.p, len);
     }
 };
 

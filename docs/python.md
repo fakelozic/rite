@@ -35,7 +35,7 @@ running.
 | `sys.argv[1:]` | `env.args()` (after `use env`) |
 | `os.environ.get("K")` | `env.get("K")` (a `Str?`) |
 | `Path.home()` | `env.home()` |
-| `import re`, `re.search(p, s)` | `use regex`, then `regex.compile(p)?.find(s)` (see [Regular expressions](regex)) |
+| `import re`, `re.search(p, s)` | `use regex`, then `regex.compile(p)?.find(s)?` (see [Regular expressions](regex)) |
 | `except FileNotFoundError:` | `err(e) => if e.kind == ErrorKind.not_found { ... }` |
 | `raise FileNotFoundError("no config")` | `fail("no config", ErrorKind.not_found)` |
 | `raise RuntimeError(f"loading: {e}") from e` | `fail("loading: {e.message}", e.kind)` (keeps the kind) |

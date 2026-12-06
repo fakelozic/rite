@@ -91,6 +91,8 @@ fn hexEscape(p: *Parser, start: u32) ParseError!u21 {
         if (p.atEnd()) return p.fail(start, ds, bad, "this `\\x{{` is never closed", .{});
         const digits = p.src[ds..p.pos];
         p.pos += 1;
+        // only hex digits: `parseInt` would also take a sign (`\x{-0}`, `\x{+b}`), Go doesn't
+        if (!allHex(digits)) return p.fail(start, p.pos, bad, "`{s}` isn't a hex number", .{digits});
         const v = std.fmt.parseInt(u32, digits, 16) catch return p.fail(start, p.pos, bad, "`{s}` isn't a hex number", .{digits});
         if (digits.len == 0 or digits.len > 6 or v > max_cp or (v >= 0xD800 and v <= 0xDFFF)) {
             return p.fail(start, p.pos, "use a code point from 0 to 10FFFF that isn't a surrogate (D800-DFFF)", "`\\x{{{s}}}` isn't a Unicode character", .{digits});
@@ -99,9 +101,15 @@ fn hexEscape(p: *Parser, start: u32) ParseError!u21 {
     }
     if (p.pos + 2 > p.src.len) return p.fail(start, @intCast(p.src.len), bad, "`\\x` needs two hex digits", .{});
     const digits = p.src[p.pos .. p.pos + 2];
+    if (!allHex(digits)) return p.fail(start, p.pos + 2, bad, "`\\x` needs two hex digits", .{});
     const v = std.fmt.parseInt(u8, digits, 16) catch return p.fail(start, p.pos + 2, bad, "`\\x` needs two hex digits", .{});
     p.pos += 2;
     return v;
+}
+
+fn allHex(s: []const u8) bool {
+    for (s) |c| if (!std.ascii.isHex(c)) return false;
+    return true;
 }
 
 /// `[...]` at `p.pos`.
@@ -149,10 +157,7 @@ fn classAtom(p: *Parser, r: *Ranges) ParseError!?u21 {
             .perl => |pc| {
                 var sub: Ranges = .empty;
                 try perlRanges(p.a, &sub, pc.which);
-                if (pc.negated) {
-                    normalize(&sub);
-                    try negate(p.a, &sub);
-                }
+                if (pc.negated) try negateFolded(p, &sub);
                 try r.appendSlice(p.a, sub.items);
                 if (p.peek() == '-' and p.peekAt(1) != ']' and p.pos + 1 < p.src.len) {
                     return p.fail(start, p.pos + 1, "write a range between two characters, like `a-z`; put `-` last to match it", "a class like `\\d` can't start a range", .{});
@@ -187,19 +192,30 @@ const posix = [_]struct { []const u8, []const Range }{
 /// `[:name:]` or `[:^name:]` inside a class. False when it isn't one (then `[` is a literal).
 fn posixClass(p: *Parser, r: *Ranges) ParseError!bool {
     const rest = p.src[p.pos..];
-    const close = std.mem.indexOf(u8, rest, ":]") orelse return false;
+    // look for the closing `:]` after the opening `[:`, never inside it: in `[:]` the opener's
+    // own `:` is followed by `]` (Go: `strings.Index(t[2:], ":]")`)
+    const close = 2 + (std.mem.indexOf(u8, rest[2..], ":]") orelse return false);
     var name = rest[2..close];
     const neg = name.len > 0 and name[0] == '^';
     if (neg) name = name[1..];
     for (posix) |e| if (std.mem.eql(u8, e[0], name)) {
         var sub: Ranges = .empty;
         try sub.appendSlice(p.a, e[1]);
-        if (neg) try negate(p.a, &sub);
+        // fold before negating, as Go's `appendGroup` does: `(?i)[[:^lower:]]` is "not a
+        // letter of either case", and folding `[^a-z]` afterwards would add `a-z` back
+        if (neg) try negateFolded(p, &sub);
         try r.appendSlice(p.a, sub.items);
         p.pos += @intCast(close + 2);
         return true;
     };
     return p.fail(p.pos, p.pos + @as(u32, @intCast(close + 2)), "the classes are alnum alpha ascii blank cntrl digit graph lower print punct space upper word xdigit", "unknown class `{s}`", .{rest[0 .. close + 2]});
+}
+
+/// A negated named class inside `[...]`: fold it first under `(?i)`, then negate it.
+fn negateFolded(p: *Parser, sub: *Ranges) Allocator.Error!void {
+    if (p.flags.i) try foldAscii(p.a, sub);
+    normalize(sub);
+    try negate(p.a, sub);
 }
 
 /// `\d` `\s` `\w` as Go has them (ASCII only).

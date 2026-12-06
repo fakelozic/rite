@@ -1,19 +1,22 @@
 #!/usr/bin/env python3
 # Make N random regex cases as JSON lines {"p": pattern, "t": text} for scripts/regex_fuzz.sh.
 #   structured (default): patterns from the syntax rite supports (alternation, groups, named
-#     groups, flags, classes, Perl classes, anchors, every repeat form), texts over a small
-#     alphabet with UTF-8 and CRLF in it, so matches are frequent and edge cases common;
-#   --any: patterns of random characters from the pattern alphabet (`(`, `[`, `\`, `{`, ...),
-#     to fuzz the parser.
+#     groups, flags, classes, Perl classes, anchors, every repeat form, negated POSIX classes
+#     under (?i), U+FFFD), texts over a small alphabet with UTF-8, U+FFFD and CRLF in it, so
+#     matches are frequent and edge cases common (regex-check also runs every case on texts
+#     with bad UTF-8 bytes, fast paths on and off: fixture.zig `fastPathsAgree`);
+#   --any: patterns of random characters from the pattern alphabet (`(`, `[`, `\`, `{`, `[:`,
+#     `:]`, ...), to fuzz the parser.
 # Usage: regex_fuzz_gen.py N SEED [--any]
 import json, random, sys
 
 N, seed = int(sys.argv[1]), int(sys.argv[2])
 anymode = len(sys.argv) > 3 and sys.argv[3] == "--any"
 R = random.Random(seed)
-TEXT = ["a", "a", "b", "b", "c", " ", "\n", "\r", "1", "é", "日", "_", "A", "B"]
-LIT = ["a", "b", "c", "a", "b", "é", " ", "\\n", "\\.", "A", "1", "日", "\\x41", "\\x{e9}"]
-CLS = ["[ab]", "[^a]", "[a-c]", "[^\\n]", "[\\d]", "[\\w ]", "[[:alpha:]]", "[é-ë]", "[]a]", "[a-]", "[^ab\\s]"]
+TEXT = ["a", "a", "b", "b", "c", " ", "\n", "\r", "1", "é", "日", "_", "A", "B", ":", "[", "\ufffd"]
+LIT = ["a", "b", "c", "a", "b", "é", " ", "\\n", "\\.", "A", "1", "日", "\\x41", "\\x{e9}", "\\x{fffd}", "\\x{10ffff}"]
+CLS = ["[ab]", "[^a]", "[a-c]", "[^\\n]", "[\\d]", "[\\w ]", "[[:alpha:]]", "[é-ë]", "[]a]", "[a-]", "[^ab\\s]",
+       "[[:^lower:]]", "[[:^upper:]b]", "[^[:^alpha:]]", "[[:]]", "[[:]", "[^\\x00-\\x{10FFFF}]", "[\\D]", "[^\\W]"]
 PERL = ["\\d", "\\w", "\\s", "\\D", "\\W", "\\S", "."]
 ASSERT = ["^", "$", "\\b", "\\B", "\\A", "\\z"]
 names = 0
@@ -48,7 +51,8 @@ def concat(d):
 def alt(d):
     return "|".join(concat(d) for _ in range(1 if R.random() < 0.7 else R.randrange(2, 4)))
 
-ANY = list("()[]{}|*+?.^$\\-:,<>=!PabcÉ019dswbBAzZxnpQkg ") + ["(?", "(?:", "(?P<", "[:alpha:]", "\\x{", "{2,", "é"]
+ANY = list("()[]{}|*+?.^$\\-:,<>=!PabcÉ019dswbBAzZxnpQkg ") + ["(?", "(?:", "(?P<", "[:alpha:]", "\\x{", "{2,", "é",
+       "[:]", ":]", "[[:", "[:^", "\\x{fffd}", "[:lower:]"]
 for _ in range(N):
     names = 0
     if anymode:

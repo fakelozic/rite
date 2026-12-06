@@ -781,3 +781,11 @@ test "built-in modules: use, calls, types, error kinds" {
     try expectErr("fn main() {\n    eprint(1, 2)\n}\n", "E270", null);
     try expectErr("fn main(args: List[Str]) {\n}\n", "E106", "env.args()");
 }
+
+test "a match on ErrorKind needs a `_` arm, even when it lists every kind" {
+    // the library adds kinds as it grows; a program that lists today's must still compile then
+    const every = "fn f()! {\n    fail(\"x\")\n}\nfn main() {\n    match f() {\n        ok(_) => print(0)\n        err(e) => match e.kind {\n            not_found => print(1)\n            permission => print(1)\n            exists => print(1)\n            not_empty => print(1)\n            not_dir => print(1)\n            is_dir => print(1)\n            loop => print(1)\n            busy => print(1)\n            no_space => print(1)\n            invalid => print(1)\n            failed => print(1)\n            timeout => print(1)\n            io => print(1)\n            other => print(1)\n            limit => print(1)\n        }\n    }\n}\n";
+    try expectErr(every, "E184", "rite adds kinds");
+    const some = "fn f()! {\n    fail(\"x\")\n}\nfn main() {\n    match f() {\n        ok(_) => print(0)\n        err(e) => match e.kind {\n            not_found => print(1)\n            _ => print(2)\n        }\n    }\n}\n";
+    try expectOk(some);
+}

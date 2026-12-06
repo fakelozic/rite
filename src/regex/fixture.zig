@@ -65,13 +65,13 @@ pub fn checkOne(gpa: Allocator, a: Allocator, c: Case) !?[]const u8 {
     // `s` (Python's answers, research/regex/compare_py.py) checks matches only
     if (c.s) |s| {
         var fields: std.ArrayList([]const u8) = .empty;
-        try ops.split(a, &fields, &r, c.t);
+        try ops.splitAll(a, &fields, &r, c.t);
         const want_s: []const []const u8 = if (c.t.len == 0) &.{""} else s;
         if (!sameStrs(fields.items, want_s)) return try std.fmt.allocPrint(a, "split: want {f}, got {f}", .{ std.json.fmt(want_s, .{}), std.json.fmt(fields.items, .{}) });
     }
 
-    var out: std.ArrayList(u8) = .empty;
-    try ops.replace(a, &out, &r, c.t, "<>");
+    var out: ops.Out = .empty;
+    try ops.replace(a, &out, &r, c.t, "<>", ops.max_output);
     if (c.r) |want_r| if (!std.mem.eql(u8, out.items, want_r)) return try std.fmt.allocPrint(a, "replace: want {f}, got {f}", .{ std.json.fmt(want_r, .{}), std.json.fmt(out.items, .{}) });
 
     if (c.x) |want_x| {
@@ -80,16 +80,67 @@ pub fn checkOne(gpa: Allocator, a: Allocator, c: Case) !?[]const u8 {
             .bad => |b| return b.msg,
         };
         out.clearRetainingCapacity();
-        try ops.replaceExpand(a, &out, &r, c.t, t);
+        try ops.replaceExpand(a, &out, &r, c.t, t, ops.max_output);
         if (!std.mem.eql(u8, out.items, want_x)) return try std.fmt.allocPrint(a, "replace_expand: want {f}, got {f}", .{ std.json.fmt(want_x, .{}), std.json.fmt(out.items, .{}) });
     }
 
     // is_match and a single find agree with the walk
-    if (r.isMatch(c.t) != (want.len > 0)) return "is_match disagrees with find_all";
-    const first = r.findOnce(c.t, true);
+    if (try r.isMatch(c.t) != (want.len > 0)) return "is_match disagrees with find_all";
+    const first = try r.findOnce(c.t, true);
     if ((first == null) != (want.len == 0)) return "find disagrees with find_all";
     if (first) |f| for (f, want[0]) |s, w| if ((if (s == rx.none) -1 else @as(i64, @intCast(s))) != w) return "find disagrees with the first of find_all";
+    return fastPathsAgree(gpa, a, c.p, c.t);
+}
+
+/// Why the fast paths (`literal.zig`) and the plain VM disagree on `pattern` over `text` and over
+/// `text` with some bytes made invalid UTF-8 (`b` -> FF, `c` -> a cut-off 3-byte sequence), or
+/// null when every search gives the same answer both ways.
+pub fn fastPathsAgree(gpa: Allocator, a: Allocator, pattern: []const u8, text: []const u8) !?[]const u8 {
+    var fast = switch (try rx.Regex.compile(gpa, a, pattern)) {
+        .ok => |r| r,
+        .err => return null,
+    };
+    defer fast.deinit();
+    var plain = (try rx.Regex.compile(gpa, a, pattern)).ok;
+    defer plain.deinit();
+    plain.p.plain();
+    var bad: std.ArrayList(u8) = .empty;
+    for (text) |ch| try bad.appendSlice(a, switch (ch) {
+        'b' => "\xff",
+        'c' => "\xe2\x82",
+        else => &.{ch},
+    });
+    for ([_][]const u8{ text, bad.items }) |t| {
+        for ([_]bool{ true, false }) |groups| {
+            const x = try walk(a, &fast, t, groups);
+            const y = try walk(a, &plain, t, groups);
+            if (!sameRows(x, y)) return try std.fmt.allocPrint(a, "fast paths give {f}, the plain VM {f} on {f}", .{ std.json.fmt(x, .{}), std.json.fmt(y, .{}), std.json.fmt(t, .{}) });
+            // a single search from every character boundary
+            var from: usize = 0;
+            while (from <= t.len) {
+                fast.start(t.len);
+                plain.start(t.len);
+                const f = try fast.find(t, from, groups);
+                const g = try plain.find(t, from, groups);
+                if ((f == null) != (g == null) or (f != null and !std.mem.eql(usize, f.?, g.?))) return try std.fmt.allocPrint(a, "find from {d}: the fast paths and the plain VM disagree on {f}", .{ from, std.json.fmt(t, .{}) });
+                const w = @import("pike.zig").decodeAt(t, from)[1];
+                from += if (w == 0) 1 else w;
+            }
+        }
+        if (try fast.isMatch(t) != try plain.isMatch(t)) return try std.fmt.allocPrint(a, "is_match: the fast paths and the plain VM disagree on {f}", .{std.json.fmt(t, .{})});
+    }
     return null;
+}
+
+fn walk(a: Allocator, r: *rx.Regex, t: []const u8, groups: bool) ![]const []const i64 {
+    var rows: std.ArrayList([]const i64) = .empty;
+    var it = r.iter(t, groups);
+    while (try it.next()) |m| {
+        const row = try a.alloc(i64, m.len);
+        for (m, row) |s, *d| d.* = if (s == rx.none) -1 else @intCast(s);
+        try rows.append(a, row);
+    }
+    return rows.items;
 }
 
 fn sameRows(x: []const []const i64, y: []const []const i64) bool {

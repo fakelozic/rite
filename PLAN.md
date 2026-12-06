@@ -307,7 +307,10 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
    Lua 5.4, with the lowest peak memory of the runtimes compared** (Python, Bun, Lua 5.4, LuaJIT;
    Go as the stretch aim). The goal, in the user's words: "if we can't make it fastest while taking
    lowest resources not point in making".
-6. **Machine-code tier**, after the VM.
+6. **Machine-code tier**, after the VM: a JIT and ahead-of-time compilation (user 2026-12-06: "i
+   really want to beat bun as runtime and make it the best scripting language compared to python
+   and js. We will add jit and ahead of time compilation someday"). Gate: faster than Bun on the
+   benchmarks, with rite's lower start-up time and memory kept.
 7. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
 
 ## 10. Decisions log

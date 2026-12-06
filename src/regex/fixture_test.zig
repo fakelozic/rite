@@ -17,7 +17,7 @@ fn run(comptime name: []const u8, min_cases: usize) !void {
 }
 
 test "rite's cases agree with Go" {
-    try run("rite.jsonl", 123);
+    try run("rite.jsonl", 147);
 }
 
 test "Go's find_test.go table agrees with Go" {

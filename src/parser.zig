@@ -40,6 +40,9 @@ pub const Parser = struct {
     recover: bool = false,
     /// set after the first error in editor mode: later failures add no diagnostics
     silent: bool = false,
+    /// editor mode: the index of the token after a dangling `re.` when it is on a later line;
+    /// the statement ends there as if at a newline (`parse_expr.zig`, `endStmt`)
+    line_end_at: ?u32 = null,
     /// editor mode: a function whose signature parsed but whose body didn't (kept as its stub)
     sig_fn: ?*ast.FnDecl = null,
 

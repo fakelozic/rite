@@ -2,37 +2,55 @@
 //! `replace` with literal text, `replace_expand` with a template (`$<1>`, `$<name>`, `$$`), and
 //! `split`. Their results match Go's `ReplaceAllLiteralString`, `ReplaceAllString` (for the
 //! template forms rite accepts) and `Split(s, -1)`, except that splitting an empty text always
-//! gives one empty field (Go gives none for an empty pattern). Results are capped: at most
-//! `max_results` matches or fields, at most `max_output` bytes of new text.
+//! gives one empty field (Go gives none for an empty pattern).
+//!
+//! Results are capped: `replace` and `replace_expand` make at most `max_output` bytes, and
+//! `find_all` and `split` (`lib/regex.zig`) build at most `max_result_bytes` of values. The
+//! output of a replace grows in one heap buffer (`Out`): a big buffer grows in place (mremap),
+//! so the peak is the output itself, and the caller can turn the buffer into the result
+//! without copying it.
 
 const std = @import("std");
 const rx = @import("regex.zig");
 
 const Allocator = std.mem.Allocator;
 
-/// The most matches `find_all` returns, and fields `split` returns.
-pub const max_results: usize = 1 << 24;
 /// The most bytes `replace` and `replace_expand` make.
 pub const max_output: usize = 1 << 30;
+/// The most memory the values `find_all` and `split` give back may take, counted as each
+/// value's size (`lib/regex.zig`).
+pub const max_result_bytes: usize = 1 << 30;
 
-pub const Error = Allocator.Error || error{ Limit, TooMany, TooLong };
+pub const Error = Allocator.Error || error{ Limit, TooLong };
 
-/// Every match of `r` in `hay` replaced by `with`, taken as plain text.
-pub fn replace(a: Allocator, out: *std.ArrayList(u8), r: *rx.Regex, hay: []const u8, with: []const u8) Error!void {
+/// A replace's output: 8-byte aligned, so a string header can sit in front of the text.
+pub const Out = std.array_list.Aligned(u8, .of(u64));
+
+/// Every match of `r` in `hay` replaced by `with`, taken as plain text, appended to `out` (in
+/// `gpa`): at most `max` bytes.
+pub fn replace(gpa: Allocator, out: *Out, r: *rx.Regex, hay: []const u8, with: []const u8, max: usize) Error!void {
+    var w: Writer = .{ .gpa = gpa, .out = out, .end = out.items.len +| max };
     var it = r.iter(hay, false);
     var last: usize = 0;
     while (try it.next()) |m| {
-        try put(a, out, hay[last..m[0]]);
-        try put(a, out, with);
+        try w.put(hay[last..m[0]]);
+        try w.put(with);
         last = m[1];
     }
-    try put(a, out, hay[last..]);
+    try w.put(hay[last..]);
 }
 
-fn put(a: Allocator, out: *std.ArrayList(u8), s: []const u8) Error!void {
-    if (out.items.len + s.len > max_output) return error.TooLong;
-    try out.appendSlice(a, s);
-}
+const Writer = struct {
+    gpa: Allocator,
+    out: *Out,
+    /// `out` may grow up to this length
+    end: usize,
+
+    fn put(w: *Writer, s: []const u8) Error!void {
+        if (s.len > w.end - w.out.items.len) return error.TooLong;
+        try w.out.appendSlice(w.gpa, s);
+    }
+};
 
 /// A parsed `replace_expand` template.
 pub const Template = struct {
@@ -89,39 +107,61 @@ pub const Template = struct {
     }
 };
 
-/// Every match replaced by `t` with its groups filled in; a group that took no part is empty.
-pub fn replaceExpand(a: Allocator, out: *std.ArrayList(u8), r: *rx.Regex, hay: []const u8, t: Template) Error!void {
+/// Every match replaced by `t` with its groups filled in (a group that took no part is
+/// empty), appended to `out` (in `gpa`): at most `max` bytes.
+pub fn replaceExpand(gpa: Allocator, out: *Out, r: *rx.Regex, hay: []const u8, t: Template, max: usize) Error!void {
+    var w: Writer = .{ .gpa = gpa, .out = out, .end = out.items.len +| max };
     var it = r.iter(hay, true);
     var last: usize = 0;
     while (try it.next()) |m| {
-        try put(a, out, hay[last..m[0]]);
+        try w.put(hay[last..m[0]]);
         for (t.parts) |part| switch (part) {
-            .text => |s| try put(a, out, s),
-            .group => |g| if (m[2 * g] != rx.none) try put(a, out, hay[m[2 * g]..m[2 * g + 1]]),
+            .text => |s| try w.put(s),
+            .group => |g| if (m[2 * g] != rx.none) try w.put(hay[m[2 * g]..m[2 * g + 1]]),
         };
         last = m[1];
     }
-    try put(a, out, hay[last..]);
+    try w.put(hay[last..]);
 }
 
 /// The text between the matches, by Go's `Split(s, -1)` rules: a match that ends at byte 0 (an
 /// empty match at the start) adds no field before it, and the text after the last match is a
 /// field unless that match starts at the very end (an empty match there). So a match that takes
 /// characters at either end gives an empty field there, and an empty match gives none. The empty
-/// text gives one empty field (Go gives none when the pattern can match it). `fields` gets slices
-/// of `hay`.
-pub fn split(a: Allocator, fields: *std.ArrayList([]const u8), r: *rx.Regex, hay: []const u8) Error!void {
-    if (hay.len == 0) return fields.append(a, hay);
-    var it = r.iter(hay, false);
-    var beg: usize = 0;
-    var end: usize = 0;
-    while (try it.next()) |m| {
-        end = m[0];
-        if (m[1] != 0) {
-            if (fields.items.len >= max_results) return error.TooMany;
-            try fields.append(a, hay[beg..end]);
-        }
-        beg = m[1];
+/// text gives one empty field (Go gives none when the pattern can match it). Fields are slices
+/// of `hay`, one at a time, so the caller builds its result with nothing in between.
+pub const Split = struct {
+    it: rx.Iter,
+    hay: []const u8,
+    beg: usize = 0,
+    end: usize = 0,
+    state: enum { walking, last, done } = .walking,
+
+    pub fn init(r: *rx.Regex, hay: []const u8) Split {
+        return .{ .it = r.iter(hay, false), .hay = hay, .state = if (hay.len == 0) .last else .walking };
     }
-    if (end != hay.len) try fields.append(a, hay[beg..]);
+
+    pub fn next(s: *Split) error{Limit}!?[]const u8 {
+        while (s.state == .walking) {
+            const m = try s.it.next() orelse {
+                s.state = .last;
+                break;
+            };
+            const field = s.hay[s.beg..m[0]];
+            s.end = m[0];
+            s.beg = m[1];
+            if (m[1] != 0) return field;
+        }
+        if (s.state == .last) {
+            s.state = .done;
+            if (s.hay.len == 0 or s.end != s.hay.len) return s.hay[s.beg..];
+        }
+        return null;
+    }
+};
+
+/// Every field of `split`, into `fields` (for tests and the fuzzer).
+pub fn splitAll(a: Allocator, fields: *std.ArrayList([]const u8), r: *rx.Regex, hay: []const u8) (Allocator.Error || error{Limit})!void {
+    var sp: Split = .init(r, hay);
+    while (try sp.next()) |f| try fields.append(a, f);
 }

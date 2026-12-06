@@ -581,16 +581,16 @@ pub fn libAlias(m: stdlib.Module, name: []const u8) ?[]const u8 {
         .{ .env, "environ", "use `env.get(name)` (a `Str?`)" },
         .{ .hash, "md5", "only `hash.sha256(text)` and `hash.sha256_file(path)` exist" },
         .{ .hash, "sha1", "only `hash.sha256(text)` and `hash.sha256_file(path)` exist" },
-        .{ .regex, "search", "compile the pattern once, then search: `let re = regex.compile(p)?` and `re.find(text)` (a `regex.Match?`)" },
-        .{ .regex, "match", "compile it with a `^` in front, then search: `regex.compile(\"^...\")?.find(text)`" },
-        .{ .regex, "fullmatch", "compile `^(?:...)$`, then `re.is_match(text)`" },
+        .{ .regex, "search", "compile the pattern once, then search: `let re = regex.compile(p)?` and `re.find(text)?` (a `regex.Match?`)" },
+        .{ .regex, "match", "compile it with a `^` in front, then search: `regex.compile(\"^...\")?.find(text)?`" },
+        .{ .regex, "fullmatch", "compile `^(?:...)$`, then `re.is_match(text)?`" },
         .{ .regex, "findall", "compile it, then `re.find_all(text)?` (each a `regex.Match`: `m.text`, `m.group(1)`)" },
         .{ .regex, "finditer", "compile it, then `for m in re.find_all(text)? { ... }`" },
         .{ .regex, "sub", "compile it, then `re.replace(text, with)?` (plain text) or `re.replace_expand(text, \"$<1>\")?` (with groups)" },
         .{ .regex, "subn", "compile it, then `re.replace(text, with)?`; count with `re.find_all(text)?.len()`" },
         .{ .regex, "split", "compile it, then `re.split(text)?`" },
-        .{ .regex, "is_match", "compile it, then `re.is_match(text)`: `regex.compile(p)?.is_match(text)`" },
-        .{ .regex, "find", "compile it, then `re.find(text)`" },
+        .{ .regex, "is_match", "compile it, then `re.is_match(text)?`: `regex.compile(p)?.is_match(text)?`" },
+        .{ .regex, "find", "compile it, then `re.find(text)?`" },
         .{ .regex, "find_all", "compile it, then `re.find_all(text)?`" },
         .{ .regex, "replace", "compile it, then `re.replace(text, with)?`" },
         .{ .regex, "Compile", "use `regex.compile(pattern)?`" },
@@ -611,7 +611,7 @@ pub fn pythonModule(name: []const u8) ?[]const u8 {
     if (eq(u8, name, "hashlib")) return "use `use hash`: `hash.sha256(text)`";
     if (eq(u8, name, "subprocess")) return "use `use proc`: `proc.run([\"git\", \"status\"])?` (a list, never a shell string)";
     if (eq(u8, name, "datetime")) return "use `use time`: `time.now()`, `time.iso(t)`, `time.parse_iso(s)?`";
-    if (eq(u8, name, "re")) return "use `use regex`: `let re = regex.compile(\"[0-9]+\")?`, then `re.find(text)`";
+    if (eq(u8, name, "re")) return "use `use regex`: `let re = regex.compile(\"[0-9]+\")?`, then `re.find(text)?`";
     return null;
 }
 

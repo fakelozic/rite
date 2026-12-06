@@ -129,10 +129,14 @@ test "completion: locals in scope, with types; loop and match bindings only in t
     // a closure parameter inside the closure only
     const in_closure = try at(a, fx, after("item.len", 0, -4));
     try expectHas(in_closure, "item", "Str");
-    const after_closure = try at(a, fx, after("print(\"{first}", 0, 0));
+    // inside the `{...}` of a string: code (in the string text itself nothing is offered)
+    const after_closure = try at(a, fx, after("print(\"{first}", 0, -1));
     try expectNot(after_closure, "item");
     try expectHas(after_closure, "first", "Int");
     try expectHas(after_closure, "keys", "Str");
+    // in the text of a string: nothing, also right after a `{...}`
+    try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, after("print(\"{first} ", 0, 0))).len);
+    try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, after("print(\"{first}", 0, 0))).len);
 
     // a match binding inside its arm; params; a method's params
     const in_arm = try at(a, fx, after("radius * ", 0, 0));

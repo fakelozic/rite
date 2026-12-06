@@ -61,7 +61,7 @@ const src =
     \\    let re = regex.compile("[0-9]+")?
     \\    let p = Point { x: 1 }
     \\    let word = "w"
-    \\    if let m = re.find("a1") {
+    \\    if let m = re.find("a1")? {
     \\        print(m.text)
     \\    }
     \\    let c = Color.red
@@ -86,7 +86,7 @@ test "member completion: a module, library types, a struct, Str, an enum" {
     // `re.` on the line being typed (it doesn't parse): the pattern's field and methods
     const pat = try at(a, fx, "    re.");
     try expectHas(pat, "source", "Str");
-    try expectHas(pat, "find", "regex.Pattern.find(text: Str) -> regex.Match?");
+    try expectHas(pat, "find", "regex.Pattern.find(text: Str) -> regex.Match?!");
     try expectHas(pat, "find_all", "regex.Pattern.find_all(text: Str) -> List[regex.Match]!");
     try expectHas(pat, "replace_expand", "regex.Pattern.replace_expand(text: Str, template: Str) -> Str!");
     try std.testing.expect(detail(pat, "group") == null);
@@ -129,7 +129,7 @@ test "hover on regex calls, methods and fields" {
     const w: index.find.World = .{ .g = &fx.g, .an = &fx.an };
     const cases = [_][2][]const u8{
         .{ "regex.comp", "regex.compile(pattern: Str) -> regex.Pattern!" },
-        .{ "re.fi", "regex.Pattern.find(text: Str) -> regex.Match?" },
+        .{ "re.fi", "regex.Pattern.find(text: Str) -> regex.Match?!" },
         .{ "m.te", "regex.Match.text: Str" },
         .{ "let r", "let re: regex.Pattern" },
     };
@@ -141,4 +141,46 @@ test "hover on regex calls, methods and fields" {
         };
         try std.testing.expectEqualStrings(cs[1], h.code);
     }
+}
+
+test "member completion while typing mid-function: the next line may start with a keyword" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // `re.` is being typed above more code: the statement ends at the dot, so the function
+    // still parses around it and `re` is known
+    for ([_][]const u8{ "let x = 1", "var y = 2", "if true {\n    }", "for i in 0..2 {\n    }", "return", "match 1 {\n        _ => print(1)\n    }", "# a note\n    let z = 3", "}", "print(1)" }) |next| {
+        const text = try std.fmt.allocPrint(a, "use regex\n\nfn main()! {{\n    let re = regex.compile(\"a+\")?\n    re.\n    {s}\n}}\n", .{next});
+        const fx = try load(a, text);
+        const pat = try at(a, fx, "    re.");
+        _ = detail(pat, "find_all") orelse {
+            std.debug.print("no members after `re.` when the next line is `{s}`\n", .{next});
+            return error.TestUnexpectedResult;
+        };
+        try expectHas(pat, "source", "Str");
+    }
+}
+
+test "editor mode: a chain written over two lines still parses as one" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    var mem: loader.Memory = .{};
+    try mem.put(a, "app/main.rite", "fn main() {\n    let t = \" a \".\n        trim()\n    print(t)\n}\n");
+    var diags: diag.List = .{ .gpa = a };
+    var g = try loader.load(a, mem.provider(), "app/main.rite", &diags, .{ .recover = true });
+    _ = try check.analyzeGraph(a, &g, &diags);
+    for (diags.items.items) |d| std.debug.print("unexpected: {s} {s}\n", .{ d.code, d.message });
+    try std.testing.expectEqual(@as(usize, 0), diags.items.items.len);
+}
+
+test "member completion: nothing inside the text of a string" {
+    var arena_state = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const fx = try load(a, "use regex\n\nfn main()! {\n    let re = regex.compile(\"a\")?\n    print(\"use regex. then re. and {re.source}\")\n}\n");
+    try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, "use regex.")).len);
+    try std.testing.expectEqual(@as(usize, 0), (try at(a, fx, "then re.")).len);
+    // inside `{...}` it is code again
+    try expectHas(try at(a, fx, "{re."), "source", "Str");
 }

@@ -1,0 +1,16 @@
+regex.Match { start: 1, end: 2, text: "a" }
+true
+true
+true
+false
+true
+false
+12 17 k=12; k=k v=12 12-13 false true
+18 22 key= k=key v= 18-21 true true
+23 26 x=7 k=x v=7 23-24 true true
+0
+abc
+a[bb]c
+ErrorKind.limit
+ErrorKind.limit
+false

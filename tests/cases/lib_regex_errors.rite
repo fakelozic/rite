@@ -43,9 +43,9 @@ fn main()! {
     }
     # a single search has no budget: it is linear by itself, even where a backtracking engine
     # takes exponential time
-    print(w.is_match(many))
-    print(regex.compile("(a+)+$")?.is_match(many + "b"))
-    if let m = w.find(many + "z") {
+    print(w.is_match(many)?)
+    print(regex.compile("(a+)+$")?.is_match(many + "b")?)
+    if let m = w.find(many + "z")? {
         print(m.end)
     }
 }

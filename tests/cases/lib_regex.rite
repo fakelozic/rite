@@ -6,17 +6,17 @@ fn main()! {
     let re = regex.compile("(\\w+)=(\\d+)?")?
     print(re)
     print(re.source)
-    print(re.is_match("no pairs here"))
-    print(re.is_match("a=1"))
+    print(re.is_match("no pairs here")?)
+    print(re.is_match("a=1")?)
 
     # find: the first match (leftmost-first), or none
-    match re.find("x a=1 b=") {
+    match re.find("x a=1 b=")? {
         some(m) => print("{m.start} {m.end} {m.text} {m.group(1)} {m.group(2)}")
         none => print("none")
     }
-    print(re.find("nothing") == none)
+    print(re.find("nothing")? == none)
     # a match prints the fields a program can read
-    print(re.find("k=7"))
+    print(re.find("k=7")?)
 
     # find_all: every non-overlapping match, in order; group 2 unset in "b=" (not "")
     for m in re.find_all("a=1 b= c=33")? {
@@ -24,14 +24,14 @@ fn main()! {
     }
     # a group that matched the empty text is "", not none
     let e = regex.compile("x(a*)y")?
-    if let m = e.find("xy") {
+    if let m = e.find("xy")? {
         print(m.group(1) ?? "NONE")
         print(m.group(1) == none)
     }
 
     # named groups
     let d = regex.compile("(?P<year>[0-9]{{4}})-(?P<month>[0-9]{{2}})")?
-    match d.find("on 2026-12-06") {
+    match d.find("on 2026-12-06")? {
         some(m) => print("{m.named("year")} / {m.named("month")} at {m.span(1)}")
         none => print("none")
     }
@@ -49,7 +49,7 @@ fn main()! {
     # escape: a pattern that matches exactly the text
     let lit = regex.escape("1+1=2? (yes)")
     print(lit)
-    print(regex.compile(lit)?.is_match("is 1+1=2? (yes)"))
+    print(regex.compile(lit)?.is_match("is 1+1=2? (yes)")?)
 
     # empty matches: one per position, never right after the previous match
     print(regex.compile("a*")?.find_all("baaac")?.len())
@@ -57,7 +57,7 @@ fn main()! {
 
     # UTF-8: offsets are bytes; `.` is one character
     let u = regex.compile("é.")?
-    match u.find("caféß!") {
+    match u.find("caféß!")? {
         some(m) => print("{m.start} {m.end} {m.text}")
         none => print("none")
     }
@@ -71,7 +71,7 @@ fn main()! {
     var n = 0
     for i in 0..200 {
         let p = regex.compile("k{i}v")?
-        if p.is_match("xk{i}v") {
+        if p.is_match("xk{i}v")? {
             n += 1
         }
     }

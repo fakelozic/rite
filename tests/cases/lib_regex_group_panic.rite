@@ -5,7 +5,7 @@ use regex
 
 fn main()! {
     let re = regex.compile("(a)(b)?")?
-    if let m = re.find("xa") {
+    if let m = re.find("xa")? {
         print(m.group(2) ?? "unset")
         print(m.group(3) ?? "unset")
     }

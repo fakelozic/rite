@@ -181,6 +181,11 @@ test "parse errors point at the exact bytes" {
     try expectErr("a\\", 1, 2, "lone");
     try expectErr("[[:foo:]]", 1, 8, "unknown class");
     try expectErr("\\x{D800}", 0, 8, "isn't a Unicode character");
+    // a sign is not a hex digit (Go refuses these; `parseInt` alone would take them)
+    try expectErr("\\x-0", 0, 4, "two hex digits");
+    try expectErr("\\x+9", 0, 4, "two hex digits");
+    try expectErr("\\x{-0}", 0, 6, "isn't a hex number");
+    try expectErr("\\x{+b}", 0, 6, "isn't a hex number");
     try expectErr("[a\\bc]", 2, 4, "class");
 }
 
@@ -204,4 +209,74 @@ test "literal fast path and prefix skip give the same answers" {
     try expectAll("(?m)^", "a\n\nb\n", "[[0 0] [2 2] [3 3] [5 5]]");
     try expectAll("(?m)^x*", "ab\nxx\r\nx", "[[0 0] [3 5] [7 8]]");
     try expectAll("(?m)^a|b", "cb\na", "[[1 2] [3 4]]");
+}
+
+test "a `[:` with no `:]` after it is a literal `[`, as in Go" {
+    // `[:]` holds no `:]` of its own: its `:` belongs to the opener (this used to panic)
+    try expectAll("[[:]]", "[:]x", "[[1 3]]"); // the class `[[:]`, then a literal `]`
+    try expectAll("[[:]", ":[", "[[0 1] [1 2]]");
+    try expectAll("[[:]+", "a[::[b", "[[1 5]]");
+    try expectErr("[[:]a:]]", 1, 7, "unknown class `[:]a:]`");
+    try expectErr("[[:]:]", 1, 6, "unknown class");
+    try expectAll("[[:alpha:][:]x", "a:x[", "[[1 3]]");
+}
+
+test "every prefix of every class syntax compiles or fails cleanly" {
+    const syntaxes = [_][]const u8{
+        "[[:alpha:]]",  "[[:^alpha:]x]", "[[:]]",       "[[:]a:]]",       "[[:^:]]",
+        "[^[:digit:]]", "[a-z[:space:]]", "[[:foo:]]x", "[\\d-x]",        "[\\x{41}-\\x{5A}]",
+        "[]a]",         "[^]a]",          "[a-]",       "[[:word:]-z]",   "(?i)[[:^lower:]]",
+        "[[::]]",       "[[:::]]",        "[:alpha:]",  "[[[:alpha:]]]",  "[\\[:alpha:]]",
+    };
+    var ea = std.heap.ArenaAllocator.init(gpa);
+    defer ea.deinit();
+    for (syntaxes) |s| {
+        for (0..s.len + 1) |n| {
+            // the prefix alone, and with the closers an editor adds after the cursor
+            for ([_][]const u8{ "", "]", "]]", ":]]", "a" }) |tail| {
+                const pat = try std.mem.concat(ea.allocator(), u8, &.{ s[0..n], tail });
+                switch (try re.Regex.compile(gpa, ea.allocator(), pat)) {
+                    .ok => |r| {
+                        var x = r;
+                        _ = try x.isMatch("a[:]b");
+                        x.deinit();
+                    },
+                    .err => |e| try std.testing.expect(e.start <= e.end and e.end <= pat.len and e.fix.len > 0),
+                }
+            }
+        }
+    }
+}
+
+test "(?i) folds a negated named class before negating it, as Go does" {
+    try expectAll("(?i)[[:^lower:]]", "aA1", "[[2 3]]");
+    try expectAll("(?i)[[:^upper:]]", "aA1", "[[2 3]]");
+    try expectAll("(?i)[[:^alpha:]x]", "aXx1", "[[1 2] [2 3] [3 4]]");
+    try expectAll("(?i)[^[:lower:]]", "aA1", "[[2 3]]");
+    try expectAll("[[:^lower:]]", "aA1", "[[1 2] [2 3]]");
+    // \W and \D hold no letters, so folding them changes nothing, before or after
+    try expectAll("(?i)[\\W]", "aA!", "[[2 3]]");
+    try expectAll("(?i)[\\D]", "a1", "[[0 1]]");
+}
+
+test "U+FFFD: a bad byte is U+FFFD on every path, fast or not (Go agrees)" {
+    // the literal path, the prefix skip and the VM must all read `\xff` as U+FFFD
+    try expectAll("\\x{FFFD}", "x\xffy", "[[1 2]]");
+    try expectAll("\\x{FFFD}y", "x\xffy", "[[1 3]]");
+    try expectAll("(?:\\x{FFFD}|zzz)y", "x\xffy", "[[1 3]]");
+    try expectAll("a\\x{FFFD}b", "a\xe2\x82b a\xef\xbf\xbdb", "[[5 10]]");
+    try expectAll("a\\x{FFFD}", "a\xe2\x82b", "[[0 2]]");
+    // the real character, three bytes, matches too
+    try expectAll("\\x{FFFD}", "\xef\xbf\xbd", "[[0 3]]");
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const fixture = @import("fixture.zig");
+    for ([_][]const u8{ "\\x{FFFD}", "\\x{FFFD}y", "x\\x{FFFD}", "(?m)^\\x{FFFD}", "\\A\\x{FFFD}" }) |p| {
+        for ([_][]const u8{ "x\xffy", "\xff", "a\n\xffy", "\xef\xbf\xbd\xff" }) |t| {
+            if (try fixture.fastPathsAgree(gpa, arena.allocator(), p, t)) |why| {
+                std.debug.print("{s} on {f}: {s}\n", .{ p, std.json.fmt(t, .{}), why });
+                return error.TestUnexpectedResult;
+            }
+        }
+    }
 }
