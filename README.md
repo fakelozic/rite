@@ -1,0 +1,67 @@
+# rite
+
+A strictly checked scripting language for AI agents (and people) running jobs on Linux.
+
+> **Status: early design.** The language core is being built and reviewed. Nothing here is ready to
+> use yet; code will land once it is thoroughly tested.
+
+## What it is for
+
+rite is meant for the scripts an agent writes to operate a Linux machine: inspecting the system,
+moving files, running commands, and turning logs, JSON and CSV into reports. The whole program is
+type-checked before anything runs, so a script either runs correctly or doesn't start.
+
+## Design in short
+
+- **AI first, humans second.** A spec small enough to read in context (`rite spec`), one way to write
+  each thing, and errors that state the exact fix, as text or JSON.
+- **Strict.** No null (`T?` instead), no implicit number conversions, no `Any`, no shadowing.
+  Errors are values that must be handled (`?`, `??`, `match`).
+- **Values, not shared objects.** Assigning or passing a value copies it, so two names never
+  secretly share one thing. `let` never changes; `var` may.
+- **Structs and enums**, Go/Rust style: data plus methods, enums with payloads and exhaustive `match`.
+  No classes, no inheritance.
+- **Linux only**, x86_64, a single static binary with no libc. Written in Zig.
+
+## A taste
+
+```
+#!/usr/bin/env rite
+
+enum Shape {
+    circle(r: Float)
+    rect(w: Float, h: Float)
+}
+
+fn area(s: Shape) -> Float {
+    match s {
+        circle(r) => return 3.14159 * r * r
+        rect(w, h) => return w * h
+    }
+}
+
+fn parse_port(s: Str) -> Int! {
+    let n = s.to_int() ?? fail("not a number: {s}")
+    if n < 1 or n > 65535 {
+        fail("out of range: {n}")
+    }
+    return n
+}
+
+fn main()! {
+    let shapes = [Shape.circle(1.0), Shape.rect(2.0, 3.5)]
+    var total = 0.0
+    for s in shapes {
+        total += area(s)
+    }
+    print("total area {total}")
+    print(parse_port("8080")?)
+}
+```
+
+## Planned
+
+- Language core: parser, type checker, reference interpreter.
+- Linux library: files, paths, processes, JSON, CSV, with declared permissions.
+- Fast bytecode VM, checked against the reference interpreter.
+- Lightweight tasks and parallel loops.
