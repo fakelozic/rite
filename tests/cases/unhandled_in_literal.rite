@@ -1,0 +1,15 @@
+# expect-exit: 3
+# expect-code: E142
+# expect-code: E141
+# An unhandled call inside a list or map literal used to pass the checker; the program printed
+# "ran" and then failed out of a `main` that can't fail. Nothing may run.
+fn bad() -> Int! {
+    fail("bad")
+}
+
+fn main() {
+    print("ran")
+    let xs = [bad()]
+    let m = {"k": bad()}
+    let ys = [print(1)]
+}

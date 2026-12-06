@@ -413,3 +413,80 @@ test "analyze on a good program matches check" {
     try std.testing.expectEqual(@as(usize, 1), an.consts.len);
     try std.testing.expectEqualStrings("main", an.funcs[an.main.?].decl.name);
 }
+
+test "list and map literals: items must be handled values" {
+    const bad = "fn bad() -> Int! {\n    fail(\"bad\")\n}\nfn u() {\n}\n";
+    // an unhandled error inside a literal used to pass the checker and fail out of `main`
+    try expectOnly(bad ++ "fn main() {\n    let xs = [bad()]\n    print(xs)\n}\n", "E142");
+    try expectOnly(bad ++ "fn main() {\n    let m = {\"k\": bad()}\n    print(m)\n}\n", "E142");
+    try expectOnly(bad ++ "fn main() {\n    let m = {bad(): \"v\"}\n    print(m)\n}\n", "E142");
+    try expectOnly(bad ++ "fn main() {\n    let xs: List[Int] = [1, bad()]\n    print(xs)\n}\n", "E142");
+    try expectOnly(bad ++ "fn main() {\n    let xs = [[bad()]]\n    print(xs)\n}\n", "E142");
+    try expectOnly(bad ++ "fn main() {\n    print([bad()].len())\n}\n", "E142");
+    try expectErr(bad ++ "fn main() {\n    let xs = [bad()]\n}\n", "E142", "?? default");
+    // a call that returns nothing has no value to put in
+    try expectOnly(bad ++ "fn main() {\n    let xs = [print(1)]\n}\n", "E141");
+    try expectOnly(bad ++ "fn main() {\n    let xs = [1, u()]\n    print(xs)\n}\n", "E141");
+    try expectOnly(bad ++ "fn main() {\n    let m = {\"k\": u()}\n}\n", "E141");
+    try expectOnly(bad ++ "fn main() {\n    let m = {u(): 1}\n}\n", "E141");
+    try expectOnly("fn f()! {\n}\nfn main() {\n    let xs = [f()]\n}\n", "E142");
+    // handled ones are fine
+    try expectOk(bad ++ "fn main()! {\n    let xs = [bad()?, bad() ?? 0]\n    let m = {\"k\": bad() ?? 1}\n    print(xs)\n    print(m)\n}\n");
+}
+
+test "arithmetic with `fail` still checks the other side" {
+    const bad = "fn bad() -> Int! {\n    fail(\"bad\")\n}\n";
+    try expectOnly(bad ++ "fn main()! {\n    print(bad() + fail(\"x\"))\n}\n", "E142");
+    try expectOnly(bad ++ "fn main()! {\n    let x = fail(\"x\") * bad()\n}\n", "E142");
+    try expectOk(bad ++ "fn main()! {\n    print(bad()? + fail(\"x\"))\n}\n");
+}
+
+test "recursive structs and enums can be compared" {
+    // the equality check used to recurse forever (a checker segfault)
+    const node = "struct Node {\n    v: Int\n    next: Node?\n}\n";
+    try expectOk(node ++ "fn main() {\n    let a = Node { v: 1, next: none }\n    print(a == a)\n    print(a != a)\n    print([a].contains(a))\n}\n");
+    const tree = "enum Tree {\n    leaf\n    node(l: Tree, r: Tree)\n}\n";
+    try expectOk(tree ++ "fn main() {\n    let t = Tree.node(Tree.leaf, Tree.leaf)\n    print(t == Tree.leaf)\n    print([t].contains(t))\n}\n");
+    try expectOk("struct Node {\n    children: List[Node]\n}\nfn main() {\n    let n = Node { children: [] }\n    print(n == n)\n}\n");
+    try expectOk("struct A {\n    b: B?\n}\nstruct B {\n    a: A?\n    m: Map[Str, A]\n}\nfn main() {\n    let x = A { b: none }\n    print(x == x)\n}\n");
+}
+
+test "built-in names can't be declared again" {
+    try expectOnly("fn print(x: Int) {\n}\nfn main() {\n    print(1)\n}\n", "E101");
+    try expectErr("fn print(x: Int) {\n}\nfn main() {\n}\n", "E101", "pick another name; `print` is built in");
+    try expectOnly("fn fail(x: Str) {\n}\nfn main() {\n}\n", "E101");
+    try expectOnly("fn Int(x: Float) -> Int {\n    return 1\n}\nfn main() {\n    print(Int(2.0))\n}\n", "E101");
+    try expectOnly("struct Str {\n    x: Int\n}\nfn main() {\n    let s = Str { x: 1 }\n    print(s.x)\n}\n", "E101");
+    try expectOnly("struct Float {\n    x: Int\n}\nfn main() {\n}\n", "E101");
+    try expectOnly("enum Bool {\n    yes\n}\nfn main() {\n    print(Bool.yes)\n}\n", "E101");
+    try expectOnly("enum List {\n    a\n}\nfn main() {\n}\n", "E101");
+    try expectOnly("struct Map {\n    x: Int\n}\nfn main() {\n}\n", "E101");
+    try expectErr("struct Map {\n    x: Int\n}\nfn main() {\n}\n", "E101", "`Map` is built in");
+    // names that only look similar are fine
+    try expectOk("fn print_all(xs: List[Int]) {\n    print(xs)\n}\nstruct Strs {\n    x: Int\n}\nfn main() {\n    print_all([1])\n}\n");
+}
+
+test "`none == none` is refused with the right reason" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const r = try run(a.allocator(), "fn main() {\n    print(none == none)\n}\n");
+    try std.testing.expectEqual(@as(usize, 1), r.diags.len);
+    try std.testing.expectEqualStrings("E221", r.diags[0].code);
+    try std.testing.expect(std.mem.indexOf(u8, r.diags[0].message, "always true") != null);
+    const r2 = try run(a.allocator(), "fn main() {\n    print(none != none)\n}\n");
+    try std.testing.expect(std.mem.indexOf(u8, r2.diags[0].message, "always false") != null);
+    // a non-optional with `none` keeps its message
+    const r3 = try run(a.allocator(), "fn main() {\n    print(1 == none)\n}\n");
+    try std.testing.expect(std.mem.indexOf(u8, r3.diags[0].message, "is always false") != null);
+}
+
+test "literal forms that used to be refused" {
+    // a struct literal inside a list or map literal in an `if`/`for` header
+    try expectOk("struct C {\n    n: Int\n}\nfn main() {\n    for x in [C { n: 1 }] {\n        print(x.n)\n    }\n    for (k, v) in {\"a\": C { n: 2 }} {\n        print(v.n)\n    }\n    if [C { n: 1 }].len() == 1 {\n        print(1)\n    }\n}\n");
+    // `_` in either place of a map loop
+    try expectOk("fn main() {\n    let m = {\"a\": 1}\n    for (_, v) in m {\n        print(v)\n    }\n    for (k, _) in m {\n        print(k)\n    }\n}\n");
+    // i64's minimum, as a value and as a pattern
+    try expectOk("fn main() {\n    let n = -9223372036854775808\n    match n {\n        -9223372036854775808 => print(n)\n        _ => print(0)\n    }\n}\n");
+    try expectErr("fn main() {\n    print(--9223372036854775808)\n}\n", "E025", null);
+    try expectErr("fn main() {\n    print(-9223372036854775809)\n}\n", "E025", null);
+}

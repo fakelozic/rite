@@ -1,0 +1,32 @@
+# Forms the parser used to refuse: a struct literal inside a list or map literal in a loop or
+# `if` header, `_` in a map loop, and i64's minimum as a literal and as a pattern.
+struct C {
+    n: Int
+}
+
+fn main() {
+    for x in [C { n: 1 }, C { n: 2 }] {
+        print(x.n)
+    }
+    for (k, v) in {"a": C { n: 3 }} {
+        print("{k}={v.n}")
+    }
+    if [C { n: 4 }].len() == 1 {
+        print("one")
+    }
+    let m = {"x": 10, "y": 20}
+    var total = 0
+    for (_, v) in m {
+        total += v
+    }
+    for (k, _) in m {
+        print(k)
+    }
+    print(total)
+    let lo = -9223372036854775808
+    print(lo)
+    match lo {
+        -9223372036854775808 => print("min")
+        _ => print("other")
+    }
+}

@@ -1,0 +1,22 @@
+# `==` and `contains` on recursive types used to crash the checker (unbounded recursion).
+struct Node {
+    v: Int
+    next: Node?
+}
+
+enum Tree {
+    leaf
+    node(l: Tree, r: Tree)
+}
+
+fn main() {
+    let a = Node { v: 1, next: none }
+    let b = Node { v: 2, next: a }
+    print(a == a)
+    print(a == b)
+    print([a, b].contains(b))
+    let t = Tree.node(Tree.leaf, Tree.node(Tree.leaf, Tree.leaf))
+    print(t == t)
+    print(t == Tree.leaf)
+    print([Tree.leaf].contains(t))
+}
