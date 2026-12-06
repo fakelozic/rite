@@ -438,7 +438,8 @@ pub const Interp = struct {
                 };
             },
             .index => |ix| {
-                const o = try it.eval(ix.obj);
+                // an index that changes the list (`xs[xs.pop() ?? 0]`) reads the list as it was
+                const o = if (isPure(ix.index)) try it.eval(ix.obj) else try it.evalStore(ix.obj);
                 const k = try it.eval(ix.index);
                 switch (o) {
                     .list => |l| return l.items[try it.checkIndex(ix.index.span, k.int, l.items.len)],

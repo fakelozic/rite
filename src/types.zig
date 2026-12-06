@@ -162,7 +162,7 @@ pub const Table = struct {
 
     fn equatableOn(t: *const Table, id: Id, path: ?*const Path) bool {
         switch (t.get(id)) {
-            .int, .float, .bool_, .str, .unit => return true,
+            .int, .float, .bool_, .str => return true,
             .list => |e| return t.equatableOn(e, path),
             .map => |m| return t.equatableOn(m.k, path) and t.equatableOn(m.v, path),
             .optional => |e| return t.equatableOn(e, path),

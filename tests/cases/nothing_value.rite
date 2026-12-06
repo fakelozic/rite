@@ -1,0 +1,13 @@
+# `nothing` is not a value: naming ok(v) of a no-value call, or comparing it, is refused
+# expect-exit: 3
+# expect-code: E141
+# expect-code: E221
+fn do_work()! { }
+fn u() {}
+fn main() {
+    match do_work() {
+        ok(v) => print("done")
+        err(e) => print(e.message)
+    }
+    print((do_work() ?? u()) == u())
+}

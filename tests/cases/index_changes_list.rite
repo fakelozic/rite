@@ -1,0 +1,6 @@
+# an index that changes the list reads the list as it was before the index ran
+fn main() {
+    var xs = [10, 20, 30]
+    print(xs[(xs.pop() ?? 0) - 28])
+    print(xs)
+}

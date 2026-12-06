@@ -717,6 +717,9 @@ pub const Checker = struct {
                                 arm.pattern.index = 0;
                                 got_a = true;
                                 if (v.binds.len != 1) c.err("E181", arm.pattern.span, c.hint("write `{s}(v)`", .{a_name}), "`{s}` holds one value", .{a_name});
+                                if (inner == T.unit) for (v.binds) |b| if (!std.mem.eql(u8, b.name, "_")) {
+                                    c.err("E141", b.span, "write `ok(_)`", "this call returns nothing, so `ok` has no value to name", .{});
+                                };
                                 for (v.binds) |*b| b.slot = c.declare(b.name, b.span, inner, .bind);
                             } else if (!is_opt and std.mem.eql(u8, v.name, b_name)) {
                                 arm.pattern.index = 1;
