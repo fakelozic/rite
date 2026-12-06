@@ -1,0 +1,53 @@
+# proc: the short forms, the builder, Result, run_line, and the messages of a failed run.
+# setup: d=.zig-cache/rite-test/lib_proc && rm -rf $d && mkdir -p $d/sub && printf '#!/bin/sh\necho "script in $PWD"\n' > $d/sub/hi.sh && chmod +x $d/sub/hi.sh
+use proc
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_proc"
+    print(proc.run(["echo", "hello", "world"])?)
+    # exec gives everything, whatever the exit code
+    let r = proc.exec(["sh", "-c", "echo out; echo err >&2; exit 3"])?
+    print("code={r.code} signal={r.signal} out={r.out.trim()} err={r.err.trim()}")
+    # run fails on a non-zero exit, with the code and the end of stderr
+    match proc.run(["sh", "-c", "echo one >&2; echo two >&2; exit 4"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run(["sh", "-c", "exit 5"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # a signal: code is 128 + the signal, like a shell
+    let k = proc.exec(["sh", "-c", "kill -9 $$"])?
+    print("code={k.code} signal={k.signal}")
+    match proc.run(["sh", "-c", "kill -15 $$"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # run_line: one trailing newline goes; empty output is an empty line; two lines fail
+    print("[{proc.run_line(["echo", "x"])?}] [{proc.run_line(["true"])?}] [{proc.run_line(["printf", "no newline"])?}]")
+    match proc.run_line(["printf", "a\\nb\\n"]) {
+        ok(_) => print("one line?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # the builder: each option makes a new command
+    let base = proc.cmd(["pwd"])
+    let there = base.dir("/usr")
+    print("{base.dir ?? "-"} {there.dir ?? "-"} {there.run_line()?}")
+    # PWD follows .dir; a relative program with / is relative to .dir
+    print(proc.cmd(["sh", "-c", "echo $PWD"]).dir("/usr").run_line()?)
+    print(proc.cmd(["./hi.sh"]).dir(d + "/sub").run_line()?.ends_with("lib_proc/sub"))
+    print(proc.cmd(["tr", "a-z", "A-Z"]).input("shout\n").run()?.trim())
+    # env: added to rite's own; the last one for a name wins
+    print(proc.cmd(["sh", "-c", "echo $A-$B"]).env("A", "1").env("B", "2").env("A", "3").run_line()?)
+    print(proc.cmd(["sh", "-c", "echo ${{HOME:+home-kept}}"]).env("X", "y").run_line()?)
+    # the list is copied: changing it later doesn't change the command
+    var argv = ["echo", "first"]
+    let c = proc.cmd(argv)
+    argv[1] = "second"
+    print("{c.run_line()?} {c.argv}")
+    print("{c.timeout_ms} {c.input ?? "-"} {c.env}")
+    # Result fields of a builder run
+    let res = proc.cmd(["sh", "-c", "cat; exit 7"]).input("piped").exec()?
+    print("{res.code} {res.out}")
+}

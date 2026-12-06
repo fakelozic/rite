@@ -292,7 +292,7 @@ test "collections" {
 test "constants and declarations" {
     try expectErr("fn two() -> Int {\n    return 2\n}\nconst K = two()\nfn main() {\n}\n", "E103", null);
     try expectErr("use os\nfn main() {\n}\n", "E105", "use fs");
-    try expectErr("use proc\nfn main() {\n}\n", "E105", "later");
+    try expectErr("use json\nfn main() {\n}\n", "E105", "later");
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    print(f(1, 2))\n}\n", "E270", null);
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    let g = f\n}\n", "E212", "f(...)");
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    print(f(\"a\"))\n}\n", "E201", null);

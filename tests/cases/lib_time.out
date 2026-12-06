@@ -1,0 +1,17 @@
+1970-01-01T00:00:00Z
+2025-12-06T14:03:00Z
+2025-03-09 01:59:59
+2025-03-09 03:00:00
+2025-12-06 09:03:00
+2025-12-06 -> 1764979200 -> 2025-12-06T00:00:00Z
+2025-12-06T14:03:00Z -> 1765029780 -> 2025-12-06T14:03:00Z
+2025-12-06 19:33:00+05:30 -> 1765029780 -> 2025-12-06T14:03:00Z
+2025-12-06T09:03:00.250-05:00 -> 1765029780 -> 2025-12-06T14:03:00Z
+2025-12-06T14:03 -> 1765029780 -> 2025-12-06T14:03:00Z
+2024-02-29T00:00:00+0000 -> 1709164800 -> 2024-02-29T00:00:00Z
+ErrorKind.invalid | time.parse_iso("2025-02-29"): that month doesn't have that day; expected e.g. `2026-12-06`, `2026-12-06T14:03:00Z` or `2026-12-06 14:03:00+05:30`
+ErrorKind.invalid | time.parse_iso("2025-12-06T25:00:00Z"): the time should be 00:00:00 to 23:59:59; expected e.g. `2026-12-06`, `2026-12-06T14:03:00Z` or `2026-12-06 14:03:00+05:30`
+ErrorKind.invalid | time.parse_iso("12/06/2025"): it should start with a 4-digit year; expected e.g. `2026-12-06`, `2026-12-06T14:03:00Z` or `2026-12-06 14:03:00+05:30`
+ErrorKind.invalid | time.parse_iso("2025-12-06T14:03:00 UTC"): after the time comes `Z`, `+HH:MM` or `-HH:MM`, or nothing; expected e.g. `2026-12-06`, `2026-12-06T14:03:00Z` or `2026-12-06 14:03:00+05:30`
+slept enough: true, not too long: true
+now is after 2025: true, ms agree: true

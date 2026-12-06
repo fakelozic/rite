@@ -1,0 +1,10 @@
+# `&&` and `||` from C/JS get the rite spelling as the fix.
+# expect-exit: 3
+# expect-code: E000
+# expect-err: rite writes `and`, not `&&`
+fn main() {
+    let ready = true
+    if ready && ready {
+        print("ok")
+    }
+}

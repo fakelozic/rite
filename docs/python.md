@@ -176,6 +176,63 @@ Where Python surprises, rite doesn't:
   turns the bad bytes into `�` when you want the text anyway. A file over 1 GiB fails (kind `io`)
   instead of filling memory.
 
+## Running programs, time
+
+`use proc` runs programs, `use time` reads the clock. A command is always a list, never a string
+for a shell.
+
+| Python | rite |
+| --- | --- |
+| `subprocess.run(argv, check=True, capture_output=True, text=True).stdout` | `proc.run(argv)?` |
+| `....stdout.strip()` for a one-line answer | `proc.run_line(argv)?` |
+| `subprocess.run(argv, capture_output=True, text=True)` | `proc.exec(argv)?` (`code`, `signal`, `out`, `err`) |
+| `subprocess.run(argv, cwd=d, timeout=5, input=s, env={**os.environ, "K": "v"})` | `proc.cmd(argv).dir(d).timeout_ms(5000).input(s).env("K", "v").run()?` |
+| `shutil.which("git")` | not needed: `proc` searches PATH and says when it can't find the program |
+| `time.time()` | `time.now()` (an `Int`), `time.now_ms()` |
+| `datetime.now(timezone.utc).isoformat()` | `time.iso(time.now())` |
+| `datetime.fromtimestamp(t).strftime("%Y-%m-%d %H:%M:%S")` | `time.local(t)` |
+| `datetime.fromisoformat(s).timestamp()` | `time.parse_iso(s)?` |
+| `time.sleep(0.5)` | `time.sleep(500)` |
+
+```rite
+use proc
+use time
+
+fn main()! {
+    let start = time.now_ms()
+    let who = proc.run_line(["sh", "-c", "echo agent"])?
+    let r = proc.cmd(["sh", "-c", "cat; exit 3"]).input("hello").exec()?
+    print("{who}: code {r.code}, out {r.out}")
+    match proc.run(["sh", "-c", "echo broken >&2; exit 1"]) {
+        ok(out) => print(out)
+        err(e) => print("{e.kind}: {e.message}")
+    }
+    print("took {time.now_ms() - start} ms, at {time.iso(time.now())}")
+}
+```
+
+Where Python surprises, rite doesn't:
+
+- **A shell in the middle.** `subprocess.run(f"grep {pat} {file}", shell=True)` breaks on a space or
+  a quote in `pat`, and runs whatever a `;` in it says. rite has no shell form: the list goes to the
+  program as is.
+- **Ignored exit codes.** `subprocess.run` without `check=True` returns normally when the program
+  fails. `proc.run` fails (kind `failed`) and puts the exit code and the end of stderr in the
+  message; `proc.exec` is there when a non-zero code is expected.
+- **A hang waiting for a human.** Python passes its own stdin on, so `git commit` or `ssh` can wait
+  forever for an answer. A rite program's stdin is empty unless `.input` gives one.
+- **Deadlocks and runaway output.** `p.stdout.read()` then `p.stderr.read()` hangs when the program
+  fills stderr first, and `capture_output` keeps everything in memory. rite reads both at once and
+  stops a program that prints more than 16 MiB to either.
+- **Timeouts that leave things running.** `subprocess.run(timeout=)` kills only the program, not
+  what it started, and then can hang on their open pipes. rite stops the whole process group
+  (SIGTERM, then SIGKILL 2 s later) and never waits more than 1 s for leftovers.
+- **"No such file" for the wrong file.** A missing `cwd` or a missing `#!` interpreter both look
+  like the program is missing (`FileNotFoundError`). rite checks the folder first and names the
+  interpreter.
+- **Naive times.** `datetime.fromisoformat("2026-12-06T10:00")` has no zone and compares wrongly
+  with one that has. In rite a moment is always UTC seconds; text without a zone is read as UTC.
+
 ## Python bugs rite refuses
 
 Each of these runs in Python and gives a wrong result or crashes halfway through a job. In rite

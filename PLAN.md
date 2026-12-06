@@ -66,11 +66,15 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 
 ## 4. Status
 
-Built (about 5,400 lines of Zig), not yet pushed: lexer, parser (E000-E029), interned types,
-diagnostics (text + JSON), checker (E101-E290, 20 test groups pass), reference interpreter (value
-semantics by copy-on-store, folded panic traces, 2,000-call limit), CLI (`run`, `check`, `spec`,
-`--json`), 5 case programs, t10 matches Python (oracle 2.47 s vs CPython 1.09 s).
-Pushed: README only. Code goes up only after the chunk is thoroughly tested.
+Built (about 10,800 lines of Zig, 2026-12-06): lexer, parser with recovery (E000-E035), interned
+types, diagnostics (text + JSON), checker (E101-E305), reference interpreter, modules (`use
+"./x.rite"`), CLI (`run`, `check`, `spec`, `--docs`, `--json`), built-in modules `fs`, `env`, `hash`,
+`proc`, `time` (Linux syscalls, no libc), embedded docs with a page per error code, VS Code
+extension (grammar, snippets). Gate: unit tests, 41 case programs, module programs, 231 doc
+examples, process tests, docs server and UI, crash fuzzer. Pushed to `main` up to the review
+fixes (0d57281); A2, modules, L1, L1b and L2 are local until checkpoint 2's code review.
+Code layout: one file per job; the library is `src/lib/` (one file per module plus `ctx.zig`,
+`spawn.zig`, `proc_start.zig`, `civil.zig`, `zone.zig`); `src/stdlib.zig` holds the signatures.
 
 ## 5. Architecture
 
@@ -341,6 +345,23 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   `""`; `copy` refuses fifos/devices via `O_NONBLOCK` + fstat; the folder fsync after a rename only
   reports EIO; `0o755` literals were added for `fs.chmod`. Not tested: crash mid-write, a full
   disk, a dir swapped for a symlink during `remove_tree` (the code opens with O_NOFOLLOW).
+- Built (2026-12-06): L2, `proc` and `time` (§7), per the research list, with these choices:
+  the child is started with `fork` + `pidfd_open` instead of `clone3` (same safety: an unreaped
+  pid can't be reused; simpler); a builder method may share a field's name (`c.dir` reads,
+  `c.dir(p)` sets), so the checker tries a library method before a field when there are `()`;
+  `exec` also fails on a timeout, the 16 MiB cap and non-UTF-8 stdout (one rule for all three
+  forms); `run_line` allows empty output (`""`); PWD follows `.dir`; `time.local` follows glibc
+  (TZ file, TZ rule string like `IST-5:30`, else `/etc/localtime`, else UTC; never fails) and has
+  its own POSIX-rule evaluator for dates past a zone file's last transition (checked against GNU
+  `date` on 374 moments in 22 zones); `parse_iso` reads text without a zone as UTC. Also: the
+  library split into `src/lib/` (one file per module); E035 "a value can't hold an error" for
+  `T!` as a parameter, variable, field or type argument; `&&`/`||` get "rite writes `and`/`or`";
+  test setup lines run with `bash -u` and a failing one fails its case. After reading Bun's
+  `src/spawn/process.rs` (user's suggestion): SIGINT/SIGTERM/SIGHUP/SIGQUIT that reach rite are
+  passed to the running child's group, then end rite (a signal rite ignores stays ignored), as
+  `bun run` does. Not done: Bun's opt-in `--no-orphans` (a child subreaper that kills `setsid`
+  escapees); a rite script may start a background server on purpose, so leftovers aren't killed
+  when the child exits normally. A child that calls `setsid` escapes a timeout's group kill.
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

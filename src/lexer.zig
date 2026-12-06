@@ -267,7 +267,12 @@ pub fn tokenizeOpts(gpa: std.mem.Allocator, src: []const u8, opts: Options) !Res
                 '}' => tag = .r_brace,
                 ',' => tag = .comma,
                 ':' => tag = .colon,
-                '|' => tag = .pipe,
+                '|' => if (nx == '|') {
+                    return fail(gpa, &list, start, "rite writes `or`, not `||`", "write `a or b`");
+                } else {
+                    tag = .pipe;
+                },
+                '&' => return fail(gpa, &list, start, if (nx == '&') "rite writes `and`, not `&&`" else "rite has no `&` operator", "write `a and b`"),
                 '.' => if (nx == '.') {
                     if (nx2 == '=') {
                         tag = .dot_dot_eq;

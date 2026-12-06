@@ -359,6 +359,75 @@ fn main() {
 }
 ```
 
+### proc
+
+Programs are started from an argv list, never through a shell: `["git", "log", "-1"]`, so a
+space or a `;` in an argument is just text. `proc.run(argv)` is the short form; `proc.cmd(argv)`
+makes a `proc.Cmd` to set options on first. Each option gives a new `proc.Cmd` (the old one is
+unchanged), and its fields can be read: `c.dir` is a `Str?`, `c.dir(p)` sets it.
+
+| Function | Gives | Notes |
+| --- | --- | --- |
+| `proc.run(argv)` | `Str!` | what it printed to stdout; fails with kind `failed` when the exit code isn't 0, the message giving the code and the last 20 lines of stderr |
+| `proc.run_line(argv)` | `Str!` | like `run`, minus one trailing newline; more than one line fails (`invalid`); no output is `""` |
+| `proc.exec(argv)` | `proc.Result!` | whatever the exit code: `code`, `signal`, `out`, `err` |
+| `proc.cmd(argv)` | `proc.Cmd` | the list is copied |
+| `c.dir(path)` | `proc.Cmd` | run in that folder (checked first: a missing folder is never reported as a missing program); PWD is set to it; a relative program path with `/` is relative to it |
+| `c.timeout_ms(ms)` | `proc.Cmd` | stop it after `ms` milliseconds: SIGTERM to it and everything it started, SIGKILL 2 s later; the call fails with kind `timeout`. 0 (the default) waits forever; negative stops the program |
+| `c.input(text)` | `proc.Cmd` | its stdin; without it, stdin is empty (`/dev/null`), so a program that asks a question ends instead of waiting |
+| `c.env(name, value)` | `proc.Cmd` | adds a variable to rite's own (the last one for a name wins); a name with `=` stops the program |
+| `c.run()`, `c.run_line()`, `c.exec()` | as above | start it |
+
+All of them fail when the program can't start: `not_found` (not on PATH, or a `#!` line naming a
+program that doesn't exist; the message says which), `permission` (not executable), `invalid` (an
+empty list, a NUL byte, a script without a `#!` line), `not_dir`. A program name without `/` is
+looked up on PATH (the command's own PATH when `.env` sets it, else rite's, else
+`/usr/local/bin:/usr/bin:/bin`), skipping empty and relative entries. They also fail when it
+prints more than 16 MiB to stdout or stderr (`io`; it is stopped) or prints stdout that isn't
+UTF-8 text (`invalid`, with the offset); bad bytes in stderr become U+FFFD.
+
+`proc.Result` is a struct: `code: Int` (for a signal, 128 + the signal, like a shell), `signal: Int`
+(0 when it exited by itself), `out: Str`, `err: Str`. Each program runs in its own process group,
+dies with rite, and gets only stdin, stdout and stderr. Ctrl-C, SIGTERM, SIGHUP and SIGQUIT sent to
+rite are passed on to the program and everything it started, then end rite too. Once the program
+ends, rite waits at most 1 s more for programs it left running in the background to close its
+output; those keep running.
+
+```
+use proc
+
+fn main()! {
+    let branch = proc.run_line(["git", "rev-parse", "--abbrev-ref", "HEAD"])?
+    let r = proc.cmd(["make", "test"]).dir("build").timeout_ms(60000).exec()?
+    if r.code != 0 {
+        print("tests failed on {branch}:\n{r.err}")
+    }
+}
+```
+
+### time
+
+A moment is an `Int` of Unix seconds (UTC).
+
+| Function | Gives | Notes |
+| --- | --- | --- |
+| `time.now()` | `Int` | seconds since 1970-01-01 UTC |
+| `time.now_ms()` | `Int` | milliseconds, for measuring how long something takes |
+| `time.iso(t)` | `Str` | `"2026-12-06T14:03:00Z"` (UTC) |
+| `time.local(t)` | `Str` | `"2026-12-06 19:33:00"` in the local time zone: `TZ` (a zone name like `Europe/Berlin`, a file, or a rule like `IST-5:30`), else `/etc/localtime`, else UTC |
+| `time.sleep(ms)` | nothing | negative stops the program |
+| `time.parse_iso(text)` | `Int!` | `2026-12-06`, then optionally `T` or a space and `14:03`, `:00`, a fraction (dropped), and `Z`, `+05:30`, `+0530` or `+05`; no zone means UTC. Anything else fails (`invalid`) saying what is wrong |
+
+```
+use time
+
+fn main()! {
+    let start = time.now_ms()
+    let t = time.parse_iso("2026-12-06T14:03:00+05:30")?
+    print("{time.iso(t)} is {time.local(t)} here; parsed in {time.now_ms() - start} ms")
+}
+```
+
 ## Printing
 
 `print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
@@ -431,6 +500,6 @@ bug). What was printed comes out first; nothing after the call runs.
 
 ## Coming next
 
-Built-in modules `proc`, `time`, `json`, `csv`, `regex`; `Bytes`; raw and multi-line strings; `if`
+Built-in modules `json`, `csv`, `regex`; `Bytes`; raw and multi-line strings; `if`
 as a value; `allow read|write|run|net` lines enforced by the kernel; tasks with `scope { spawn ... }`
 and `parallel for`.

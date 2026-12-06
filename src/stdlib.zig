@@ -6,10 +6,10 @@
 const std = @import("std");
 const T = @import("types.zig");
 
-pub const Module = enum { fs, env, hash };
+pub const Module = enum { fs, env, hash, proc, time };
 
 /// Module names that come in a later version: `use proc` says so instead of "no such module".
-pub const later = [_][]const u8{ "proc", "time", "json", "csv", "regex" };
+pub const later = [_][]const u8{ "json", "csv", "regex" };
 
 /// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`,
 /// `fail(msg, kind)` the kind given.
@@ -22,7 +22,12 @@ pub const FsKind = enum { file, dir, link, other };
 pub const InfoField = enum { path, name, kind, size, mtime, mode, inode, links, target };
 
 /// A parameter or result type, before the checker turns it into a type id.
-pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info };
+pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info, proc_cmd, proc_result };
+
+/// The fields of `proc.Cmd` (a command to run, built by `proc.cmd(argv)` and its methods), in order.
+pub const CmdField = enum { argv, dir, timeout_ms, input, env };
+/// The fields of `proc.Result` (what `exec` gives), in order.
+pub const ResultField = enum { code, signal, out, err };
 
 pub const Id = enum(u16) {
     fs_read,
@@ -51,6 +56,23 @@ pub const Id = enum(u16) {
     env_home,
     hash_sha256,
     hash_sha256_file,
+    proc_cmd,
+    proc_run,
+    proc_run_line,
+    proc_exec,
+    cmd_dir,
+    cmd_timeout_ms,
+    cmd_input,
+    cmd_env,
+    cmd_run,
+    cmd_run_line,
+    cmd_exec,
+    time_now,
+    time_now_ms,
+    time_iso,
+    time_local,
+    time_sleep,
+    time_parse_iso,
 };
 
 pub const Param = struct {
@@ -68,6 +90,9 @@ pub const Fn = struct {
     ret: Ty,
     /// `-> T!`: the call must be handled (`?`, `??`, `match`)
     fallible: bool = false,
+    /// a method of this library type (`cmd.dir(p)`): the receiver comes first at run time and
+    /// isn't in `params`
+    recv: ?Ty = null,
 };
 
 fn p(name: []const u8, ty: Ty) Param {
@@ -107,6 +132,23 @@ pub const fns = [_]Fn{
     .{ .id = .env_home, .module = .env, .name = "home", .params = &.{}, .ret = .str },
     .{ .id = .hash_sha256, .module = .hash, .name = "sha256", .params = &.{p("text", .str)}, .ret = .str },
     .{ .id = .hash_sha256_file, .module = .hash, .name = "sha256_file", .params = &.{p("path", .str)}, .ret = .str, .fallible = true },
+    .{ .id = .proc_cmd, .module = .proc, .name = "cmd", .params = &.{p("argv", .list_str)}, .ret = .proc_cmd },
+    .{ .id = .proc_run, .module = .proc, .name = "run", .params = &.{p("argv", .list_str)}, .ret = .str, .fallible = true },
+    .{ .id = .proc_run_line, .module = .proc, .name = "run_line", .params = &.{p("argv", .list_str)}, .ret = .str, .fallible = true },
+    .{ .id = .proc_exec, .module = .proc, .name = "exec", .params = &.{p("argv", .list_str)}, .ret = .proc_result, .fallible = true },
+    .{ .id = .cmd_dir, .module = .proc, .name = "dir", .params = &.{p("path", .str)}, .ret = .proc_cmd, .recv = .proc_cmd },
+    .{ .id = .cmd_timeout_ms, .module = .proc, .name = "timeout_ms", .params = &.{p("ms", .int)}, .ret = .proc_cmd, .recv = .proc_cmd },
+    .{ .id = .cmd_input, .module = .proc, .name = "input", .params = &.{p("text", .str)}, .ret = .proc_cmd, .recv = .proc_cmd },
+    .{ .id = .cmd_env, .module = .proc, .name = "env", .params = &.{ p("name", .str), p("value", .str) }, .ret = .proc_cmd, .recv = .proc_cmd },
+    .{ .id = .cmd_run, .module = .proc, .name = "run", .params = &.{}, .ret = .str, .fallible = true, .recv = .proc_cmd },
+    .{ .id = .cmd_run_line, .module = .proc, .name = "run_line", .params = &.{}, .ret = .str, .fallible = true, .recv = .proc_cmd },
+    .{ .id = .cmd_exec, .module = .proc, .name = "exec", .params = &.{}, .ret = .proc_result, .fallible = true, .recv = .proc_cmd },
+    .{ .id = .time_now, .module = .time, .name = "now", .params = &.{}, .ret = .int },
+    .{ .id = .time_now_ms, .module = .time, .name = "now_ms", .params = &.{}, .ret = .int },
+    .{ .id = .time_iso, .module = .time, .name = "iso", .params = &.{p("t", .int)}, .ret = .str },
+    .{ .id = .time_local, .module = .time, .name = "local", .params = &.{p("t", .int)}, .ret = .str },
+    .{ .id = .time_sleep, .module = .time, .name = "sleep", .params = &.{p("ms", .int)}, .ret = .unit },
+    .{ .id = .time_parse_iso, .module = .time, .name = "parse_iso", .params = &.{p("text", .str)}, .ret = .int, .fallible = true },
 };
 
 comptime {
@@ -114,11 +156,13 @@ comptime {
 }
 
 /// A type a module declares (`fs.Info`): its name inside the module.
-pub const ModType = struct { module: Module, name: []const u8, which: enum { fs_info, fs_kind } };
+pub const ModType = struct { module: Module, name: []const u8, which: enum { fs_info, fs_kind, proc_cmd, proc_result } };
 
 pub const types = [_]ModType{
     .{ .module = .fs, .name = "Info", .which = .fs_info },
     .{ .module = .fs, .name = "Kind", .which = .fs_kind },
+    .{ .module = .proc, .name = "Cmd", .which = .proc_cmd },
+    .{ .module = .proc, .name = "Result", .which = .proc_result },
 };
 
 /// The built-in types, registered once in a program's type table (`register`).
@@ -126,15 +170,21 @@ pub const TypeIds = struct {
     fs_info: T.Id = T.invalid,
     fs_kind: T.Id = T.invalid,
     error_kind: T.Id = T.invalid,
+    proc_cmd: T.Id = T.invalid,
+    proc_result: T.Id = T.invalid,
     /// indexes into `Table.structs` / `Table.enums`, for building values
     fs_info_struct: u32 = 0,
     fs_kind_enum: u32 = 0,
     error_kind_enum: u32 = 0,
+    proc_cmd_struct: u32 = 0,
+    proc_result_struct: u32 = 0,
 
     pub fn of(ids: TypeIds, mt: ModType) T.Id {
         return switch (mt.which) {
             .fs_info => ids.fs_info,
             .fs_kind => ids.fs_kind,
+            .proc_cmd => ids.proc_cmd,
+            .proc_result => ids.proc_result,
         };
     }
 };
@@ -149,7 +199,26 @@ pub fn isLater(name: []const u8) bool {
 }
 
 pub fn find(m: Module, name: []const u8) ?*const Fn {
-    for (&fns) |*f| if (f.module == m and std.mem.eql(u8, f.name, name)) return f;
+    for (&fns) |*f| if (f.module == m and f.recv == null and std.mem.eql(u8, f.name, name)) return f;
+    return null;
+}
+
+/// The method `name` of library type `recv` (`proc.Cmd`'s `dir`), if there is one.
+pub fn findMethod(recv: Ty, name: []const u8) ?*const Fn {
+    for (&fns) |*f| if (f.recv == recv and std.mem.eql(u8, f.name, name)) return f;
+    return null;
+}
+
+/// The methods of library type `recv`, for "did you mean" fixes.
+pub fn methodNames(arena: std.mem.Allocator, recv: Ty) []const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    for (fns) |f| if (f.recv == recv) out.append(arena, f.name) catch {};
+    return out.items;
+}
+
+/// The library type behind type id `t`, if it has methods.
+pub fn recvOf(ids: TypeIds, t: T.Id) ?Ty {
+    if (t == ids.proc_cmd and t != T.invalid) return .proc_cmd;
     return null;
 }
 
@@ -161,7 +230,7 @@ pub fn findType(m: Module, name: []const u8) ?ModType {
 /// The names in module `m`: functions, then types (for "did you mean" fixes).
 pub fn names(arena: std.mem.Allocator, m: Module, types_only: bool) []const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
-    if (!types_only) for (fns) |f| if (f.module == m) out.append(arena, f.name) catch {};
+    if (!types_only) for (fns) |f| if (f.module == m and f.recv == null) out.append(arena, f.name) catch {};
     for (types) |t| if (t.module == m) out.append(arena, t.name) catch {};
     return out.items;
 }
@@ -190,7 +259,22 @@ pub fn register(t: *T.Table, arena: std.mem.Allocator) !TypeIds {
     ids.fs_info_struct = @intCast(t.structs.items.len);
     try t.structs.append(arena, .{ .name = "fs.Info", .field_names = fnames, .field_types = ftypes, .file = T.builtin_file });
     ids.fs_info = try t.structType(ids.fs_info_struct);
+    const list_str = try t.list(T.str);
+    const opt_str = try t.optional(T.str);
+    ids.proc_cmd_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "proc.Cmd", .field_names = try fieldNames(arena, CmdField), .field_types = try arena.dupe(T.Id, &.{ list_str, opt_str, T.int, opt_str, list_str }), .file = T.builtin_file });
+    ids.proc_cmd = try t.structType(ids.proc_cmd_struct);
+    ids.proc_result_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "proc.Result", .field_names = try fieldNames(arena, ResultField), .field_types = try arena.dupe(T.Id, &.{ T.int, T.int, T.str, T.str }), .file = T.builtin_file });
+    ids.proc_result = try t.structType(ids.proc_result_struct);
     return ids;
+}
+
+fn fieldNames(arena: std.mem.Allocator, comptime E: type) ![]const []const u8 {
+    const field_names = @typeInfo(E).@"enum".field_names;
+    const out = try arena.alloc([]const u8, field_names.len);
+    inline for (field_names, 0..) |n, i| out[i] = n;
+    return out;
 }
 
 /// The type id of a table type.
@@ -204,13 +288,17 @@ pub fn typeId(t: *T.Table, ids: TypeIds, ty: Ty) T.Id {
         .opt_str => t.optional(T.str) catch T.invalid,
         .fs_info => ids.fs_info,
         .list_fs_info => t.list(ids.fs_info) catch T.invalid,
+        .proc_cmd => ids.proc_cmd,
+        .proc_result => ids.proc_result,
     };
 }
 
 /// `fs.read(path: Str) -> Str!` or `fs.write(path: Str, text: Str)!`, for messages.
 pub fn signature(arena: std.mem.Allocator, f: *const Fn) []const u8 {
     var b: std.ArrayList(u8) = .empty;
-    b.print(arena, "{s}.{s}(", .{ @tagName(f.module), f.name }) catch return f.name;
+    if (f.recv) |r| {
+        b.print(arena, "{s}.{s}(", .{ tyText(r), f.name }) catch return f.name;
+    } else b.print(arena, "{s}.{s}(", .{ @tagName(f.module), f.name }) catch return f.name;
     for (f.params, 0..) |pa, i| {
         if (i > 0) b.appendSlice(arena, ", ") catch {};
         b.print(arena, "{s}: {s}", .{ pa.name, tyText(pa.ty) }) catch {};
@@ -231,5 +319,7 @@ fn tyText(ty: Ty) []const u8 {
         .opt_str => "Str?",
         .fs_info => "fs.Info",
         .list_fs_info => "List[fs.Info]",
+        .proc_cmd => "proc.Cmd",
+        .proc_result => "proc.Result",
     };
 }

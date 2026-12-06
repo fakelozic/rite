@@ -45,6 +45,8 @@ pub const Interp = struct {
     args: []const []const u8 = &.{},
     /// what `env.get` reads; null: no variables
     environ: ?*const std.process.Environ.Map = null,
+    /// the local time zone, loaded by the first `time.local`
+    zone: ?@import("lib/zone.zig").Zone = null,
     consts: []Value = &.{},
     slots: []Value = &.{},
     ret_val: Value = .unit,
@@ -589,8 +591,11 @@ pub const Interp = struct {
             },
             .builtin => |b| return builtins.call(it, e, b, callee, args),
             .lib => |id| {
-                const vals = try it.a.alloc(Value, args.len);
-                for (args, vals) |a, *v| v.* = try it.evalStore(a);
+                // a method of a library type (`cmd.dir(p)`) gets its receiver first
+                const recv = stdlib.fns[id].recv != null;
+                const vals = try it.a.alloc(Value, args.len + @intFromBool(recv));
+                if (recv) vals[0] = try it.evalStore(callee.kind.field.obj);
+                for (args, vals[@intFromBool(recv)..]) |a, *v| v.* = try it.evalStore(a);
                 return stdlib_run.call(it, e, @enumFromInt(id), vals);
             },
             else => unreachable,

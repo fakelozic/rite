@@ -1,0 +1,36 @@
+# time: UTC and local text (TZ fixed for the test), ISO 8601 parsing and its failures, the clock,
+# sleep.
+# env: TZ=America/New_York
+use time
+
+fn show(s: Str) {
+    match time.parse_iso(s) {
+        ok(t) => print("{s} -> {t} -> {time.iso(t)}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+}
+
+fn main()! {
+    print(time.iso(0))
+    print(time.iso(1765029780))
+    # local time follows TZ, daylight saving included
+    print(time.local(1741503599))
+    print(time.local(1741503600))
+    print(time.local(1765029780))
+    show("2025-12-06")
+    show("2025-12-06T14:03:00Z")
+    show("2025-12-06 19:33:00+05:30")
+    show("2025-12-06T09:03:00.250-05:00")
+    show("2025-12-06T14:03")
+    show("2024-02-29T00:00:00+0000")
+    show("2025-02-29")
+    show("2025-12-06T25:00:00Z")
+    show("12/06/2025")
+    show("2025-12-06T14:03:00 UTC")
+    # the clock moves forward, and sleep waits
+    let a = time.now_ms()
+    time.sleep(50)
+    let b = time.now_ms()
+    print("slept enough: {b - a >= 50}, not too long: {b - a < 2000}")
+    print("now is after 2025: {time.now() > 1735689600}, ms agree: {time.now_ms() / 1000 - time.now() <= 1}")
+}

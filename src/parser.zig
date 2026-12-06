@@ -333,6 +333,17 @@ pub const Parser = struct {
         return .{ .const_ = .{ .name = p.text(name), .span = span(name), .decl_span = span(t).to(value.span), .value = value } };
     }
 
+    /// The type of a value (a parameter, variable, field, type argument): `T!` isn't one, since
+    /// only a function's result can be an error.
+    fn parseValueType(p: *Parser) ParseError!*ast.TypeExpr {
+        const ty = try p.parseType();
+        if (p.peek() == .bang) {
+            const b = p.advance();
+            return p.fail("E035", span(b), "handle the error where it happens: `f()?` passes it up, `f() ?? x` gives a default, `match f() { ok(v) => ... err(e) => ... }` looks at it", "only a function's result can be an error (`-> T!`); a value can't hold one", .{});
+        }
+        return ty;
+    }
+
     fn parseType(p: *Parser) ParseError!*ast.TypeExpr {
         try p.enter();
         defer p.depth -= 1;
@@ -352,7 +363,7 @@ pub const Parser = struct {
             _ = p.advance();
             var args: std.ArrayList(*ast.TypeExpr) = .empty;
             while (true) {
-                try args.append(p.arena, try p.parseType());
+                try args.append(p.arena, try p.parseValueType());
                 if (!p.eat(.comma)) break;
             }
             const close = try p.expect(.r_bracket, "to close the type's parameters");
@@ -399,7 +410,7 @@ pub const Parser = struct {
                 return p.fail("E010", span(pn), p.diags.fmtHint("write `{s}: Int` (or whatever type it is)", .{p.text(pn)}), "parameter `{s}` needs a type", .{p.text(pn)});
             }
             _ = p.advance();
-            const ty = try p.parseType();
+            const ty = try p.parseValueType();
             try params.append(p.arena, .{ .name = p.text(pn), .span = span(pn), .ty = ty });
             if (!p.eat(.comma)) break;
         }
@@ -459,7 +470,7 @@ pub const Parser = struct {
             } else {
                 const fname = try p.expectIdent("a field name");
                 _ = try p.expect(.colon, "after the field's name");
-                const ty = try p.parseType();
+                const ty = try p.parseValueType();
                 try fields.append(p.arena, .{ .name = p.text(fname), .span = span(fname), .decl_span = span(fname).to(ty.span), .ty = ty });
                 _ = p.eat(.comma);
             }
@@ -489,7 +500,7 @@ pub const Parser = struct {
                 while (p.peek() != .r_paren) {
                     const fname = try p.expectIdent("a field name");
                     _ = try p.expect(.colon, "after the field's name");
-                    const ty = try p.parseType();
+                    const ty = try p.parseValueType();
                     try fields.append(p.arena, .{ .name = p.text(fname), .span = span(fname), .decl_span = span(fname).to(ty.span), .ty = ty });
                     if (!p.eat(.comma)) break;
                 }
@@ -544,7 +555,7 @@ pub const Parser = struct {
                 }
                 const name = try p.expectIdent("a variable name");
                 var ty: ?*ast.TypeExpr = null;
-                if (p.eat(.colon)) ty = try p.parseType();
+                if (p.eat(.colon)) ty = try p.parseValueType();
                 if (p.peek() != .eq) {
                     return p.fail("E015", span(p.tok()), p.diags.fmtHint("give it a starting value: `{s} {s} = ...`", .{ p.text(t), p.text(name) }), "a variable needs a value when it's declared", .{});
                 }
@@ -1152,7 +1163,7 @@ pub const Parser = struct {
                 while (p.peek() != .pipe) {
                     const n = try p.expectIdent("a closure parameter");
                     var ty: ?*ast.TypeExpr = null;
-                    if (p.eat(.colon)) ty = try p.parseType();
+                    if (p.eat(.colon)) ty = try p.parseValueType();
                     try params.append(p.arena, .{ .name = p.text(n), .span = span(n), .ty = ty });
                     if (!p.eat(.comma)) break;
                 }

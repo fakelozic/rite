@@ -1,0 +1,20 @@
+hello world
+
+code=3 signal=0 out=out err=err
+ErrorKind.failed | proc.run(["sh", "-c", "echo one >&2; echo two >&2; exit 4"]): exited with code 4; its stderr:
+  | one
+  | two
+ErrorKind.failed | proc.run(["sh", "-c", "exit 5"]): exited with code 5 and printed nothing to stderr
+code=137 signal=9
+ErrorKind.failed | proc.run(["sh", "-c", "kill -15 $$"]): was killed by signal 15 (SIGTERM) and printed nothing to stderr
+[x] [] [no newline]
+ErrorKind.invalid | proc.run_line(["printf", "a\\nb\\n"]): it printed 2 lines, and `run_line` takes one; use `run` and `.lines()` for more
+- /usr /usr
+/usr
+true
+SHOUT
+3-2
+home-kept
+first ["echo", "first"]
+0 - []
+7 piped

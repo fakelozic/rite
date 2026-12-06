@@ -1,0 +1,120 @@
+# The process traps from notes/research/proc-fs.md: finding the program, a missing folder vs a
+# missing program, scripts without `#!` or with a missing interpreter, stdin, both pipes full at
+# once, big input, output that isn't UTF-8, the 16 MiB cap, timeouts (also for a program that
+# ignores SIGTERM), a grandchild holding the pipe, signals, fds and the process group.
+# needs-nonroot
+# setup: d=.zig-cache/rite-test/lib_proc_traps && rm -rf $d && mkdir -p $d/bin $d/bin/adir && printf '#!/bin/sh\necho hi\n' > $d/bin/noexec && chmod 644 $d/bin/noexec && printf 'echo no shebang\n' > $d/noshebang && chmod +x $d/noshebang && printf '#!/no/such/interp -x\n' > $d/badinterp && chmod +x $d/badinterp && printf x > $d/afile
+use proc
+use time
+use fs
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_proc_traps"
+    let bin = fs.join(fs.cwd(), d + "/bin")
+    # PATH: relative and empty entries are skipped; a folder is skipped; a match that isn't
+    # executable is named instead of "not found"
+    match proc.cmd(["no-such-program-x"]).env("PATH", "/nonexistent::rel/bin").run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.cmd(["noexec"]).env("PATH", "rel:" + bin).run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message.replace(bin, "BIN")}")
+    }
+    match proc.cmd(["adir"]).env("PATH", bin).run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message.replace(bin, "BIN")}")
+    }
+    # a missing folder is reported as the folder, never as a missing program
+    match proc.cmd(["ls"]).dir(d + "/missing").run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.cmd(["ls"]).dir(d + "/afile").run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # a script without `#!` is not run through a shell; a missing interpreter is named
+    match proc.run([d + "/noshebang"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run([d + "/badinterp"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run([d + "/nothing-here"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run([d]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # bad commands
+    let empty: List[Str] = []
+    match proc.run(empty) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run([""]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match proc.run(["echo", "a\0b"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # stdin is /dev/null: a program waiting for input ends at once
+    print("cat: [{proc.run(["cat"])?}]")
+    # both pipes full at once can't deadlock: 1 MB to stdout and 1 MB to stderr, interleaved
+    let both = proc.exec(["sh", "-c", "i=0; while [ $i -lt 16 ]; do head -c 65536 /dev/zero | tr '\\0' o; head -c 65536 /dev/zero | tr '\\0' e >&2; i=$((i+1)); done"])?
+    print("both: {both.out.len()} {both.err.len()}")
+    # big input, and input a program never reads
+    var big = "0123456789"
+    for i in 0..17 {
+        big = big + big
+    }
+    print("wc: {proc.cmd(["wc", "-c"]).input(big).run()?.trim()}")
+    print("unread: [{proc.cmd(["true"]).input(big).run()?}]")
+    # stdout must be UTF-8 (the offset is given); stderr's bad bytes become U+FFFD
+    match proc.run(["printf", "ok\\377"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print("err lossy: {proc.exec(["sh", "-c", "printf 'x\\377y' >&2"])?.err}")
+    # more than 16 MiB: stopped, kind io
+    match proc.run(["head", "-c", "17000000", "/dev/zero"]) {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    # a timeout: SIGTERM first
+    var t0 = time.now_ms()
+    match proc.cmd(["sleep", "10"]).timeout_ms(200).run() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    print("stopped soon: {time.now_ms() - t0 < 1500}")
+    # a program that ignores SIGTERM gets SIGKILL 2 s later
+    t0 = time.now_ms()
+    match proc.cmd(["sh", "-c", "trap '' TERM; sleep 10; echo survived"]).timeout_ms(100).exec() {
+        ok(_) => print("ran?")
+        err(e) => print("{e.kind}")
+    }
+    let waited = time.now_ms() - t0
+    print("killed after the grace: {waited >= 2000 and waited < 4000}")
+    # a grandchild that keeps the pipe open: rite returns 1 s after the child ends
+    t0 = time.now_ms()
+    print("grandchild: {proc.run(["sh", "-c", "sleep 3 & echo started"])?.trim()}")
+    let held = time.now_ms() - t0
+    print("returned after the pipe grace: {held >= 900 and held < 2500}")
+    # SIGPIPE is back to its default in the child: `yes` ends when `head` stops reading
+    print("yes|head: {proc.run_line(["sh", "-c", "yes | head -n 1"])?}")
+    # the child keeps only fds 0, 1 and 2 (the fourth is ls's own folder)
+    print("fds: {proc.run(["ls", "/proc/self/fd"])?.lines()}")
+    # its own process group, led by itself
+    let ids = proc.run_line(["sh", "-c", "echo $$ $(ps -o pgid= -p $$)"])?.split(" ")
+    print("own group: {ids[0] == ids[ids.len() - 1]}")
+    # the signal mask is empty
+    print("mask: {proc.run_line(["sh", "-c", "grep SigBlk /proc/self/status"])?}")
+}

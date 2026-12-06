@@ -1870,6 +1870,16 @@ pub const Checker = struct {
                     }
                 }
                 const ot = c.checkExpr(f.obj, null);
+                // a method of a library type: `proc.cmd(argv).dir(p).run()`. A builder method may
+                // share a field's name: `cmd.dir` reads the field, `cmd.dir(p)` makes a new command.
+                if (stdlib.recvOf(c.lib.*, ot)) |r| {
+                    const lf = stdlib.findMethod(r, f.name) orelse {
+                        c.err("E276", f.name_span, c.oneOf("its methods", stdlib.methodNames(c.arena, r)) orelse "see `rite spec`", "`{s}` has no method `{s}`", .{ c.tname(ot), f.name });
+                        for (args) |a| _ = c.checkExpr(a, null);
+                        return T.invalid;
+                    };
+                    return c.checkLibCall(e, callee, lf, args);
+                }
                 switch (c.types.get(ot)) {
                     .struct_ => |si| {
                         const info = c.types.structs.items[si];

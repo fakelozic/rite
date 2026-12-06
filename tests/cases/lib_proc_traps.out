@@ -1,0 +1,29 @@
+ErrorKind.not_found | proc.cmd(["no-such-program-x"]).run(): no program "no-such-program-x" on PATH (/nonexistent::rel/bin); is it installed? give its full path if it lives elsewhere
+ErrorKind.permission | proc.cmd(["noexec"]).run(): found "BIN/noexec" on PATH, but it isn't executable; `chmod +x` it, or give the full path of another one
+ErrorKind.not_found | proc.cmd(["adir"]).run(): no program "adir" on PATH (BIN); is it installed? give its full path if it lives elsewhere
+ErrorKind.not_found | proc.cmd(["ls"]).run(): the folder ".zig-cache/rite-test/lib_proc_traps/missing" given to `.dir` doesn't exist
+ErrorKind.not_dir | proc.cmd(["ls"]).run(): ".zig-cache/rite-test/lib_proc_traps/afile", given to `.dir`, isn't a folder
+ErrorKind.invalid | proc.run([".zig-cache/rite-test/lib_proc_traps/noshebang"]): ".zig-cache/rite-test/lib_proc_traps/noshebang" isn't a program Linux can start; a script needs a `#!` first line, e.g. `#!/bin/sh`
+ErrorKind.not_found | proc.run([".zig-cache/rite-test/lib_proc_traps/badinterp"]): ".zig-cache/rite-test/lib_proc_traps/badinterp" starts with `#!/no/such/interp`, and that program doesn't exist
+ErrorKind.not_found | proc.run([".zig-cache/rite-test/lib_proc_traps/nothing-here"]): ".zig-cache/rite-test/lib_proc_traps/nothing-here" doesn't exist
+ErrorKind.permission | proc.run([".zig-cache/rite-test/lib_proc_traps"]): ".zig-cache/rite-test/lib_proc_traps" can't be run: it isn't executable (`chmod +x` it), it's a folder, or a folder on its path can't be entered
+ErrorKind.invalid | proc.run([]): the command is empty; the list starts with the program, e.g. `["ls", "-l"]`
+ErrorKind.invalid | proc.run([""]): the program name (the first item) is empty
+ErrorKind.invalid | proc.run(["echo", "a\0b"]): argument 1 contains a NUL byte (\0), which a program can't receive
+cat: []
+both: 1048576 1048576
+wc: 1310720
+unread: []
+ErrorKind.invalid | proc.run(["printf", "ok\\377"]): what it printed to stdout isn't UTF-8 text (bad byte at offset 2)
+err lossy: x�y
+ErrorKind.io | proc.run(["head", "-c", "17000000", "/dev/zero"]): it printed more than 16 MiB to stdout, so it was stopped; have it write to a file and read that instead
+ErrorKind.timeout | proc.cmd(["sleep", "10"]).run(): it didn't finish within 200 ms, so it was stopped (SIGTERM to it and everything it started, SIGKILL 2 s later)
+stopped soon: true
+ErrorKind.timeout
+killed after the grace: true
+grandchild: started
+returned after the pipe grace: true
+yes|head: y
+fds: ["0", "1", "2", "3"]
+own group: true
+mask: SigBlk:	0000000000000000

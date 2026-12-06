@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run everything: unit tests, every tests/cases/*.rite, every program of several files
 # (tests/modules/NAME/main.rite, with the files it uses next to it), every example in docs/
-# (doc_examples.sh), the docs server (serve_test.sh) and the docs UI in a headless browser (ui_test.sh).
+# (doc_examples.sh), what `proc` programs can't check themselves (proc_test.sh), the docs server
+# (serve_test.sh) and the docs UI in a headless browser (ui_test.sh).
 #   - stdout must equal NAME.out (main.out for a module test) when it exists
 #   - exit code must equal `# expect-exit: N` (default 0)
 #   - `# expect-code: E123` lines: `rite check --json` must report each code
@@ -18,8 +19,10 @@ zig build -Doptimize=ReleaseSafe || exit 1
 rite=./zig-out/bin/rite
 pass=0; fail=0
 setup() { # FILE.rite
-  local t
-  while IFS= read -r t; do bash -c "$t" || echo "setup failed in $1: $t"; done < <(grep -oP '^# setup: \K.*' "$1")
+  local t rc=0
+  # -u: a typo in a variable name stops the line instead of expanding to "" (then `rm -rf $d/x` is `/x`)
+  while IFS= read -r t; do bash -uc "$t" || { echo "FAIL setup in $1: $t"; rc=1; }; done < <(grep -oP '^# setup: \K.*' "$1")
+  return $rc
 }
 one() { # FILE.rite OUT
   local f=$1 outf=$2 ok=1 want_exit codes out got_exit json t args=() envs=()
@@ -28,7 +31,7 @@ one() { # FILE.rite OUT
   codes=$(grep -oP '^# expect-code: \K\S+' "$f" || true)
   read -ra args <<<"$(grep -m1 -oP '^# args: \K.*' "$f" || true)"
   mapfile -t envs < <(grep -oP '^# env: \K.*' "$f")
-  setup "$f"
+  setup "$f" || ok=0
   out=$(env "${envs[@]}" $rite run "$f" "${args[@]}" 2>.zig-cache/rite-err); got_exit=$?
   if [[ $got_exit != "$want_exit" ]]; then echo "FAIL $f: exit $got_exit, want $want_exit"; cat .zig-cache/rite-err; ok=0; fi
   if [[ -f $outf ]] && [[ "$(cat "$outf")" != "$out" ]]; then
@@ -44,7 +47,7 @@ one() { # FILE.rite OUT
     grep -qF -- "$t" .zig-cache/rite-err || { echo "FAIL $f: stderr lacks: $t"; cat .zig-cache/rite-err; ok=0; }
   done < <(grep -oP '^# expect-err: \K.*' "$f")
   if grep -q '^# expect-json: ' "$f"; then
-    setup "$f"
+    setup "$f" || ok=0
     json=$(env "${envs[@]}" $rite run --json "$f" "${args[@]}" 2>&1 >/dev/null)
     while IFS= read -r t; do
       grep -qF -- "$t" <<<"$json" || { echo "FAIL $f: --json lacks: $t"; echo "$json"; ok=0; }
@@ -65,5 +68,6 @@ rm -f .zig-cache/rite-err
 echo "cases: $pass passed, $fail failed"
 ((fail == 0)) || exit 1
 ./scripts/doc_examples.sh || exit 1
+./scripts/proc_test.sh || exit 1
 ./scripts/serve_test.sh || exit 1
 ./scripts/ui_test.sh
