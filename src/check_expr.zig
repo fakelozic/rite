@@ -292,7 +292,8 @@ pub fn checkExprInner(c: *Checker, e: *Expr, want: ?Id) Id {
             }
         },
         .try_ => |inner| {
-            const t = c.checkExpr(inner, null);
+            // `let c: Config = json.decode(s)?`: the call learns which type to give
+            const t = c.checkExpr(inner, if (want) |w| c.types.fallible(w) catch null else null);
             const f = c.cur;
             switch (c.types.get(t)) {
                 .fallible => |ok| {
@@ -314,7 +315,7 @@ pub fn checkExprInner(c: *Checker, e: *Expr, want: ?Id) Id {
             }
         },
         .default => |d| {
-            const lt = c.checkExpr(d.lhs, null);
+            const lt = c.checkExpr(d.lhs, if (want) |w| c.types.fallible(w) catch null else null);
             const inner: Id = switch (c.types.get(lt)) {
                 .optional => |o| o,
                 .fallible => |o| o,

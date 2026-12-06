@@ -7,6 +7,7 @@ const diag = @import("diag.zig");
 const loader = @import("loader.zig");
 const lexer = @import("lexer.zig");
 const stdlib = @import("stdlib.zig");
+const json = @import("lib/json.zig");
 const chk = @import("check.zig");
 
 const Id = T.Id;
@@ -21,21 +22,63 @@ const builtinFreeHint = Checker.builtinFreeHint;
 const indexOf = Checker.indexOf;
 
 /// `fs.read(...)`: a call of a built-in module's function, typed from `stdlib.fns`.
-pub fn checkLibCall(c: *Checker, e: *Expr, callee: *Expr, f: *const stdlib.Fn, args: []*Expr) Id {
+pub fn checkLibCall(c: *Checker, e: *Expr, callee: *Expr, f: *const stdlib.Fn, args: []*Expr, want: ?Id) Id {
     callee.res = .{ .lib = @backingInt(f.id) };
-    const ret = stdlib.typeId(c.types, c.lib.*, f.ret);
-    const result = if (f.fallible) c.types.fallible(ret) catch T.invalid else ret;
+    const ret = if (f.ret == .decoded) jsonTarget(c, e, want) else stdlib.typeId(c.types, c.lib.*, f.ret);
+    // an unknown `json.decode` target (E280) makes the call invalid, so nothing else complains
+    const result = if (ret == T.invalid and f.ret == .decoded) T.invalid else if (f.fallible) c.types.fallible(ret) catch T.invalid else ret;
     if (args.len != f.params.len) {
         c.err("E270", e.span, c.hint("call it as `{s}`", .{stdlib.signature(c.arena, f)}), "`{s}.{s}` takes {d} argument(s), but {d} were given", .{ @tagName(f.module), f.name, f.params.len, args.len });
         for (args) |a| _ = c.checkExpr(a, null);
         return result;
     }
     for (args, f.params) |a, pa| {
-        const want = stdlib.typeId(c.types, c.lib.*, pa.ty);
-        const t = c.checkExpr(a, want);
-        c.expectType(a, t, want, c.hint("`{s}` of `{s}.{s}`", .{ pa.name, @tagName(f.module), f.name }) orelse "this argument");
+        if (pa.ty == .any) {
+            const t = c.checkExpr(a, null);
+            if (c.isFallible(t)) {
+                c.err("E142", a.span, "add `?` or `?? default`", "this call can fail and the error isn't handled", .{});
+            } else jsonSupported(c, a.span, t, "write");
+            continue;
+        }
+        const pw = stdlib.typeId(c.types, c.lib.*, pa.ty);
+        const t = c.checkExpr(a, pw);
+        c.expectType(a, t, pw, c.hint("`{s}` of `{s}.{s}`", .{ pa.name, @tagName(f.module), f.name }) orelse "this argument");
     }
     return result;
+}
+
+/// The type `json.decode(...)` reads: the one its place asks for (`let c: Config =
+/// json.decode(s)?`, a parameter, a return value). Without one it's E280.
+fn jsonTarget(c: *Checker, e: *Expr, want: ?Id) Id {
+    const w = want orelse {
+        c.err("E280", e.span, "say which type to read where the value goes: `let c: Config = json.decode(text)?`, or `return json.decode(text)?` in a function `-> Config!`", "`json.decode` needs to know which type to read", .{});
+        return T.invalid;
+    };
+    const t = switch (c.types.get(w)) {
+        .fallible => |x| x,
+        else => w,
+    };
+    if (t == T.invalid) return T.invalid;
+    jsonSupported(c, e.span, t, "read");
+    return if (c.types.get(t) == .unit or c.types.get(t) == .never) T.invalid else t;
+}
+
+/// E281 when JSON can't hold some part of type `t` (`verb`: "read" or "write").
+fn jsonSupported(c: *Checker, span: Span, t: Id, verb: []const u8) void {
+    var seen: std.ArrayList(u32) = .empty;
+    const bad = json.unsupported(c.types, t, &seen, c.arena) orelse return;
+    const what = switch (c.types.get(bad)) {
+        .enum_ => "an enum with fields has no one JSON form",
+        .closure => "a closure isn't data",
+        .err => "an error isn't data; use `e.message`",
+        .unit, .never => "it gives nothing",
+        else => "JSON has no such value",
+    };
+    const fix = if (bad == t)
+        c.hint("{s} a type made of Int, Float, Bool, Str, List, Map, structs and enums without fields", .{if (verb[0] == 'r') "read into" else "write"})
+    else
+        c.hint("`{s}` is inside `{s}`; use a type made of Int, Float, Bool, Str, List, Map, structs and enums without fields", .{ c.tname(bad), c.tname(t) });
+    c.err("E281", span, fix orelse "", "JSON can't {s} `{s}`: {s}", .{ if (verb[0] == 'r') "be read into" else "hold", c.tname(bad), what });
 }
 
 pub fn checkArgs(c: *Checker, call_span: Span, what: []const u8, args: []*Expr, params: []const Id) void {
@@ -51,7 +94,6 @@ pub fn checkArgs(c: *Checker, call_span: Span, what: []const u8, args: []*Expr, 
 }
 
 pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id) Id {
-    _ = want;
     switch (callee.kind) {
         .ident => |name| {
             if (c.lookupLocal(name) != null) {
@@ -145,7 +187,7 @@ pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id)
                         c.checkArgs(e.span, c.hint("{s}.{s}", .{ mod, f.name }) orelse f.name, args, fi.params);
                         return if (fi.fallible) c.types.fallible(fi.ret) catch T.invalid else fi.ret;
                     },
-                    .lib_func => |lf| return c.checkLibCall(e, callee, lf, args),
+                    .lib_func => |lf| return c.checkLibCall(e, callee, lf, args, want),
                     .const_ => c.err("E279", callee.span, c.hint("use it without `()`: `{s}.{s}`", .{ mod, f.name }), "`{s}.{s}` is a constant, not a function", .{ mod, f.name }),
                     .type_ => |tid| c.err("E273", callee.span, if (c.types.get(tid) == .struct_) c.hint("build it with `{s}.{s} {{ field: value, ... }}`", .{ mod, f.name }) else c.hint("build it with `{s}.{s}.variant(...)`", .{ mod, f.name }), "`{s}.{s}` is a type, not a function", .{ mod, f.name }),
                     .none => {},
@@ -193,7 +235,7 @@ pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id)
                     for (args) |a| _ = c.checkExpr(a, null);
                     return T.invalid;
                 };
-                return c.checkLibCall(e, callee, lf, args);
+                return c.checkLibCall(e, callee, lf, args, want);
             }
             switch (c.types.get(ot)) {
                 .struct_ => |si| {

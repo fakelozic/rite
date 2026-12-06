@@ -1,0 +1,26 @@
+8080
+aé😀
+no note
+{"port":8080,"ratio":2.0,"items":[{"name":"aé😀","size":3,"note":null,"color":"red"},{"name":"b\n","size":-1,"note":null,"color":"green"}],"extra":{"Content-Type":2},"ids":{"-5":"m","1":"one"},"flags":{"true":1}}
+{
+  "name": "b\n",
+  "size": -1,
+  "note": null,
+  "color": "green"
+}
+ErrorKind.invalid: json: .items[0].size: expected Int, got string "12" (line 2, column 34); declare it Str and convert it with `to_int()`
+ErrorKind.invalid: json: duplicate key "port" (line 1, column 13)
+ErrorKind.invalid: json: line 1, column 12: JSON allows no comma before `}`
+ErrorKind.invalid: json: .items[0].color: expected Color (one of "red", "green"), got string "blue" (line 1, column 58)
+ErrorKind.invalid: json: missing field `port` of Config (line 1, column 1); declare it `port: Int?` if it may be missing
+ErrorKind.invalid: json: .port: expected Int, got number 1.5 (line 1, column 10); declare it Float, and convert it with `Int(x)` where an Int is needed
+ErrorKind.invalid: json: .port: number 99999999999999999999 doesn't fit in Int (line 1, column 10); declare it Float
+ErrorKind.invalid: json: line 1, column 2: lone surrogate `\ud800` (a \uD800-\uDBFF escape must be followed by \uDC00-\uDFFF)
+ErrorKind.invalid: json: line 1, column 10: expected a value, got `NaN`; JSON has no NaN or Infinity
+ErrorKind.invalid: json: line 1, column 38: expected the end of the text, got number 3
+[1.0,2.5,-0.0,0.000001,1e-7,1e+21,1e+300]
+{}
+-1
+"tab\t \"q\" \\ \u0000"
+json: [0].mean: NaN can't be written as JSON (JSON has no NaN or infinity)
+no infinity in JSON

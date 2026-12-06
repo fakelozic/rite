@@ -1,4 +1,4 @@
-//! The built-in modules (`use fs`, `use env`, `use hash`) as data: their functions with
+//! The built-in modules (`use fs`, `use json`, ...) as data: their functions with
 //! signatures, and their types (`fs.Info`, `fs.Kind`, and the global `ErrorKind`). The checker
 //! types a call from this table; `stdlib_run.zig` runs it. A new module (L2 `proc`, `time`; L3
 //! `json`) adds a `Module` value, its rows in `fns` and its cases in `stdlib_run.call`.
@@ -6,10 +6,10 @@
 const std = @import("std");
 const T = @import("types.zig");
 
-pub const Module = enum { fs, env, hash, proc, time };
+pub const Module = enum { fs, env, hash, proc, time, json };
 
 /// Module names that come in a later version: `use proc` says so instead of "no such module".
-pub const later = [_][]const u8{ "json", "csv", "regex" };
+pub const later = [_][]const u8{ "csv", "regex" };
 
 /// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`,
 /// `fail(msg, kind)` the kind given.
@@ -22,7 +22,9 @@ pub const FsKind = enum { file, dir, link, other };
 pub const InfoField = enum { path, name, kind, size, mtime, mode, inode, links, target };
 
 /// A parameter or result type, before the checker turns it into a type id.
-pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info, proc_cmd, proc_result };
+/// `any`: a value of any type JSON can hold (`json.encode`); `decoded`: the type the call's
+/// context asks for (`let c: Config = json.decode(s)?`). The checker handles both itself.
+pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info, proc_cmd, proc_result, any, decoded };
 
 /// The fields of `proc.Cmd` (a command to run, built by `proc.cmd(argv)` and its methods), in order.
 pub const CmdField = enum { argv, dir, timeout_ms, input, env };
@@ -73,6 +75,9 @@ pub const Id = enum(u16) {
     time_local,
     time_sleep,
     time_parse_iso,
+    json_decode,
+    json_encode,
+    json_pretty,
 };
 
 pub const Param = struct {
@@ -149,6 +154,9 @@ pub const fns = [_]Fn{
     .{ .id = .time_local, .module = .time, .name = "local", .params = &.{p("t", .int)}, .ret = .str },
     .{ .id = .time_sleep, .module = .time, .name = "sleep", .params = &.{p("ms", .int)}, .ret = .unit },
     .{ .id = .time_parse_iso, .module = .time, .name = "parse_iso", .params = &.{p("text", .str)}, .ret = .int, .fallible = true },
+    .{ .id = .json_decode, .module = .json, .name = "decode", .params = &.{p("text", .str)}, .ret = .decoded, .fallible = true },
+    .{ .id = .json_encode, .module = .json, .name = "encode", .params = &.{p("value", .any)}, .ret = .str, .fallible = true },
+    .{ .id = .json_pretty, .module = .json, .name = "pretty", .params = &.{p("value", .any)}, .ret = .str, .fallible = true },
 };
 
 comptime {
@@ -290,6 +298,7 @@ pub fn typeId(t: *T.Table, ids: TypeIds, ty: Ty) T.Id {
         .list_fs_info => t.list(ids.fs_info) catch T.invalid,
         .proc_cmd => ids.proc_cmd,
         .proc_result => ids.proc_result,
+        .any, .decoded => T.invalid,
     };
 }
 
@@ -321,5 +330,6 @@ fn tyText(ty: Ty) []const u8 {
         .list_fs_info => "List[fs.Info]",
         .proc_cmd => "proc.Cmd",
         .proc_result => "proc.Result",
+        .any, .decoded => "T",
     };
 }

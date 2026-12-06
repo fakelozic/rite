@@ -429,6 +429,61 @@ fn main()! {
 }
 ```
 
+### json
+
+`json.decode(text)` reads JSON into the type its place asks for: `let c: Config =
+json.decode(text)?`, a parameter, `return json.decode(text)?` in a function `-> Config!`, or
+`json.decode(text) ?? fallback`. With no such place it is a check error (E280).
+
+| JSON | reads into | notes |
+| --- | --- | --- |
+| object | a struct | fields by exact name; other keys are skipped; a missing or `null` `T?` field is `none`; any other missing field fails |
+| object | `Map[Str, V]`, `Map[Int, V]`, `Map[Bool, V]` | in the text's order; Int keys only as `"12"` / `"-3"`, Bool keys as `"true"` / `"false"` |
+| array | `List[T]` | |
+| string | `Str`, an enum without fields | an enum from its variant's name: `"red"` |
+| number | `Int`, `Float` | `Int` takes only whole numbers written without `.` or `e` that fit in 64 bits; `Float` takes any number but one too big (`1e400`) |
+| `true` / `false` | `Bool` | |
+| `null` | `T?` | `none` |
+
+The text must be strict JSON (RFC 8259): no comments, trailing commas, single quotes, `NaN` or
+text after the value. One byte-order mark at the start is skipped. A key twice in one object, a
+`\u` escape that isn't a whole character (a lone surrogate), and arrays and objects nested deeper
+than 512 fail. A string never reads as a number (`"8080"` isn't an `Int`). Every failure is kind
+`invalid` and names the first problem, where it is in the data and in the text:
+
+```text
+json: .items[1].size: expected Int, got string "12" (line 2, column 24); declare it Str and convert it with `to_int()`
+json: line 1, column 12: JSON allows no comma before `}`
+```
+
+`json.encode(v)` gives `Str!`: one line with no spaces; `json.pretty(v)` indents by 2. Struct
+fields come in declaration order, maps in their order (Int and Bool keys become strings), `none`
+is `null`, an enum is its variant's name. Strings escape only `"`, `\` and control characters.
+Floats keep a `.0` when whole (`100.0`) and use an exponent below 1e-6 and from 1e21 on (`1e+21`);
+NaN and infinity fail (`json: .stats.mean: NaN can't be written as JSON ...`). JSON can't hold a
+closure, an error, nothing, or an enum with fields: such a type is a check error (E281).
+
+```
+use json, fs
+
+struct Item {
+    name: Str
+    size: Int
+    note: Str?
+}
+
+struct Config {
+    port: Int
+    items: List[Item]
+}
+
+fn main()! {
+    let c: Config = json.decode(fs.read("config.json") ?? "{{\"port\": 80, \"items\": []}}")?
+    print(c.port)
+    print(json.pretty(c)?)
+}
+```
+
 ## Printing
 
 `print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
@@ -511,6 +566,6 @@ changed by changing the original. `s += t` and `s = s + t` on a string grow it i
 
 ## Coming next
 
-Built-in modules `json`, `csv`, `regex`; `Bytes`; raw and multi-line strings; `if`
+Built-in modules `csv`, `regex`; a `json` value of any shape (today `json.decode` needs a type); `Bytes`; raw and multi-line strings; `if`
 as a value; `allow read|write|run|net` lines enforced by the kernel; tasks with `scope { spawn ... }`
 and `parallel for`.

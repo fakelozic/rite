@@ -1,0 +1,67 @@
+# json.decode into declared types, json.encode / json.pretty, and the first-error messages.
+# setup: d=.zig-cache/rite-test/lib_json && rm -rf $d && mkdir -p $d
+# setup: printf '\xef\xbb\xbf{"port": 8080, "ratio": 2, "unknown": [1, {"x": null}], "items": [{"name": "a\\u00e9\\ud83d\\ude00", "size": 3, "color": "red"}, {"name": "b\\n", "size": -1, "note": null, "color": "green"}], "extra": {"Content-Type": 2}, "ids": {"-5": "m", "1": "one"}, "flags": {"true": 1}}' > .zig-cache/rite-test/lib_json/good.json
+# setup: printf '{"port": 1, "ratio": 1,\n "items": [{"name": "a", "size": "12", "color": "red"}]}' > .zig-cache/rite-test/lib_json/str_int.json
+# setup: printf '{"port": 1, "port": 2}' > .zig-cache/rite-test/lib_json/dup.json
+# setup: printf '{"port": 1,}' > .zig-cache/rite-test/lib_json/trailing.json
+# setup: printf '{"port": 1, "ratio": 1, "items": [{"name": "a", "color": "blue"}]}' > .zig-cache/rite-test/lib_json/enum.json
+# setup: printf '{"ratio": 1}' > .zig-cache/rite-test/lib_json/missing.json
+# setup: printf '{"port": 1.5}' > .zig-cache/rite-test/lib_json/float.json
+# setup: printf '{"port": 99999999999999999999}' > .zig-cache/rite-test/lib_json/big.json
+# setup: printf '"\\ud800"' > .zig-cache/rite-test/lib_json/surrogate.json
+# setup: printf '{"port": NaN}' > .zig-cache/rite-test/lib_json/nan.json
+# setup: printf '{"port": 1, "ratio": 1, "items": []} 3' > .zig-cache/rite-test/lib_json/after.json
+use json, fs
+
+enum Color {
+    red
+    green
+}
+
+struct Item {
+    name: Str
+    size: Int
+    note: Str?
+    color: Color
+}
+
+struct Config {
+    port: Int
+    ratio: Float
+    items: List[Item]
+    extra: Map[Str, Int]?
+    ids: Map[Int, Str]?
+    flags: Map[Bool, Int]?
+}
+
+fn load(name: Str) -> Config! {
+    return json.decode(fs.read(".zig-cache/rite-test/lib_json/{name}.json")?)?
+}
+
+fn main()! {
+    let c = load("good")?
+    print(c.port)
+    print(c.items[0].name)
+    print(c.items[1].note ?? "no note")
+    print(json.encode(c)?)
+    print(json.pretty(c.items[1])?)
+    for name in ["str_int", "dup", "trailing", "enum", "missing", "float", "big", "surrogate", "nan", "after"] {
+        match load(name) {
+            ok(_) => print("{name}: read")
+            err(e) => print("{e.kind}: {e.message}")
+        }
+    }
+    let fs_: List[Float] = json.decode("[1, 2.5, -0.0, 0.000001, 1e-7, 1e21, 1e300]")?
+    print(json.encode(fs_)?)
+    let empty: Map[Str, List[Int]] = json.decode(" {{ }} ")?
+    print(json.pretty(empty)?)
+    let maybe: Int? = json.decode("null")?
+    print(maybe ?? -1)
+    print(json.encode("tab\t \"q\" \\ \0")?)
+    let stats: Map[Str, Float] = {"mean": "nan".to_float() ?? 0.0}
+    match json.encode([stats]) {
+        ok(t) => print(t)
+        err(e) => print(e.message)
+    }
+    print(json.encode(1e308 * 10.0) ?? "no infinity in JSON")
+}

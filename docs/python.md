@@ -233,6 +233,55 @@ Where Python surprises, rite doesn't:
 - **Naive times.** `datetime.fromisoformat("2026-12-06T10:00")` has no zone and compares wrongly
   with one that has. In rite a moment is always UTC seconds; text without a zone is read as UTC.
 
+## JSON
+
+`use json` reads JSON into your own types and writes values back. Declare the shape once as a
+struct; the reading checks it all, so a field is never "maybe a string" later.
+
+| Python | rite |
+| --- | --- |
+| `cfg = json.loads(text)` | `let cfg: Config = json.decode(text)?` |
+| `cfg = json.load(open("c.json"))` | `let cfg: Config = json.decode(fs.read("c.json")?)?` |
+| `cfg.get("note")` (may be missing) | a field `note: Str?` |
+| `json.dumps(v)` | `json.encode(v)?` |
+| `json.dumps(v, indent=2)` | `json.pretty(v)?` |
+| a dict of any shape | `Map[Str, T]` for keys that aren't field names (`"Content-Type"`) |
+
+```rite
+use json
+
+enum Level {
+    debug
+    info
+}
+
+struct Settings {
+    name: Str
+    level: Level
+    retries: Int?
+    limits: Map[Str, Int]
+}
+
+fn main()! {
+    let s: Settings = json.decode("{{\"name\": \"api\", \"level\": \"info\", \"limits\": {{\"cpu\": 2}}}}")?
+    print("{s.name} {s.level} {s.retries ?? 3}")
+    print(json.encode(s)?)
+    let bad: Settings = json.decode("{{\"name\": \"api\", \"level\": \"loud\", \"limits\": {{}}}}") ?? s
+    print(bad.level)
+}
+```
+
+Where Python surprises, rite doesn't:
+
+- **A wrong field is found late.** `json.loads` accepts anything; a missing key is a `KeyError`
+  where it is used, and `"8080"` where a number was meant breaks an addition much later. rite checks
+  the whole shape when reading and names the place: `json: .port: expected Int, got string "8080"`.
+- **Duplicate keys.** Python keeps the last `"port"` silently. rite refuses the text.
+- **Not quite JSON.** Python reads `NaN` and `Infinity`, and `json.dumps(float("nan"))` writes
+  `NaN`, which other tools refuse. rite reads strict JSON only, and `json.encode` fails on NaN.
+- **A byte-order mark.** `json.loads` fails on text that starts with one (Windows tools write it).
+  rite skips it.
+
 ## Python bugs rite refuses
 
 Each of these runs in Python and gives a wrong result or crashes halfway through a job. In rite

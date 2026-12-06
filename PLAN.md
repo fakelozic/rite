@@ -69,8 +69,8 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 Built (about 12,000 lines of Zig, 2026-12-06): lexer, parser with recovery (E000-E035), interned
 types, diagnostics (text + JSON), checker (E101-E305), reference interpreter, modules (`use
 "./x.rite"`), CLI (`run`, `check`, `spec`, `--docs`, `--json`), built-in modules `fs`, `env`, `hash`,
-`proc`, `time` (Linux syscalls, no libc), embedded docs with a page per error code, VS Code
-extension (grammar, snippets). Gate: unit tests, 61 case programs, module programs, 231 doc
+`proc`, `time`, `json` (Linux syscalls, no libc), embedded docs with a page per error code, VS Code
+extension (grammar, snippets). Gate: unit tests, 62 case programs, module programs, 236 doc
 examples, process tests, stress tests, docs server and UI, crash fuzzers. Pushed to `main` up to the review
 fixes (0d57281); A2, modules, L1, L1b and L2 are local until checkpoint 2's code review.
 Code layout (user: "not bloating one file"): one job per file, none over ~650 lines. The checker
@@ -384,6 +384,17 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   `rite: out of memory`, exit 2). Known, not fixed: E033 on a flat chain of >256 `+`; `fs.list`
   fails on a non-UTF-8 name (by design); `fs.read` briefly needs 2x the file; a self-`use` gives
   E303 twice; a `use` symlink loop reads as a missing file.
+- **2026-12-06 L3 json built** (`src/lib/json.zig` decode, `json_encode.zig`): the rules above,
+  plus: `json.decode` takes its type from where the value goes (a typed `let`, a parameter, `return
+  ...?` in a `-> T!` function, `?? fallback`); with no such place it is E280 (fix: annotate, or a
+  small `-> T!` function to `match` on). E281 for types JSON can't hold. Root errors have no path
+  (`json: expected Config (an object), got an array`). Compact encode has no spaces (JS style).
+  Checked: 40k random documents round-trip exactly vs Python and 20k mutants agree with Python's
+  strict reading (only lone surrogates differ, on purpose); 300k records decode+encode in 0.65 s vs
+  Python 0.93 s, but peak memory 587 MB vs 307 MB (a box per value; the VM's job). Found: JSON in
+  a string literal needs `{{ }}` (interpolation), so real-task scripts read JSON from files; raw
+  strings would fix it. No dynamic `json.Value` yet (an object of unknown shape is a `Map[Str, T]`
+  with one value type); decide after the real-task test.
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

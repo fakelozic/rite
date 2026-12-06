@@ -142,5 +142,26 @@ fn main()! {
 EOF
 check spawns 10 30 0 1090
 
+# JSON written and read back: 50k records, linear in time and memory
+cat > "$d/json.rite" <<'EOF2'
+use json
+struct Rec {
+    id: Int
+    name: Str
+    tags: List[Str]
+    score: Float?
+}
+fn main()! {
+    var xs: List[Rec] = []
+    for i in 0..50000 {
+        xs.push(Rec { id: i, name: "user {i}", tags: ["a", "b"], score: none })
+    }
+    let text = json.encode(xs)?
+    let back: List[Rec] = json.decode(text)?
+    print("{back.len()} {back[49999].name} {text.len()}")
+}
+EOF2
+check json 5 120 0 "50000 user 49999"
+
 echo "stress: $pass passed, $fail failed"
 ((fail == 0))

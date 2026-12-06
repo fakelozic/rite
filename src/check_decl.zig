@@ -587,7 +587,8 @@ pub fn pythonModule(name: []const u8) ?[]const u8 {
     if (eq(u8, name, "os") or eq(u8, name, "pathlib") or eq(u8, name, "shutil") or eq(u8, name, "io")) return "use `use fs` for files and paths (and `use env` for arguments and variables)";
     if (eq(u8, name, "sys")) return "use `use env`: `env.args()` gives the arguments; `exit(code)` and `eprint(x)` are built in";
     if (eq(u8, name, "hashlib")) return "use `use hash`: `hash.sha256(text)`";
-    if (eq(u8, name, "subprocess")) return "running commands (`proc`) comes in a later version";
+    if (eq(u8, name, "subprocess")) return "use `use proc`: `proc.run([\"git\", \"status\"])?` (a list, never a shell string)";
+    if (eq(u8, name, "datetime")) return "use `use time`: `time.now()`, `time.iso(t)`, `time.parse_iso(s)?`";
     return null;
 }
 
