@@ -7,6 +7,9 @@
 const std = @import("std");
 const rx = @import("regex.zig");
 const ops = @import("ops.zig");
+const prog = @import("prog.zig");
+const skip = @import("skip.zig");
+const dfa_mod = @import("dfa.zig");
 
 const Allocator = std.mem.Allocator;
 
@@ -22,6 +25,8 @@ pub const Case = struct {
 
 pub const Report = struct {
     cases: usize = 0,
+    /// what the fast paths did across every case (`fastPathsAgreeCounting`)
+    stats: skip.Stats = .{},
     failures: std.ArrayList([]const u8) = .empty,
 };
 
@@ -34,12 +39,12 @@ pub fn checkAll(gpa: Allocator, a: Allocator, jsonl: []const u8, rep: *Report) !
         if (line.len == 0) continue;
         const c = try std.json.parseFromSliceLeaky(Case, a, line, .{ .ignore_unknown_fields = true });
         rep.cases += 1;
-        if (try checkOne(gpa, a, c)) |why| try rep.failures.append(a, try std.fmt.allocPrint(a, "line {d}: pattern {f} text {f}: {s}", .{ n, std.json.fmt(c.p, .{}), std.json.fmt(c.t, .{}), why }));
+        if (try checkOne(gpa, a, c, &rep.stats)) |why| try rep.failures.append(a, try std.fmt.allocPrint(a, "line {d}: pattern {f} text {f}: {s}", .{ n, std.json.fmt(c.p, .{}), std.json.fmt(c.t, .{}), why }));
     }
 }
 
 /// Why rite disagrees with Go on `c`, or null when it agrees.
-pub fn checkOne(gpa: Allocator, a: Allocator, c: Case) !?[]const u8 {
+pub fn checkOne(gpa: Allocator, a: Allocator, c: Case, stats: ?*skip.Stats) !?[]const u8 {
     var r = switch (try rx.Regex.compile(gpa, a, c.p)) {
         .err => |e| {
             if (c.e != null) return null;
@@ -89,13 +94,39 @@ pub fn checkOne(gpa: Allocator, a: Allocator, c: Case) !?[]const u8 {
     const first = try r.findOnce(c.t, true);
     if ((first == null) != (want.len == 0)) return "find disagrees with find_all";
     if (first) |f| for (f, want[0]) |s, w| if ((if (s == rx.none) -1 else @as(i64, @intCast(s))) != w) return "find disagrees with the first of find_all";
-    return fastPathsAgree(gpa, a, c.p, c.t);
+    return fastPathsAgreeCounting(gpa, a, c.p, c.t, stats);
 }
 
-/// Why the fast paths (`literal.zig`) and the plain VM disagree on `pattern` over `text` and over
-/// `text` with some bytes made invalid UTF-8 (`b` -> FF, `c` -> a cut-off 3-byte sequence), or
-/// null when every search gives the same answer both ways.
+/// Why the fast paths (`Program.Fast`) and the plain VM disagree on `pattern` over `text` and
+/// over `text` with some bytes made invalid UTF-8 (`b` -> FF, `c` -> a cut-off 3-byte sequence),
+/// or null when every search gives the same answer both ways. Each fast path is checked on its
+/// own and all of them together.
 pub fn fastPathsAgree(gpa: Allocator, a: Allocator, pattern: []const u8, text: []const u8) !?[]const u8 {
+    return fastPathsAgreeCounting(gpa, a, pattern, text, null);
+}
+
+/// The fast-path configurations checked against the plain VM.
+pub const configs = [_]prog.Program.Fast{
+    .all,
+    .{ .anchor = true, .first = false, .exact = false, .req = false },
+    .{ .anchor = false, .first = true, .exact = false, .req = false },
+    .{ .anchor = false, .first = false, .exact = true, .req = false },
+    .{ .anchor = false, .first = false, .exact = false, .req = true },
+    .{ .anchor = false, .first = false, .exact = false, .req = false, .dfa = true },
+    .{ .anchor = false, .first = true, .exact = false, .req = false, .dfa = true },
+    .{ .anchor = false, .first = true, .exact = false, .req = false, .dfa = true, .replay = false },
+};
+
+/// The DFA's state limit in each run of `configs`, then all on with room for 3 states and 2
+/// replay frames: the DFA fills up and the VM takes over mid-call, and long replays go to the VM.
+const caps = blk: {
+    var c: [configs.len + 1]u32 = @splat(dfa_mod.max_states);
+    c[configs.len] = 3;
+    break :blk c;
+};
+
+/// `fastPathsAgree`, adding what each fast path did to `stats` (when given).
+pub fn fastPathsAgreeCounting(gpa: Allocator, a: Allocator, pattern: []const u8, text: []const u8, stats: ?*skip.Stats) !?[]const u8 {
     var fast = switch (try rx.Regex.compile(gpa, a, pattern)) {
         .ok => |r| r,
         .err => return null,
@@ -110,10 +141,35 @@ pub fn fastPathsAgree(gpa: Allocator, a: Allocator, pattern: []const u8, text: [
         'c' => "\xe2\x82",
         else => &.{ch},
     });
-    for ([_][]const u8{ text, bad.items }) |t| {
+    for (caps, 0..) |cap, i| {
+        const cfg = if (i < configs.len) configs[i] else prog.Program.Fast.all;
+        fast.p.fast = cfg;
+        fast.vm.stats = .{};
+        fast.vm.dfa.stats = .{};
+        fast.vm.dfa.cap = cap;
+        fast.vm.replay.frames = if (cap < dfa_mod.max_states) 2 else @import("replay.zig").max_frames;
+        fast.vm.replay.done = 0;
+        fast.vm.replay.declined = 0;
+        fast.vm.dfa.id = 0; // forget the states: the new cap holds from the start
+        if (try agree(a, &fast, &plain, &.{ text, bad.items })) |why| return try std.fmt.allocPrint(a, "{s} (fast paths {any})", .{ why, cfg });
+        if (stats) |st| inline for (@typeInfo(skip.Stats).@"struct".field_names) |name| {
+            @field(st, name) += @field(fast.vm.stats, name);
+        };
+        if (stats) |st| {
+            st.dfa_matches += fast.vm.dfa.stats.matches;
+            st.dfa_full += fast.vm.dfa.stats.full;
+            st.replay_done += fast.vm.replay.done;
+            st.replay_declined += fast.vm.replay.declined;
+        }
+    }
+    return null;
+}
+
+fn agree(a: Allocator, fast: *rx.Regex, plain: *rx.Regex, texts: []const []const u8) !?[]const u8 {
+    for (texts) |t| {
         for ([_]bool{ true, false }) |groups| {
-            const x = try walk(a, &fast, t, groups);
-            const y = try walk(a, &plain, t, groups);
+            const x = try walk(a, fast, t, groups);
+            const y = try walk(a, plain, t, groups);
             if (!sameRows(x, y)) return try std.fmt.allocPrint(a, "fast paths give {f}, the plain VM {f} on {f}", .{ std.json.fmt(x, .{}), std.json.fmt(y, .{}), std.json.fmt(t, .{}) });
             // a single search from every character boundary
             var from: usize = 0;
@@ -128,6 +184,17 @@ pub fn fastPathsAgree(gpa: Allocator, a: Allocator, pattern: []const u8, text: [
             }
         }
         if (try fast.isMatch(t) != try plain.isMatch(t)) return try std.fmt.allocPrint(a, "is_match: the fast paths and the plain VM disagree on {f}", .{std.json.fmt(t, .{})});
+        // replace and split walk the same iterator; check their output too
+        var o1: ops.Out = .empty;
+        var o2: ops.Out = .empty;
+        try ops.replace(a, &o1, fast, t, "<>", ops.max_output);
+        try ops.replace(a, &o2, plain, t, "<>", ops.max_output);
+        if (!std.mem.eql(u8, o1.items, o2.items)) return try std.fmt.allocPrint(a, "replace: the fast paths and the plain VM disagree on {f}", .{std.json.fmt(t, .{})});
+        var s1: std.ArrayList([]const u8) = .empty;
+        var s2: std.ArrayList([]const u8) = .empty;
+        try ops.splitAll(a, &s1, fast, t);
+        try ops.splitAll(a, &s2, plain, t);
+        if (!sameStrs(s1.items, s2.items)) return try std.fmt.allocPrint(a, "split: the fast paths and the plain VM disagree on {f}", .{std.json.fmt(t, .{})});
     }
     return null;
 }

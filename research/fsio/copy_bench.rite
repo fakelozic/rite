@@ -1,0 +1,17 @@
+# `rite run research/fsio/copy_bench.rite FROM TO N`: fs.copy FROM onto TO N times (durable
+# atomic replace each time) and print the milliseconds per copy, then check the size.
+use env
+use fs
+use time
+
+fn main()! {
+    let args = env.args()
+    let n = args[2].to_int() ?? 10
+    let t0 = time.now_ms()
+    for i in 0..n {
+        fs.copy(args[0], args[1])?
+    }
+    let ms = time.now_ms() - t0
+    let size = fs.info(args[1])?.size
+    print("{n} copies of {size} bytes: {ms} ms total, {ms * 1000 / n} us per copy")
+}

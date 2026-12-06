@@ -1,7 +1,8 @@
-"""Python `re` on the log corpus of bench.rs: python3 -I bench_py.py CASE LOGFILE.
+r"""Python `re` on the log corpus of bench.rs: python3 -I bench_py.py CASE LOGFILE.
 
-The same four cases, the same span hash; one warm-up scan, then seven timed scans of
-`pattern.finditer(log)`. Prints one line in bench.rs's format.
+bench.rs's four cases and research/regex-speed's four, the same span hash; one warm-up scan,
+then seven timed scans of `pattern.finditer(log)`, compiled with `re.ASCII` (rite's `\d` and
+`(?i)` are ASCII too). Prints one line in bench.rs's format.
 """
 import re
 import sys
@@ -12,6 +13,10 @@ CASES = {
     "fields": r"level=(?:WARN|ERROR) service=(?:auth|api) code=[45][0-9]{2}",
     "anchored": r"(?m)^2026-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z level=WARN service=[a-z]+",
     "absent": r"request_id=[0-9a-f]{16}[^\n]*expired",
+    "alternation": r"WARN|ERROR|TIMEOUT",
+    "insensitive": r"(?i)wArN",
+    "digits": r"\d{4}-\d{2}",
+    "captures": r"level=(WARN|ERROR) service=(auth|api) code=([45][0-9]{2})",
 }
 MASK = (1 << 64) - 1
 
@@ -30,7 +35,7 @@ def main():
     with open(path, encoding="utf-8") as f:
         log = f.read()
     t = time.perf_counter_ns()
-    pat = re.compile(CASES[case])
+    pat = re.compile(CASES[case], re.ASCII)
     build_ns = time.perf_counter_ns() - t
     expected = scan(pat, log)
     times = []

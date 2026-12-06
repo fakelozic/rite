@@ -4,7 +4,7 @@
 
 What should rite promise when a write returns, and which Linux I/O paths give the best time and memory for whole files, lines, copies and directory trees?
 
-**Verified (rite 12fe3d9).** The spec gives `fs.write` and `fs.copy` atomic replacement with mode preservation. The implementation stages in a sibling, fsyncs it, closes it, renames it and attempts a directory fsync. It returns success if opening that directory fails or if its fsync fails with an errno other than `EIO`. It resolves destination symlinks by path before staging. `fs.copy` uses `copy_file_range` with a 64 KiB fallback. `readFd` uses `statx` as a size hint and reads through EOF. `fs.read` then validates and copies into a `Str`. `fs.lines` reads the whole file before splitting it into owned strings. `list` and `walk` use a 32 KiB getdents buffer, stat every entry, sort by name and materialize `fs.Info` records. Scratch allocations can accumulate until the walk ends. [Spec](../../SPEC.md#fs) · [Plan §7](../../PLAN.md#7-linux-library--effects-milestone-2) · [fs.zig](../../src/lib/fs.zig) · [ctx.zig](../../src/lib/ctx.zig)
+**Verified (rite 12fe3d9).** The spec gives `fs.write` and `fs.copy` atomic replacement with mode preservation. The implementation stages in a sibling, fsyncs it, closes it, renames it and attempts a directory fsync. It returns success if opening that directory fails or if its fsync fails with an errno other than `EIO`. It resolves destination symlinks by path before staging. `fs.copy` uses `copy_file_range` with a 64 KiB fallback. `readFd` uses `statx` as a size hint and reads through EOF. `fs.read` then validates and copies into a `Str`. `fs.lines` reads the whole file before splitting it into owned strings. `list` and `walk` use a 32 KiB getdents buffer, stat every entry, sort by name and materialize `fs.Info` records. Scratch allocations can accumulate until the walk ends. [Spec](../../SPEC.md#fs) · [Plan §7](../../PLAN.md#7-linux-library--effects-milestone-2) · [fs.zig](../../src/lib/fs.zig) · [ctx.zig](../../src/lib/ctx.zig) (Publication superseded 2026-12-06: see [Built](#built-every-sync-checked-one-folder-fd-2026-12-06).)
 
 ## Options
 
@@ -136,6 +136,21 @@ What should rite promise when a write returns, and which Linux I/O paths give th
 | Walk/stat 1,001,000 entries | 1,130 (13) | 1,156 (49) |
 
 **Verified limitations.** No power-cut, fault-injection, physical cache flush verification, XFS or ext4 timing was performed. The drop request was advisory. No cross-mount copy, true cold-directory cache, concurrent mutation, sort/materialization timing, or SQPOLL was measured. The first full run lost its 1 KiB Bun line-stream case to a runtime failure. The isolated retry passed all three trials with a 37.96 µs per-file median. Rerun it with `bash research/fsio/bench.sh --bun-lines`. [Full raw results](results/bench.tsv) · [Bun line retry](results/bun-lines.tsv)
+
+## Built: every sync checked, one folder fd (2026-12-06)
+
+**Verified.** The durability gap described above was real. Run with the 0f100ac binary, [scripts/fs_test.sh](../../scripts/fs_test.sh) uses a seccomp filter to make `fsync` fail with ENOSPC on one fd number at a time. When the folder's fsync failed, `fs.write` returned success. In a folder with mode 0333 (writable, not readable) the file was published with no folder sync at all. [fs_write.zig](../../src/lib/fs_write.zig) now opens the target's folder once and stages, renames and syncs through that fd. Every sync failure is an error. A failure before the rename leaves the old file and no temporary file; one after it says the new file is in place but may not survive a crash. A folder that can't be opened for reading is refused before anything is written. The new binary passes all four checks; the old one fails three.
+
+**Verified.** `fs.copy` already used `copy_file_range` before this change, with the read/write loop only as a fallback (as the first section says). The 2.1 ms vs 429 ms contrast compares the native `copy_file_range` row with the native read/write row; it was never rite's copy path. Measured with `rite run research/fsio/copy_bench.rite FROM TO N` (ReleaseFast, durable atomic replace each time, Btrfs zstd:1, random data):
+
+| rite, per call | 1 MiB | 100 MiB |
+| --- | ---: | ---: |
+| `fs.copy` before (0f100ac) | 1.20–1.33 ms | 1.25–1.30 ms |
+| `fs.copy` after | 1.24–1.25 ms | 1.15–1.25 ms |
+
+A durable `fs.write` of 1 KiB took 1.22–1.26 ms before and 1.20–1.23 ms after; 1 MiB took 1.55–1.84 ms before and 1.53–1.72 ms after (two runs of each binary, interleaved). The two fsyncs dominate, and the folder fd adds no measurable cost. **Verified.** The fallback copies the full content for a Btrfs → tmpfs → Btrfs round trip and for procfs and sysfs sources that report size 0 (`/proc/self/status`, `/proc/cpuinfo`, `/sys/kernel/mm/transparent_hugepage/enabled`).
+
+**Skipped.** A `FICLONE` attempt. `copy_file_range` already shares extents on Btrfs, and the unsynced difference (0.135 vs 0.052 ms at 100 MiB) is far below the cost of the two syncs. Also skipped: `O_TMPFILE` staging, an explicitly non-durable write, a batch write, a streaming line reader and ring batching. They are new APIs or showed no dependable gain above.
 
 ## Decision
 

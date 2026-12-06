@@ -1,0 +1,21 @@
+# `rite run research/spawn/spawn_bench.rite MIB N`: hold about MIB MiB in a string, then run
+# `true` N times through proc.run and print the milliseconds per run.
+use env
+use proc
+use time
+
+fn main()! {
+    let args = env.args()
+    let mib = args[0].to_int() ?? 2
+    let n = args[1].to_int() ?? 1000
+    var big = "0123456789abcdef"
+    for big.len() < mib * 1024 * 1024 {
+        big = big + big
+    }
+    let t0 = time.now_ms()
+    for i in 0..n {
+        proc.run(["true"])?
+    }
+    let ms = time.now_ms() - t0
+    print("{mib} MiB held ({big.len()} bytes), {n} runs: {ms} ms total, {ms * 1000 / n} us per run")
+}

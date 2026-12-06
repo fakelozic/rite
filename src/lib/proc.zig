@@ -41,9 +41,21 @@ pub fn run(c: *Ctx) RunError!Value {
         },
         .cmd_input => return with(c, .input, box.retain(c.args[1])),
         .cmd_env => return withEnv(c, c.str(1), c.str(2)),
-        .proc_run, .cmd_run => return c.text(try runOk(c, try finish(c, try cmdOf(c)))),
-        .proc_run_line, .cmd_run_line => return c.text(try oneLine(c, try runOk(c, try finish(c, try cmdOf(c))))),
-        .proc_exec, .cmd_exec => return result(c, try finish(c, try cmdOf(c))),
+        .proc_run, .cmd_run => {
+            const f = try finish(c, try cmdOf(c));
+            defer f.free();
+            return c.text(try runOk(c, f));
+        },
+        .proc_run_line, .cmd_run_line => {
+            const f = try finish(c, try cmdOf(c));
+            defer f.free();
+            return c.text(try oneLine(c, try runOk(c, f)));
+        },
+        .proc_exec, .cmd_exec => {
+            const f = try finish(c, try cmdOf(c));
+            defer f.free();
+            return result(c, f);
+        },
         else => unreachable,
     }
 }
@@ -117,19 +129,36 @@ fn cmdOf(c: *Ctx) RunError!start.Cmd {
 }
 
 /// What a program that ran to the end gave; every other ending is a failure.
-const Finished = struct { code: i64, signal: i64, out: []const u8, err: []const u8 };
+const Finished = struct {
+    code: i64,
+    signal: i64,
+    out: []const u8,
+    err: []const u8,
+    /// what `spawn.run` read (`out` is this; `err` may be a fixed copy)
+    raw: [2][]u8,
+
+    fn free(f: Finished) void {
+        for (f.raw) |b| spawn.freeOutput(b);
+    }
+};
 
 fn finish(c: *Ctx, cmd: start.Cmd) RunError!Finished {
     const spec = try start.prepare(c, cmd);
     const outcome = try spawn.run(c.it.tmp, spec);
     const d = switch (outcome) {
         .no_start => |why| return start.explain(c, cmd, spec, why),
+        // never read as exit code 0: a failed command must not pass as a success
+        .lost => |en| return c.fail(cx.kindOf(en), "it ran, but its exit status couldn't be read ({s}), so whether it worked is unknown", .{cx.reason(en)}),
         .done => |d| d,
     };
+    errdefer {
+        spawn.freeOutput(d.out);
+        spawn.freeOutput(d.err);
+    }
     if (d.too_much) |s| return c.fail(.io, "it printed more than 16 MiB to std{s}, so it was stopped; have it write to a file and read that instead", .{@tagName(s)});
     if (d.timed_out) return c.fail(.timeout, "it didn't finish within {d} ms, so it was stopped (SIGTERM to it and everything it started, SIGKILL 2 s later)", .{cmd.timeout_ms});
     if (cx.firstBadUtf8(d.out)) |at| return c.fail(.invalid, "what it printed to stdout isn't UTF-8 text (bad byte at offset {d})", .{at});
-    return .{ .code = d.code, .signal = d.signal, .out = d.out, .err = try cx.toValidUtf8(c.it.tmp, d.err) };
+    return .{ .code = d.code, .signal = d.signal, .out = d.out, .err = try cx.toValidUtf8(c.it.tmp, d.err), .raw = .{ d.out, d.err } };
 }
 
 /// stdout, if the program ended with code 0.

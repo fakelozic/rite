@@ -2,6 +2,8 @@ ErrorKind.permission | fs.write(".zig-cache/rite-test/lib_fs_traps/ro/f.txt", "n
 old ["f.txt"]
 ErrorKind.permission | fs.exists(".zig-cache/rite-test/lib_fs_traps/locked/inner/x"): permission denied
 false true
+ErrorKind.permission | fs.write(".zig-cache/rite-test/lib_fs_traps/locked/inner/x", "x"): permission denied (at ".zig-cache/rite-test/lib_fs_traps/locked/inner")
+ErrorKind.is_dir | fs.write("/", "x"): it is a folder
 ErrorKind.permission | fs.walk(".zig-cache/rite-test/lib_fs_traps"): permission denied (at ".zig-cache/rite-test/lib_fs_traps/locked")
 fs.Kind.link missing-target.txt made
 ErrorKind.invalid | fs.copy(".zig-cache/rite-test/lib_fs_traps/fifo", ".zig-cache/rite-test/lib_fs_traps/x"): ".zig-cache/rite-test/lib_fs_traps/fifo" isn't a regular file (a fifo, socket or device); fs.copy copies files only

@@ -1,5 +1,6 @@
 //! regex-bench CASE MODE: rite's regex engine on the log corpus of research/regex/bench.rs (the
-//! same 131,072 generated lines and the same four cases), for research/regex/bench_rite.sh.
+//! same 131,072 generated lines; its four cases and the four of research/regex-speed), for
+//! research/regex/bench_rite.sh. `captures` walks with every group's offsets, the rest with spans.
 //! MODE `auto` uses the engine as `use regex` does (its literal fast paths); `none` turns them off
 //! (every search runs the Pike VM), to compare with bench.rs's `none`. The walk is `find_all`'s
 //! (whole-match offsets, one work budget). Prints one line in bench.rs's format: the match count,
@@ -16,6 +17,10 @@ const cases = [_][2][]const u8{
     .{ "fields", "level=(?:WARN|ERROR) service=(?:auth|api) code=[45][0-9]{2}" },
     .{ "anchored", "(?m)^2026-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z level=WARN service=[a-z]+" },
     .{ "absent", "request_id=[0-9a-f]{16}[^\\n]*expired" },
+    .{ "alternation", "WARN|ERROR|TIMEOUT" },
+    .{ "insensitive", "(?i)wArN" },
+    .{ "digits", "\\d{4}-\\d{2}" },
+    .{ "captures", "level=(WARN|ERROR) service=(auth|api) code=([45][0-9]{2})" },
 };
 
 pub fn main(init: std.process.Init) !u8 {
@@ -46,16 +51,14 @@ pub fn main(init: std.process.Init) !u8 {
     };
     defer r.deinit();
     const build_ns = nowNs() - t0;
-    if (!fast) {
-        r.p.literal = false;
-        r.p.prefix = "";
-    }
+    if (!fast) r.p.plain();
 
-    const expected = try scan(&r, log);
+    const groups = std.mem.eql(u8, args[1], "captures");
+    const expected = try scan(&r, log, groups);
     var times: [7]u64 = undefined;
     for (&times) |*t| {
         const s = nowNs();
-        const got = try scan(&r, log);
+        const got = try scan(&r, log, groups);
         t.* = nowNs() - s;
         if (got[0] != expected[0] or got[1] != expected[1]) return error.Unstable;
     }
@@ -70,8 +73,8 @@ pub fn main(init: std.process.Init) !u8 {
 }
 
 /// Every match of a `find_all` walk: (count, bench.rs's span hash).
-fn scan(r: *rx.Regex, log: []const u8) !struct { u64, u64 } {
-    var it = r.iter(log, false);
+fn scan(r: *rx.Regex, log: []const u8, groups: bool) !struct { u64, u64 } {
+    var it = r.iter(log, groups);
     var count: u64 = 0;
     var hash: u64 = 0;
     while (try it.next()) |m| {

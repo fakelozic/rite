@@ -101,7 +101,8 @@ Here, `m` is the size of the *compiled* program, including expanded repetitions 
 
 **verified** What was built: the ordered Pike VM of "First implementation" 1–3 (`src/regex/`), a
 whole-literal search, a required-prefix skip, and a skip to the next line start for `(?m)^...`
-patterns (the "anchored" case below). There is no lazy DFA. Its answers equal Go's `regexp` on
+patterns (the "anchored" case below). There is no lazy DFA (added later: see "Faster search,
+measured (2026-12-07)" at the end). Its answers equal Go's `regexp` on
 147 rite cases and on 94 cases of Go's `find_test.go` (`src/regex/testdata/`, checked in
 `zig build test`, which also compares every case with the fast paths on and off), and on 4.4
 million generated cases from the differential fuzzer (`scripts/regex_fuzz.sh`, 0 disagreements
@@ -182,3 +183,109 @@ and each is listed with its reason in the script. Output:
 | `$` also matches before a final `\n` | `$` is the very end (`(?m)$` before each `\n`) |
 | accepts `\Z`, `{,n}`, lookaround, backreferences | refuses each with a rewrite |
 | rejects `\x{42}`; reads `[[:alpha:]]` as a set | accepts both (Go's syntax) |
+
+## Faster search, measured (2026-12-07)
+
+**verified** What was built (branch `regex-speed`, following `research/regex-speed`'s decision),
+in the order it was measured:
+
+1. Prefilters read off the parse tree (`src/regex/filter.zig`, `scan.zig`, `skip.zig`): every
+   match's first bytes at fixed offsets (`first`), a pattern that is only such bytes or an
+   alternation of up to 8 of them (`exact`, no VM), and a run every match holds after a part
+   whose width varies by more than 32 bytes (`req`: no run left means no match; otherwise jump
+   to its line). The scan tests the two rarest places with AVX2 vectors (one byte, a 2-4 byte
+   set, a range, or an ASCII case pair). What a scan found is reused by later searches of the
+   same call, so a walk scans its text about once.
+2. ASCII case folding and small literal sets come out of the same class strings: `(?i)warn` is
+   `[Ww][Aa][Rr][Nn]`, `WARN|ERROR|TIMEOUT` three alternatives tried in order.
+3. A lazy DFA (`dfa.zig`) decides at each candidate whether a match starts there and where it
+   ends: at most 256 states in one 56 KB block per VM, ASCII bytes only, `\A` and `(?m)^` only
+   before the first character. It hands over to the Pike VM from the candidate on a byte above
+   ASCII, a full state block, or after reading four times the text in one call.
+   Groups are filled in by a backtracker limited to the match's span (`replay.zig`, RE2's "bit
+   state": a bit per instruction and position, at most 4 KB of bits and 1,024 stack frames);
+   longer matches go to the Pike VM. The VM was too slow for this: about 800 ns per match.
+
+Every fast path counts its work toward the call's budget (`regex.zig`): a unit per 16 bytes
+scanned and per 2 bytes the DFA reads, one per candidate checked, and one per backtracker step.
+
+**verified** Correctness: every case of the test tables, the research's traps and random texts
+runs with every fast path forced on alone, all on, and all off (the plain VM). It also runs once
+with room for 3 DFA states and 2 replay frames. The runs compare find from every position,
+find_all with and without groups, is_match, replace and split, on the text and on a variant
+with bad UTF-8 (`src/regex/fixture.zig`). The random-text test fails if any path never acted.
+Adversarial texts check that work doubles with the text (`filter_test.zig`, `dfa_test.zig`).
+Each check was confirmed to fail when the code it guards is broken: 31 mutations, all caught
+(the 13 on steps 1-2 were run before the DFA existed; 4 of them again after it).
+The Go differential fuzzer (`scripts/regex_fuzz.sh 600 7`) ran 2,560,000 cases in 600 s with 0
+disagreements, and every path acted (424 million DFA matches, 5.9 million full-state handovers,
+21.7 million replays, 2.3 million replays left to the VM).
+
+**verified** Speed: `bash research/regex/bench_rite.sh` on the same log and machine as above.
+Medians in ms. "Before" is the 2026-12-06 table and `research/regex-speed`'s first run. Rust is
+`regex` 1.x from `research/regex-speed/bench.sh`, run the same day. Raw output:
+[results/rite-dfa.txt](results/rite-dfa.txt) and
+[../regex-speed/results/after-dfa.txt](../regex-speed/results/after-dfa.txt).
+
+| Case | rite engine before | rite engine (safe) | rite engine (fast) | `rite run` script | Python `re` | Rust `regex` | Python ÷ rite (script) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rare literal | 10.8 | 0.70 | 0.54 | 0.7 | 3.99 | 0.56 | 5.7× faster |
+| Log fields | 46.5 | 1.20 | 0.95 | 1.6 | 8.22 | 2.22 | 5.1× faster |
+| Line anchored | 103.6 | 1.33 | 1.32 | 1.9 | 69.20 | 23.21 | 36× faster |
+| Missing suffix | 314.1 | 0.70 | 0.59 | 0.7 | 16.06 | 12.79 | 23× faster |
+| Literal alternation | 532.6 | 1.22 | 0.90 | 1.7 | 36.08 | 1.48 | 21× faster |
+| ASCII fold | 279.2 | 0.78 | 0.62 | 1.3 | 57.80 | 1.50 | 44× faster |
+| Digit class | 435.6 | 3.29 | 2.75 | 19.3 | 193.67 | 6.93 | 10× faster |
+| Captured fields | 57.6 | 1.65 | 1.31 | 2.3 | 8.27 | 2.56 | 3.6× faster |
+
+The script times are ten walks per sample, so they are good to 0.1 ms. The digit-class script
+builds 131,072 `regex.Match` values, which is where its 16 ms over the engine goes. Peak RSS:
+engine 15-16 MiB, `rite run` 39 MiB (74 MiB for digit class's matches), Python 41 MiB, Rust
+18 MiB.
+
+**verified** The dense input of `research/regex-speed` (`check.txt`, 42,793 bytes of near
+misses: every case's probes everywhere, few matches). This is where candidate checking costs
+most. Medians in ms from `research/regex-speed/bench.sh`:
+
+| Case | rite, plain VM | rite (safe) | Python | Rust |
+| --- | ---: | ---: | ---: | ---: |
+| Rare literal | 0.831 | 0.005 | 0.057 | 0.004 |
+| Log fields | 1.018 | 0.054 | 0.080 | 0.030 |
+| Line anchored | 0.770 | 0.017 | 0.188 | 0.015 |
+| Missing suffix | 1.135 | 0.045 | 0.105 | 0.040 |
+| Literal alternation | 1.651 | 0.020 | 0.328 | 0.026 |
+| ASCII fold | 0.872 | 0.011 | 0.327 | 0.022 |
+| Digit class | 1.202 | 0.012 | 0.534 | 0.024 |
+| Captured fields | 1.104 | 0.075 | 0.169 | 0.045 |
+
+**verified** What each step bought (engine, ReleaseSafe; dense input from a dev build of
+`research/regex-speed/rite_bench.zig`, medians of 7):
+
+- Steps 1-2 alone beat Python on the log in all eight cases. On the dense input they lost three:
+  log fields 0.295 ms, missing suffix 0.25 ms and captured fields 0.35 ms, against Python's
+  0.074, 0.094 and 0.161. Each candidate there was confirmed by the Pike VM, at about 20 ns per
+  byte.
+- The DFA (step 3) cut those to 0.066, 0.105 and 0.174 ms, and log fields to 1.3 ms (from 3.5)
+  and line anchored to 1.5 ms (from 4.2). With groups replayed by the VM, captured fields on the
+  log got slower (4.5 ms against 4.0 without the DFA). The span backtracker brought it to 1.9
+  ms there and 0.09 ms on the dense input.
+- Then `req` was limited to runs after a part whose width varies by more than 32 bytes. After a
+  short part, checking each candidate with the DFA is cheaper than finding the run's line. Log
+  fields went from 0.072 to 0.057 ms on the dense input; missing suffix keeps `req` (27 ms on
+  the log without it).
+
+**inferred** Where it stops, and why: every case beats Python with margin on both inputs (log
+fields on the dense input is the closest, 1.5×), and rite now beats Rust on seven of the eight
+log cases. What is left is small. Rare literal on the log is the scan itself (0.70 against
+Rust's 0.56 ms, ReleaseSafe bounds checks included). Captured fields on the dense input is the
+replay plus building groups, 0.075 against Rust's 0.045 ms. The next step would be a reverse
+DFA or a one-pass group recorder. Each would add more code for gains of tens of microseconds on
+these inputs, so they were not built.
+
+**verified** Cost: the stripped ReleaseSafe `rite` binary went from 2,687,720 to 2,719,336 bytes
+(+31,616 bytes, 30.9 KiB; the budget is 3,000,000). About 21 KiB is steps 1-2, mostly the
+comptime-specialised scan loops, worth 20-30% of scan speed. The DFA and the replay add about
+10 KiB. Scratch memory is the VM's plus at most 56 KB of DFA states and 20 KB of replay bits
+and frames, allocated on first use. The "plain VM" (`none`) rows are 10-15% slower than on
+2026-12-06; Python was 10-14% slower in the same run, so most of that is the machine.
+

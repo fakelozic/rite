@@ -34,12 +34,10 @@ pub fn main(init: std.process.Init) !void {
     defer regex.deinit();
     const build_ns = now() - t0;
     const captures = std.mem.eql(u8, args[3], "groups");
-    if (std.mem.eql(u8, args[4], "pike")) {
-        regex.p.prefix = "";
-        regex.p.literal = false;
-        regex.p.anchored = false;
-        regex.p.line_anchored = false;
-    }
+    if (std.mem.eql(u8, args[4], "pike")) regex.p.plain();
+    if (std.mem.eql(u8, args[4], "no-req")) regex.p.fast.req = false;
+    if (std.mem.eql(u8, args[4], "no-first")) regex.p.fast.first = false;
+    if (std.mem.eql(u8, args[4], "no-dfa")) regex.p.fast.dfa = false;
     const expected = try scan(&regex, hay, captures);
     var times: [7]u64 = undefined;
     for (&times) |*time| {

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Differential fuzzer for rite's regex engine: random patterns and texts (regex_fuzz_gen.py),
 # Go's answers (research/regex/oracle), rite's checker (tools/regex_check.zig). Batches of
-# 2000 cases, alternating structured and --any patterns, for SECONDS (default 120) of wall time.
+# 2000 cases, rotating structured, --any and --lit patterns (--lit: the shapes the prefilters
+# read), for SECONDS (default 120) of wall time. Every case also runs with each fast path on
+# alone, all on and all off (fixture.zig); the summary says how often each path acted.
 # One process at a time, each under a 1.5 GB address-space cap and a 60 s timeout. A crash, a
 # hang or a disagreement with Go is written to .zig-cache/regex-fuzz/findings/ and fails the run.
 # Needs `go` (nothing is downloaded). Usage: scripts/regex_fuzz.sh [SECONDS] [SEED]
@@ -18,8 +20,9 @@ oracle=.zig-cache/research/regex/oracle
 zig build regex-check -Doptimize=ReleaseSafe || exit 1
 end=$((SECONDS + secs))
 batches=0; cases=0; found=0; notes=0
+: > "$out/paths.txt"
 while ((SECONDS < end)); do
-  mode=""; ((batches % 2)) && mode="--any"
+  modes=("" --any --lit); mode=${modes[batches % 3]}
   s=$((seed * 100000 + batches))
   python3 -I scripts/regex_fuzz_gen.py 2000 "$s" $mode > "$out/in.jsonl"
   "$oracle" < "$out/in.jsonl" > "$out/want.jsonl" || { echo "oracle failed on batch $s"; exit 1; }
@@ -28,9 +31,10 @@ while ((SECONDS < end)); do
   n=$(wc -l < "$out/want.jsonl"); cases=$((cases + n))
   notes=$((notes + $(grep -c '^note:' "$out/got.txt")))
   grep '^note:' "$out/got.txt" >> "$out/notes.txt"
+  grep '^paths' "$out/got.txt" >> "$out/paths.txt"
   if ((rc != 0)); then
     found=$((found + 1))
-    f="$out/findings/batch-$s${mode:+-any}"
+    f="$out/findings/batch-$s${mode}"
     cp "$out/want.jsonl" "$f.jsonl"; cp "$out/got.txt" "$f.txt"
     case $rc in
       124) echo "HANG in batch $s (over 60 s): $f.jsonl" ;;
@@ -40,5 +44,6 @@ while ((SECONDS < end)); do
   fi
   batches=$((batches + 1))
 done
+awk '{for (i = 2; i <= NF; i++) {split($i, kv, "="); sum[kv[1]] += kv[2]}} END {printf "fast paths acted:"; for (k in sum) printf " %s=%d", k, sum[k]; print ""}' "$out/paths.txt"
 echo "regex fuzz: $batches batches, $cases cases, $found findings, $notes notes (patterns only Go accepts: $out/notes.txt)"
 ((found == 0))

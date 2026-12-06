@@ -14,9 +14,14 @@
 //!   capture slots (`copyCost`); a search stops with `error.Limit` once it passes `limit` (see
 //!   `regex.zig` for the budget of a call).
 //! - The text is UTF-8 (rite's `Str`); a byte that isn't is read as U+FFFD, one byte wide, like Go.
+//! - With no thread running, the lazy DFA (`dfa.zig`) decides at each start whether a match
+//!   starts there; the VM runs only where it can't (`replay.zig` fills in the groups).
 
 const std = @import("std");
 const prog = @import("prog.zig");
+const skip_mod = @import("skip.zig");
+const Dfa = @import("dfa.zig").Dfa;
+const Replay = @import("replay.zig").Replay;
 
 const Allocator = std.mem.Allocator;
 const Program = prog.Program;
@@ -102,12 +107,19 @@ pub const Vm = struct {
     /// slots this search tracks: 0 (is there a match), 2 (its span) or `p.slotCount()`
     nslots: usize = 0,
     found: bool = false,
+    /// the prefilters' state in the current search, and what they did (`skip.zig`)
+    skip: skip_mod.Skip = .{},
+    stats: skip_mod.Stats = .{},
+    /// decides at a start, without the VM, whether a match starts there (`dfa.zig`)
+    dfa: Dfa,
+    /// the groups of a match the DFA found (`replay.zig`)
+    replay: Replay,
     /// work done (see `cost`), across searches until reset by the caller
     work: u64 = 0,
     limit: u64 = std.math.maxInt(u64),
 
     pub fn init(gpa: Allocator) Vm {
-        return .{ .gpa = gpa };
+        return .{ .gpa = gpa, .dfa = .{ .gpa = gpa }, .replay = .{ .gpa = gpa } };
     }
 
     /// Make the scratch ready for `p`.
@@ -133,7 +145,7 @@ pub const Vm = struct {
 
     /// Bytes of scratch memory held now.
     pub fn bytes(vm: *const Vm) usize {
-        return vm.q0.bytes() + vm.q1.bytes() + vm.stack.capacity * @sizeOf(Frame) + (vm.caps.len + vm.matched.len) * @sizeOf(usize);
+        return vm.q0.bytes() + vm.q1.bytes() + vm.stack.capacity * @sizeOf(Frame) + (vm.caps.len + vm.matched.len) * @sizeOf(usize) + vm.dfa.bytes() + vm.replay.bytes();
     }
 
     /// Give all the scratch memory back; `bind` again before the next search.
@@ -145,6 +157,8 @@ pub const Vm = struct {
         vm.gpa.free(vm.matched);
         vm.caps = &.{};
         vm.matched = &.{};
+        vm.dfa.deinit();
+        vm.replay.deinit();
     }
 
     pub fn deinit(vm: *Vm) void {
@@ -164,14 +178,17 @@ pub const Vm = struct {
         var nextq = &vm.q1;
         runq.len = 0;
         nextq.len = 0;
+        vm.skip.prepare(p, hay);
+        const filtered = vm.skip.active();
+        const use_dfa = p.useDfa();
         var pos = from;
         var prev: i32 = if (from == 0) -1 else decodeBefore(hay, from);
         var cur, var width = decodeAt(hay, pos);
         while (true) {
             if (runq.len == 0) {
                 if (vm.found) break;
-                if (p.anchored and pos != 0) break;
-                if (p.line_anchored and pos != 0 and prev != '\n') {
+                if (p.fast.anchor and p.anchored and pos != 0) break;
+                if (p.fast.anchor and p.line_anchored and pos != 0 and prev != '\n') {
                     // only a line start can match: the next one is past the next `\n`
                     const nl = std.mem.indexOfScalarPos(u8, hay, pos, '\n') orelse break;
                     vm.work += (nl + 1 - pos) / 8;
@@ -179,18 +196,43 @@ pub const Vm = struct {
                     prev = '\n';
                     cur, width = decodeAt(hay, pos);
                 }
-                if (p.prefix.len > 0) {
-                    const skip = std.mem.find(u8, hay[pos..], p.prefix) orelse break;
-                    // a substring scan is far cheaper than stepping, but not free
-                    vm.work += skip / 8;
-                    if (skip > 0) {
-                        pos += skip;
+                if (filtered) {
+                    // jump to where a match can start (`skip.zig`)
+                    const to = vm.skip.nextStart(hay, pos, &vm.work, &vm.stats) orelse break;
+                    if (to != pos) {
+                        pos = to;
                         prev = decodeBefore(hay, pos);
                         cur, width = decodeAt(hay, pos);
                     }
                 }
+                if (use_dfa) switch (vm.dfa.run(p, hay, pos, &vm.work)) {
+                    .quit => {},
+                    .none => {
+                        // no match starts here: on to the next start
+                        if (vm.work > vm.limit) return error.Limit;
+                        if (width == 0) return false;
+                        pos += width;
+                        prev = cur;
+                        cur, width = decodeAt(hay, pos);
+                        continue;
+                    },
+                    .match => |end| {
+                        if (vm.work > vm.limit) return error.Limit;
+                        if (nslots <= 2) {
+                            vm.found = true;
+                            if (nslots == 2) vm.matched[0..2].* = .{ pos, end };
+                            return true;
+                        }
+                        // the groups: replayed in the span, or by the VM from here
+                        if (p.fast.replay and vm.replay.run(p, hay, pos, end, vm.caps[0..nslots], vm.matched[0..nslots], &vm.work)) {
+                            if (vm.work > vm.limit) return error.Limit;
+                            vm.found = true;
+                            return true;
+                        }
+                    },
+                };
             }
-            if (!vm.found) {
+            if (!vm.found and (!filtered or vm.skip.startsAt(hay, pos, &vm.work, &vm.stats))) {
                 @memset(vm.caps[0..nslots], none);
                 vm.add(runq, p.start, pos, hay.len, prev, cur);
             }
@@ -208,6 +250,8 @@ pub const Vm = struct {
             nextq = t;
             nextq.len = 0;
         }
+        // a jump that scanned to the end of the text counts too
+        if (vm.work > vm.limit) return error.Limit;
         return vm.found;
     }
 

@@ -2,8 +2,7 @@
 //!
 //! - `fs.write` and `fs.copy` write a temporary file next to the target, `fsync` it, rename it
 //!   over the target and `fsync` the folder, so a reader (or a crash) sees the old file or the
-//!   new one, never half of one. A file that is replaced keeps its permission bits; a symlink is
-//!   followed, so the file it points to changes. The temporary file is removed on every error.
+//!   new one, never half of one: `fs_write.zig`.
 //! - `fs.info`, `fs.list` and `fs.walk` never follow a symlink inside a folder: it is reported as
 //!   kind `link`. The folder given to `list` and `walk` itself may be a symlink. `walk` and
 //!   `remove_tree` open each folder relative to its parent's descriptor with `O_NOFOLLOW`, so a
@@ -17,6 +16,7 @@ const I = @import("../interp.zig");
 const stdlib = @import("../stdlib.zig");
 const builtins = @import("../builtins.zig");
 const cx = @import("ctx.zig");
+const fs_write = @import("fs_write.zig");
 
 const Value = V.Value;
 const Allocator = std.mem.Allocator;
@@ -41,13 +41,6 @@ const stat_mask: linux.STATX = .{ .TYPE = true, .MODE = true, .SIZE = true, .MTI
 /// its own: it stops at the open-file limit ("too many open files"), about 1000 levels.
 const max_depth = 256;
 
-fn fsync(fd: linux.fd_t) linux.E {
-    while (true) {
-        const en = linux.errno(linux.fsync(fd));
-        if (en != .INTR) return en;
-    }
-}
-
 /// The file's text as a Str (no copy: the buffer it is read into becomes the Str). `lossy`:
 /// bytes that aren't UTF-8 become U+FFFD instead of failing.
 fn readText(c: *Ctx, path: []const u8, lossy: bool) RunError!Value {
@@ -63,11 +56,11 @@ fn readLines(c: *Ctx, path: []const u8, lossy: bool) RunError!Value {
     return builtins.splitLines(c.it.heap, text.str);
 }
 
-fn isDirMode(mode: u16) bool {
+pub fn isDirMode(mode: u16) bool {
     return mode & linux.S.IFMT == linux.S.IFDIR;
 }
 
-fn fsKind(mode: u16) stdlib.FsKind {
+pub fn fsKind(mode: u16) stdlib.FsKind {
     return switch (mode & linux.S.IFMT) {
         linux.S.IFREG => .file,
         linux.S.IFDIR => .dir,
@@ -238,193 +231,12 @@ fn mkdirAll(c: *Ctx, p: []const u8) SysError!void {
     return c.failErrno(.EXIST);
 }
 
-/// Follow `path` while it is a symlink: `fs.write` changes the file a link points to.
-/// Like the kernel, it follows at most 40 links: more (a loop) fails with `LOOP`, so the write
-/// never lands on a link itself.
-fn resolveLinks(c: *Ctx, path: []const u8) SysError![]const u8 {
-    const max_links = 40; // the kernel's MAXSYMLINKS
-    var cur = path;
-    var buf: [4096]u8 = undefined;
-    var hops: u32 = 0;
-    while (true) : (hops += 1) {
-        const rc = linux.readlinkat(AT_FDCWD, try c.z(cur), &buf, buf.len);
-        switch (linux.errno(rc)) {
-            .SUCCESS => if (rc == 0) return cur,
-            // a folder on the way loops: no file can be written there
-            .LOOP => return c.failErrno(.LOOP),
-            // not a link, or missing (a new file), or an error the write itself reports
-            else => return cur,
-        }
-        if (hops == max_links) return c.failErrno(.LOOP);
-        const target = buf[0..rc];
-        cur = if (target[0] == '/') try c.it.tmp.dupe(u8, target) else try join(c.it.tmp, dirOf(cur), target);
-    }
-}
-
-threadlocal var tmp_counter: u32 = 0;
-
-/// A new file being written next to its target, renamed over it by `commit`.
-const Atomic = struct { tmp: [:0]const u8, target: [:0]const u8, fd: linux.fd_t };
-
-/// Start writing `path` (after symlinks). The new file gets `mode`, or else the permission bits
-/// of the file it replaces, or else the usual ones for a new file.
-fn atomicBegin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
-    const a = c.it.tmp;
-    const target = try resolveLinks(c, path);
-    const zt = try c.z(target);
-    var keep = mode;
-    var st: linux.Statx = undefined;
-    switch (linux.errno(linux.statx(AT_FDCWD, zt, 0, .{ .TYPE = true, .MODE = true }, &st))) {
-        .SUCCESS => {
-            if (isDirMode(st.mode)) {
-                if (!std.mem.eql(u8, target, path)) c.at = target;
-                return c.failErrno(.ISDIR);
-            }
-            if (keep == null) keep = st.mode & 0o7777;
-        },
-        // the target became a link loop after `resolveLinks`: never rename over it
-        .LOOP => return c.failErrno(.LOOP),
-        else => {},
-    }
-    const dir = dirOf(target);
-    const base = std.fs.path.basenamePosix(target);
-    var tries: u32 = 0;
-    while (true) : (tries += 1) {
-        tmp_counter +%= 1;
-        const tmp = try a.printSentinel("{s}/.{s}.rite-tmp-{d}-{d}", .{ if (std.mem.eql(u8, dir, "/")) "" else dir, base[0..@min(base.len, 160)], linux.getpid(), tmp_counter }, 0);
-        const rc = linux.openat(AT_FDCWD, tmp, .{ .ACCMODE = .WRONLY, .CREAT = true, .EXCL = true, .CLOEXEC = true }, 0o666);
-        switch (linux.errno(rc)) {
-            .SUCCESS => {
-                const fd: linux.fd_t = @intCast(rc);
-                if (keep) |m| {
-                    const en = linux.errno(linux.fchmod(fd, m));
-                    if (en != .SUCCESS) {
-                        _ = linux.close(fd);
-                        _ = linux.unlinkat(AT_FDCWD, tmp, 0);
-                        return c.failErrno(en);
-                    }
-                }
-                return .{ .tmp = tmp, .target = zt, .fd = fd };
-            },
-            .INTR => continue,
-            .EXIST => if (tries < 100) continue else return c.failErrno(.EXIST),
-            .NOENT => {
-                c.why = try a.print("the folder {f} doesn't exist; make it first with `fs.mkdir`", .{quoted(dir)});
-                return c.failErrno(.NOENT);
-            },
-            else => |en| {
-                c.at = dir;
-                return c.failErrno(en);
-            },
-        }
-    }
-}
-
-fn atomicAbort(at: Atomic) void {
-    _ = linux.close(at.fd);
-    _ = linux.unlinkat(AT_FDCWD, at.tmp, 0);
-}
-
-/// `fsync` the new file, rename it over the target, and `fsync` the folder so the rename itself
-/// survives a crash. The temporary file is gone after any failure.
-fn atomicCommit(c: *Ctx, at: Atomic) SysError!void {
-    var en = fsync(at.fd);
-    if (en != .SUCCESS) {
-        atomicAbort(at);
-        return c.failErrno(en);
-    }
-    en = linux.errno(linux.close(at.fd));
-    if (en != .SUCCESS) {
-        _ = linux.unlinkat(AT_FDCWD, at.tmp, 0);
-        return c.failErrno(en);
-    }
-    const rc = linux.renameat(AT_FDCWD, at.tmp, AT_FDCWD, at.target);
-    if (linux.errno(rc) != .SUCCESS) _ = linux.unlinkat(AT_FDCWD, at.tmp, 0);
-    _ = try c.sys(rc);
-    const dir = try c.z(dirOf(at.target));
-    const dfd = linux.openat(AT_FDCWD, dir, .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true }, 0);
-    if (linux.errno(dfd) != .SUCCESS) return; // the new file is in place; the folder can't be opened to sync
-    defer _ = linux.close(@intCast(dfd));
-    // some file systems can't sync a folder (EINVAL); only a real I/O error is reported
-    if (fsync(@intCast(dfd)) == .IO) {
-        c.at = dir;
-        return c.failErrno(.IO);
-    }
-}
-
-fn intoFolderWhy(c: *Ctx) Allocator.Error![]const u8 {
+pub fn intoFolderWhy(c: *Ctx) Allocator.Error![]const u8 {
     return c.it.tmp.print("it is a folder; fs.{s} doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))`", .{stdlib.fns[@backingInt(c.id)].name});
 }
 
-fn sameFile(a: *const linux.Statx, b: *const linux.Statx) bool {
+pub fn sameFile(a: *const linux.Statx, b: *const linux.Statx) bool {
     return a.ino == b.ino and a.dev_major == b.dev_major and a.dev_minor == b.dev_minor;
-}
-
-/// `fs.copy`: a regular file (a symlink to one is followed), with its permission bits, written
-/// like `fs.write`. Never the file onto itself, never into a folder.
-fn copyFile(c: *Ctx, from: []const u8, to: []const u8) RunError!void {
-    c.at = from;
-    // O_NONBLOCK: opening a fifo must not wait for a writer (it is refused just below)
-    const fd = try retryOpen(c, AT_FDCWD, try c.z(from), .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NONBLOCK = true }, 0);
-    defer _ = linux.close(fd);
-    var st: linux.Statx = undefined;
-    _ = try c.sys(linux.statx(fd, "", linux.AT.EMPTY_PATH, .{ .TYPE = true, .MODE = true, .INO = true }, &st));
-    if (isDirMode(st.mode)) return c.failErrno(.ISDIR);
-    if (fsKind(st.mode) != .file) {
-        return c.fail(.invalid, "{f} isn't a regular file (a fifo, socket or device); fs.copy copies files only", .{quoted(from)});
-    }
-    c.at = to;
-    var tst: linux.Statx = undefined;
-    if (linux.errno(linux.statx(AT_FDCWD, try c.z(to), 0, .{ .TYPE = true, .INO = true }, &tst)) == .SUCCESS) {
-        if (isDirMode(tst.mode)) {
-            c.why = try intoFolderWhy(c);
-            return c.failErrno(.ISDIR);
-        }
-        if (sameFile(&st, &tst)) return c.fail(.invalid, "the two paths are the same file, so copying would empty it", .{});
-    }
-    const at = try atomicBegin(c, to, st.mode & 0o7777);
-    var copied: usize = 0;
-    var fallback = false;
-    while (true) {
-        const rc = linux.copy_file_range(fd, null, at.fd, null, 1 << 30, 0);
-        switch (linux.errno(rc)) {
-            .SUCCESS => {
-                if (rc == 0) break;
-                copied += rc;
-            },
-            .INTR => {},
-            .XDEV, .INVAL, .NOSYS, .OPNOTSUPP => if (copied == 0) {
-                fallback = true;
-                break;
-            } else {
-                atomicAbort(at);
-                return c.failErrno(linux.errno(rc));
-            },
-            else => |en| {
-                atomicAbort(at);
-                c.at = from;
-                return c.failErrno(en);
-            },
-        }
-    }
-    if (fallback) {
-        var buf: [64 * 1024]u8 = undefined;
-        while (true) {
-            const rc = linux.read(fd, &buf, buf.len);
-            if (linux.errno(rc) == .INTR) continue;
-            const n = c.sys(rc) catch |err| {
-                atomicAbort(at);
-                c.at = from;
-                return err;
-            };
-            if (n == 0) break;
-            writeAll(c, at.fd, buf[0..n]) catch |err| {
-                atomicAbort(at);
-                return err;
-            };
-        }
-    }
-    try atomicCommit(c, at);
 }
 
 /// Empty the open folder `fd` (path `dir`): unlink each entry, and empty and remove each
@@ -520,12 +332,7 @@ pub fn run(c: *Ctx) RunError!Value {
         .fs_read_lossy => return readText(c, c.str(0), true),
         .fs_lines_lossy => return readLines(c, c.str(0), true),
         .fs_write => {
-            const at = try atomicBegin(c, c.str(0), null);
-            writeAll(c, at.fd, c.str(1)) catch |err| {
-                atomicAbort(at);
-                return err;
-            };
-            try atomicCommit(c, at);
+            try fs_write.write(c, c.str(0), c.str(1));
             return .unit;
         },
         .fs_append => {
@@ -621,7 +428,7 @@ pub fn run(c: *Ctx) RunError!Value {
             return .unit;
         },
         .fs_copy => {
-            try copyFile(c, c.str(0), c.str(1));
+            try fs_write.copy(c, c.str(0), c.str(1));
             return .unit;
         },
         .fs_chmod => {

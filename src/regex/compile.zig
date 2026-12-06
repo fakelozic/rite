@@ -58,7 +58,10 @@ pub fn compile(gpa: Allocator, err_arena: Allocator, pattern: []const u8) Alloca
     pr.insts = c.insts.items;
     pr.classes = classes;
     pr.names = names;
-    try @import("literal.zig").analyze(pr, a);
+    @import("literal.zig").analyze(pr);
+    pr.filters = try @import("filter.zig").analyze(&tree, parse_arena.allocator(), a);
+    pr.dfa = try @import("dfa.zig").analyze(pr, parse_arena.allocator());
+    pr.id = prog.newId();
     return .{ .ok = pr };
 }
 

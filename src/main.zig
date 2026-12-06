@@ -330,6 +330,8 @@ test {
     _ = @import("rc_test.zig");
     _ = @import("docs.zig");
     _ = @import("stdlib_run.zig");
+    _ = @import("lib/spawn_test.zig");
+    _ = @import("lib/out_buf.zig");
     _ = @import("regex/regex.zig");
     _ = @import("lsp/index_test.zig");
     _ = @import("lsp/complete_test.zig");
