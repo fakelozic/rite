@@ -8,6 +8,15 @@
 //! leftmost-first match (RE2 and Go semantics, not POSIX leftmost-longest).
 
 const std = @import("std");
+const filter = @import("filter.zig");
+const dfa = @import("dfa.zig");
+
+var next_id = std.atomic.Value(u64).init(1);
+
+/// A number no other program of this process has (`dfa.zig` keeps states per program).
+pub fn newId() u64 {
+    return next_id.fetchAdd(1, .monotonic);
+}
 
 /// The published compile-time limits. A pattern over any of them fails to compile with the
 /// limit, the amount, and the place in the pattern.
@@ -109,22 +118,57 @@ pub const Program = struct {
     /// every match starts at the start of a line (`(?m)^...`): when no thread runs, jump past
     /// the next `\n`
     line_anchored: bool = false,
-    /// every match starts with these bytes (case-sensitive): skip to them when no thread runs
-    prefix: []const u8 = "",
-    /// the pattern is exactly `prefix`, with no groups or assertions: a plain substring search
-    literal: bool = false,
+    /// the prefilters (`filter.zig`)
+    filters: filter.Filters = .{},
+    /// the byte classes of the lazy DFA (`dfa.zig`), null when the program can't use it
+    dfa: ?dfa.Info = null,
+    id: u64 = 0,
+    /// which fast paths are on; tests turn each off to check it gives the plain VM's answers
+    fast: Fast = .{},
 
     pub fn deinit(p: *Program) void {
         p.arena.deinit();
     }
 
-    /// Turn every fast path off (`literal.zig`): the plain VM, which must give the same answers
-    /// (tests and the fuzzer run both, `fixture.zig`).
+    /// The fast paths: each must give exactly the plain VM's answers (tests and the fuzzer run
+    /// every case with each on alone, all on and all off: `fixture.zig`).
+    pub const Fast = struct {
+        /// `anchored` and `line_anchored` (`literal.zig`)
+        anchor: bool = true,
+        /// `filters.first`: start threads only where a match can start, jump there
+        first: bool = true,
+        /// `filters.exact`: no VM at all
+        exact: bool = true,
+        /// `filters.req`: stop when the required run is gone, jump to its line
+        req: bool = true,
+        /// `dfa`: decide at a start whether a match starts there, and its end
+        dfa: bool = true,
+        /// `replay.zig`: the groups of a match the DFA found, without the VM
+        replay: bool = true,
+
+        pub const all: Fast = .{};
+        pub const none: Fast = .{ .anchor = false, .first = false, .exact = false, .req = false, .dfa = false, .replay = false };
+    };
+
+    /// Turn every fast path off: the plain VM.
     pub fn plain(p: *Program) void {
-        p.anchored = false;
-        p.line_anchored = false;
-        p.prefix = "";
-        p.literal = false;
+        p.fast = .none;
+    }
+
+    pub fn useFirst(p: *const Program) ?*const @import("scan.zig").Lit {
+        return if (p.fast.first and p.filters.first != null) &p.filters.first.? else null;
+    }
+
+    pub fn useExact(p: *const Program) bool {
+        return p.fast.exact and p.filters.exact.len > 0;
+    }
+
+    pub fn useReq(p: *const Program) ?*const @import("scan.zig").Lit {
+        return if (p.fast.req and p.filters.req != null) &p.filters.req.? else null;
+    }
+
+    pub fn useDfa(p: *const Program) bool {
+        return p.fast.dfa and p.dfa != null;
     }
 
     /// Capture slots a full search needs: a start and an end per group, group 0 included.

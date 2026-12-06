@@ -10,3 +10,4 @@ pub const lsp_index = @import("lsp/index.zig");
 pub const lsp_complete = @import("lsp/complete.zig");
 pub const regex = @import("regex/regex.zig");
 pub const regex_fixture = @import("regex/fixture.zig");
+pub const regex_skip = @import("regex/skip.zig");

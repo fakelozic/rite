@@ -2,7 +2,10 @@
 //! pattern literal at check time and report its error in place.
 //!
 //! - `Regex.compile(gpa, pattern)` parses (`syntax.zig`), compiles (`compile.zig`) and finds
-//!   the literal fast paths (`literal.zig`); `find`/`isMatch` run the Pike VM (`pike.zig`).
+//!   the fast paths (`literal.zig`, `filter.zig`); `find`/`isMatch` run the Pike VM
+//!   (`pike.zig`), which jumps over text no match can start in (`skip.zig`) and asks a lazy
+//!   DFA whether a match starts at a place (`dfa.zig`, groups by `replay.zig`), or skip the VM
+//!   when the pattern is a plain class string (`filter.zig` `exact`).
 //! - Matching is leftmost-first, as in Go and RE2, and linear in the text: no backtracking.
 //! - `Iter` walks the non-overlapping matches the way Go's `FindAll` does: after an empty match
 //!   it moves one character on, and an empty match right where the previous match ended is
@@ -83,8 +86,8 @@ pub const Regex = struct {
 
     /// Is there a match anywhere in `hay`? Stops at the first one reached. Under the budget.
     pub fn isMatch(r: *Regex, hay: []const u8) error{Limit}!bool {
-        if (r.p.literal) return std.mem.find(u8, hay, r.p.prefix) != null;
         r.start(hay.len);
+        if (r.p.useExact()) return try r.findExact(hay, 0) != null;
         return r.vm.search(hay, 0, 0, true);
     }
 
@@ -92,17 +95,30 @@ pub const Regex = struct {
     /// first; `none` when a group took no part), or only group 0 without `groups`. The slice is
     /// the VM's: valid until the next search. Adds to the work of the current call (`start`).
     pub fn find(r: *Regex, hay: []const u8, from: usize, groups: bool) error{Limit}!?[]const usize {
-        if (r.p.literal) {
-            const at = from + (std.mem.find(u8, hay[from..], r.p.prefix) orelse return null);
-            r.vm.work += (at - from) / 8 + 1;
-            if (r.vm.work > r.vm.limit) return error.Limit;
-            r.vm.matched[0] = at;
-            r.vm.matched[1] = at + r.p.prefix.len;
-            return r.vm.matched[0..2];
-        }
+        if (r.p.useExact()) return r.findExact(hay, from);
         const ns: usize = if (groups) r.p.slotCount() else 2;
         if (!try r.vm.search(hay, from, ns, false)) return null;
         return r.vm.matched[0..ns];
+    }
+
+    /// The pattern is a class string or an alternation of them (`filter.zig` `exact`): the first
+    /// place `first` matches where an alternative does, the earliest alternative there.
+    fn findExact(r: *Regex, hay: []const u8, from: usize) error{Limit}!?[]const usize {
+        const f = &r.p.filters.first.?;
+        var pos = from;
+        const found = outer: while (f.next(hay, pos, &r.vm.work)) |c| {
+            for (r.p.filters.exact) |*alt| if (alt.at(hay, c)) {
+                r.vm.matched[0] = c;
+                r.vm.matched[1] = c + alt.masks.len;
+                break :outer true;
+            };
+            pos = c + 1;
+        } else false;
+        r.vm.work += 1;
+        if (r.vm.work > r.vm.limit) return error.Limit;
+        if (!found) return null;
+        r.vm.stats.exact_hits += 1;
+        return r.vm.matched[0..2];
     }
 
     /// A single search, under the budget.
@@ -121,6 +137,9 @@ pub const Regex = struct {
     pub fn start(r: *Regex, len: usize) void {
         r.vm.work = 0;
         r.vm.limit = budget(r.p, len);
+        // the prefilters' scans were of another call's text (`skip.zig`)
+        r.vm.skip = .{};
+        r.vm.dfa.startCall(len);
     }
 };
 
@@ -172,6 +191,10 @@ test {
     _ = pike;
     _ = compiler;
     _ = syntax;
+    _ = @import("scan.zig");
+    _ = @import("filter.zig");
+    _ = @import("filter_test.zig");
+    _ = @import("dfa_test.zig");
     _ = @import("syntax_class.zig");
     _ = @import("syntax_group.zig");
     _ = @import("regex_test.zig");

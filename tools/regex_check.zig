@@ -4,7 +4,7 @@
 //! With `--any` (random bytes as patterns) a pattern only rite rejects is printed as `note:`
 //! (rite refuses some patterns Go takes, on purpose) and doesn't fail the run; one only rite
 //! accepts fails it, and patterns both accept must still give the same answers. A crash or a
-//! hang is the fuzzer's to catch.
+//! hang is the fuzzer's to catch. The last line counts what each fast path did (`paths ...`).
 
 const std = @import("std");
 const rite = @import("rite");
@@ -29,6 +29,8 @@ pub fn main(init: std.process.Init) !u8 {
     var cases: usize = 0;
     var bad: usize = 0;
     var notes: usize = 0;
+    // what each fast path did, so a run shows they were all exercised (scripts/regex_fuzz.sh)
+    var stats: rite.regex_skip.Stats = .{};
     while (lines.next()) |line| {
         if (line.len == 0) continue;
         var ca = std.heap.ArenaAllocator.init(gpa);
@@ -57,12 +59,15 @@ pub fn main(init: std.process.Init) !u8 {
                 continue;
             }
         }
-        if (try fixture.checkOne(gpa, a, c)) |why| {
+        if (try fixture.checkOne(gpa, a, c, &stats)) |why| {
             bad += 1;
             try out.print("FAIL pattern {f} text {f}: {s}\n", .{ std.json.fmt(c.p, .{}), std.json.fmt(c.t, .{}), why });
         }
     }
     try out.print("{d} cases, {d} disagree, {d} notes\n", .{ cases, bad, notes });
+    try out.writeAll("paths");
+    inline for (@typeInfo(rite.regex_skip.Stats).@"struct".field_names) |name| try out.print(" {s}={d}", .{ name, @field(stats, name) });
+    try out.writeAll("\n");
     try out.flush();
     return if (bad > 0) 1 else 0;
 }

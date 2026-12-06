@@ -107,9 +107,9 @@ def comparisons(work, kind):
     p = str(log)
     for index, (case, (pattern, captures)) in enumerate(CASES.items()):
         groups = "groups" if captures else "spans"
-        engines = [
-            ("rite-pike" if kind == "check" else "rite-safe",
-             [work / "rite-bench", p, pattern, groups, "pike" if kind == "check" else "auto"]),
+        engines = [("rite-pike", [work / "rite-bench", p, pattern, groups, "pike"])] if kind == "check" else []
+        engines += [
+            ("rite-safe", [work / "rite-bench", p, pattern, groups, "auto"]),
             ("python-re", [sys.executable, "-I", "-B", __file__, "python", case, p]),
             ("rust-regex", [work / "target/release/rust-bench", p, pattern, groups]),
             ("c-literal", [work / "prototype", "literal", str(index), p]),

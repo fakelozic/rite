@@ -14,7 +14,7 @@ ErrorKind.invalid | regex.compile("(?P<k>\\w+)=(\\w*)").replace_expand("a=1", "$
 ErrorKind.invalid | regex.compile("(?P<k>\\w+)=(\\w*)").replace_expand("a=1", "$<k"): this `$<` is never closed (template byte 0); close it with `>`: `$<1>`
 ErrorKind.invalid | regex.compile("(?P<k>\\w+)=(\\w*)").replace_expand("a=1", "cost: $"): `$` isn't a group reference (template byte 6); write a group as `$<1>` or `$<name>`, and `$$` for a `$`
 ok: a=1, $1
-ErrorKind.limit | regex.compile("a.*z|a").find_all("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" (262144 bytes)): the search took 29360225 steps, over its budget of 29360224 for 262144 bytes (11 instructions): the pattern is too big for this text, or each search rescans the rest of the text; bound the part that runs on (`[^\n]{0,200}` instead of `.*`), use a smaller pattern, or search each line on its own
+ErrorKind.limit | regex.compile("a.*z|a").find_all("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa...aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" (262144 bytes)): the search took 29360227 steps, over its budget of 29360224 for 262144 bytes (11 instructions): the pattern is too big for this text, or each search rescans the rest of the text; bound the part that runs on (`[^\n]{0,200}` instead of `.*`), use a smaller pattern, or search each line on its own
 ErrorKind.limit
 true
 false

@@ -82,6 +82,32 @@
 
 **inferred** The C results indicate the headroom on these workloads. Unmeasured here are generic Zig extraction, SSE2-only throughput, stripped static rite binary growth, accelerated boxed-result creation, full UTF-8, and cache exhaustion and eviction. The benchmark compiler emits fixed NFA fixture grammars, and the literal prototype uses hand-selected probes and verifiers. Time spent compiling patterns, cold-cache performance, other CPU models and broad coverage of Python's regex language are outside the measured gate.
 
+## After the build (2026-12-07)
+
+**verified** Decision steps 1-3 were built on branch `regex-speed`: prefilters and an ASCII
+lazy DFA, with groups filled in by a backtracker bounded to the match's span. Then this harness
+was run again unchanged, except that `rite_bench.zig` gained `no-req`, `no-first` and `no-dfa`
+modes and `check` also times `rite-safe`. Every span and capture hash still matches. Medians in
+ms. [Raw output](results/after-dfa.txt) · [Sources measured](results/after-dfa-source-sha256.txt) ·
+[Full write-up, steps and tests](../regex/README.md#faster-search-measured-2026-12-07)
+
+| Case | rite before | rite now | Python | Rust | Dense input: rite now | Python | Rust |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rare literal | 11.991 | 0.735 | 3.991 | 0.557 | 0.005 | 0.057 | 0.004 |
+| Log fields | 62.563 | 1.209 | 7.177 | 2.221 | 0.054 | 0.080 | 0.030 |
+| Line anchored | 111.800 | 1.487 | 69.192 | 23.210 | 0.017 | 0.188 | 0.015 |
+| Missing suffix | 349.632 | 0.669 | 16.102 | 12.789 | 0.045 | 0.105 | 0.040 |
+| Literal alternation | 532.575 | 1.263 | 36.087 | 1.482 | 0.020 | 0.328 | 0.026 |
+| ASCII fold | 279.240 | 0.862 | 57.611 | 1.502 | 0.011 | 0.327 | 0.022 |
+| Digit class | 435.605 | 3.265 | 194.039 | 6.931 | 0.012 | 0.534 | 0.024 |
+| Captured fields | 57.624 | 1.591 | 10.635 | 2.564 | 0.075 | 0.169 | 0.045 |
+
+**verified** rite beats Python in all 16 rows, by at least 1.48× (log fields, dense input).
+Peak RSS on the log was 15.8-15.9 MiB for rite, 48.8 MiB for Python and 18.4-18.7 MiB for Rust.
+Against the decision's target of a 20% margin, every row passes. Against step 2's targets of
+2-5 ms, every log case is under 3.3 ms. The stripped binary grew 30.9 KiB, more than the 16 KiB
+this research estimated; `../regex/README.md` says where the bytes went.
+
 ## Decision
 
 1. **inferred** Implement a shared bounded substring scan and a negative mandatory inner/suffix check first. Measure `ERROR` and missing `expired` immediately. Initial targets are under 2 ms each on this host, equivalent to at least roughly 6× and 170× over the current rite engine. The implementation needs two safe probe offsets, a bounded tail and a linear escape hatch for long or collision-heavy needles.

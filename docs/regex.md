@@ -200,6 +200,19 @@ pattern and the text. Ordinary patterns use 2 to 10 steps per byte (a 300-word a
 budget the call fails with kind `limit`, saying how much work it did and how to make the pattern
 cheaper. Split a very big text into lines or parts first.
 
+Text a match must hold makes a search fast. When every match starts with known bytes (`ERROR`,
+`level=(WARN|ERROR)`, `(?i)warn`, `\d{4}-\d{2}`, even after a fixed-width part like a date), the
+search jumps to them with vector instructions instead of reading every byte; when a match must
+hold a word after a part whose length varies a lot (`id=[^\n]*expired`), a text without that
+word is rejected in one scan, and a line without it is skipped. A pattern that is only such
+bytes, or an alternation of them, never runs the full matcher. Where a match may start, a small
+automaton (at most 256 states in about 56 KB, built as it goes) reads the text once to say
+whether one does and where it ends, and the groups are then filled in inside that match alone.
+It hands over to the full matcher on bytes above ASCII, on `\b`, `$` or a `^` after the first
+character, and once it has read four times the text in one call. This changes speed, never
+answers, and all of it counts toward the budget (a step per 16 bytes scanned, per 2 bytes read
+by the automaton).
+
 Results are bounded too: `find_all` and `split` stop with kind `limit` when the values they give
 back would take more than 1 GiB (a match is about 220 bytes plus its text, and 8 to 16 bytes
 more per group; a part about 50 bytes plus its text), and `replace` and `replace_expand` when they would make more
