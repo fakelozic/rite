@@ -1,0 +1,365 @@
+Linux 7.3.7-300.fc45.x86_64
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+MemTotal:       16185508 kB
+btrfs
+c++ (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+0.17.1
+Python 3.15.2
+ryu=2.0 dragonbox=1.1.3 fast_float=8.1.0 cpu=2 as_limit_bytes=1500000000
+size-0-ReleaseFast.o  :
+object_text_rodata_bytes=13790
+size-0-ReleaseSmall.o  :
+object_text_rodata_bytes=3071
+size-1-ReleaseFast.o  :
+object_text_rodata_bytes=1058
+size-1-ReleaseSmall.o  :
+object_text_rodata_bytes=715
+size-2-ReleaseFast.o  :
+object_text_rodata_bytes=27307
+size-2-ReleaseSmall.o  :
+object_text_rodata_bytes=25277
+corpus=float-short.bin count=262144 bytes=4194304 sha256=5f86654e175f2dee067b219e9d95c234172f762cb0e71361f2e5874e103cdf97
+corpus=parse-short.txt count=262144 bytes=6939477 sha256=f9a3c423a2b552dc101311b7fba5bd1a7d1c1f69906b336f66d37697993984b1
+corpus=int-short.bin count=262144 bytes=2097152 sha256=983f1c34d510cc2d9510ca50af51c19720bd73126f116f5568109c23cd9fe208
+corpus=float-wide.bin count=262144 bytes=4194304 sha256=6855623e59ec81e4c0de31df58c035cdfdf9e5ed22c4787eb6ffa99d28f3ebb3
+corpus=parse-wide.txt count=262144 bytes=10603331 sha256=f09d3949a9d14f4b18ee97ad1e3b4a2544795c9bb64632cf3fa0e4a394c439e3
+corpus=int-wide.bin count=262144 bytes=2097152 sha256=65ed752a74adad2ed33d238c5751071a308c24cf7b9d7bff46bc63a9a81934bf
+corpus=parse-hard.txt count=32783 bytes=2219158 sha256=5e01293f532067343177447b93b15f349b735e38dc7dca1d9806ef82132d1681
+op=float backend=ryu corpus=short run=0 count=262144 ns=8674797 check=28892402
+op=float backend=ryu corpus=short run=1 count=262144 ns=8739944 check=28892402
+op=float backend=ryu corpus=short run=2 count=262144 ns=8752156 check=28892402
+op=float backend=ryu corpus=short run=3 count=262144 ns=8875912 check=28892402
+op=float backend=ryu corpus=short run=4 count=262144 ns=8955944 check=28892402
+op=float backend=ryu corpus=short run=5 count=262144 ns=8680653 check=28892402
+op=float backend=ryu corpus=short run=6 count=262144 ns=8753077 check=28892402
+op=float backend=ryu corpus=short run=7 count=262144 ns=8696972 check=28892402
+op=float backend=grisu-exact corpus=short run=0 count=262144 ns=6636781 check=28892402
+op=float backend=grisu-exact corpus=short run=1 count=262144 ns=6687551 check=28892402
+op=float backend=grisu-exact corpus=short run=2 count=262144 ns=6599360 check=28892402
+op=float backend=grisu-exact corpus=short run=3 count=262144 ns=6716644 check=28892402
+op=float backend=grisu-exact corpus=short run=4 count=262144 ns=6657096 check=28892402
+op=float backend=grisu-exact corpus=short run=5 count=262144 ns=6808464 check=28892402
+op=float backend=grisu-exact corpus=short run=6 count=262144 ns=6665246 check=28892402
+op=float backend=grisu-exact corpus=short run=7 count=262144 ns=6609017 check=28892402
+op=float backend=dragonbox corpus=short run=0 count=262144 ns=3906343 check=28892402
+op=float backend=dragonbox corpus=short run=1 count=262144 ns=3880058 check=28892402
+op=float backend=dragonbox corpus=short run=2 count=262144 ns=3988847 check=28892402
+op=float backend=dragonbox corpus=short run=3 count=262144 ns=3872670 check=28892402
+op=float backend=dragonbox corpus=short run=4 count=262144 ns=3858496 check=28892402
+op=float backend=dragonbox corpus=short run=5 count=262144 ns=3846010 check=28892402
+op=float backend=dragonbox corpus=short run=6 count=262144 ns=3917788 check=28892402
+op=float backend=dragonbox corpus=short run=7 count=262144 ns=3898554 check=28892402
+op=float backend=dragonbox-compact corpus=short run=0 count=262144 ns=4999311 check=28892402
+op=float backend=dragonbox-compact corpus=short run=1 count=262144 ns=4863801 check=28892402
+op=float backend=dragonbox-compact corpus=short run=2 count=262144 ns=4898453 check=28892402
+op=float backend=dragonbox-compact corpus=short run=3 count=262144 ns=4908161 check=28892402
+op=float backend=dragonbox-compact corpus=short run=4 count=262144 ns=4860191 check=28892402
+op=float backend=dragonbox-compact corpus=short run=5 count=262144 ns=4921224 check=28892402
+op=float backend=dragonbox-compact corpus=short run=6 count=262144 ns=4869761 check=28892402
+op=float backend=dragonbox-compact corpus=short run=7 count=262144 ns=4985409 check=28892402
+op=float backend=schubfach corpus=short run=0 count=262144 ns=5011816 check=28846736
+op=float backend=schubfach corpus=short run=1 count=262144 ns=4993763 check=28846736
+op=float backend=schubfach corpus=short run=2 count=262144 ns=5001178 check=28846736
+op=float backend=schubfach corpus=short run=3 count=262144 ns=5192791 check=28846736
+op=float backend=schubfach corpus=short run=4 count=262144 ns=5805031 check=28846736
+op=float backend=schubfach corpus=short run=5 count=262144 ns=4981288 check=28846736
+op=float backend=schubfach corpus=short run=6 count=262144 ns=5113020 check=28846736
+op=float backend=schubfach corpus=short run=7 count=262144 ns=4962772 check=28846736
+op=float backend=cpp-to-chars corpus=short run=0 count=262144 ns=10592678 check=29412506
+op=float backend=cpp-to-chars corpus=short run=1 count=262144 ns=10451342 check=29412506
+op=float backend=cpp-to-chars corpus=short run=2 count=262144 ns=10451760 check=29412506
+op=float backend=cpp-to-chars corpus=short run=3 count=262144 ns=10559870 check=29412506
+op=float backend=cpp-to-chars corpus=short run=4 count=262144 ns=10430606 check=29412506
+op=float backend=cpp-to-chars corpus=short run=5 count=262144 ns=10440072 check=29412506
+op=float backend=cpp-to-chars corpus=short run=6 count=262144 ns=10481531 check=29412506
+op=float backend=cpp-to-chars corpus=short run=7 count=262144 ns=10462623 check=29412506
+op=int backend=digit corpus=short run=0 count=262144 ns=4345081 check=28279215
+op=int backend=digit corpus=short run=1 count=262144 ns=4338439 check=28279215
+op=int backend=digit corpus=short run=2 count=262144 ns=4300176 check=28279215
+op=int backend=digit corpus=short run=3 count=262144 ns=4357227 check=28279215
+op=int backend=digit corpus=short run=4 count=262144 ns=4310442 check=28279215
+op=int backend=digit corpus=short run=5 count=262144 ns=4338398 check=28279215
+op=int backend=digit corpus=short run=6 count=262144 ns=4295963 check=28279215
+op=int backend=digit corpus=short run=7 count=262144 ns=4408461 check=28279215
+op=int backend=digit-pair corpus=short run=0 count=262144 ns=2150648 check=28279215
+op=int backend=digit-pair corpus=short run=1 count=262144 ns=2102457 check=28279215
+op=int backend=digit-pair corpus=short run=2 count=262144 ns=2121300 check=28279215
+op=int backend=digit-pair corpus=short run=3 count=262144 ns=2163501 check=28279215
+op=int backend=digit-pair corpus=short run=4 count=262144 ns=2111566 check=28279215
+op=int backend=digit-pair corpus=short run=5 count=262144 ns=2114039 check=28279215
+op=int backend=digit-pair corpus=short run=6 count=262144 ns=2129130 check=28279215
+op=int backend=digit-pair corpus=short run=7 count=262144 ns=2114440 check=28279215
+op=int backend=fixed-work corpus=short run=0 count=262144 ns=2725346 check=28279215
+op=int backend=fixed-work corpus=short run=1 count=262144 ns=2599576 check=28279215
+op=int backend=fixed-work corpus=short run=2 count=262144 ns=2601779 check=28279215
+op=int backend=fixed-work corpus=short run=3 count=262144 ns=2605624 check=28279215
+op=int backend=fixed-work corpus=short run=4 count=262144 ns=2622457 check=28279215
+op=int backend=fixed-work corpus=short run=5 count=262144 ns=2606934 check=28279215
+op=int backend=fixed-work corpus=short run=6 count=262144 ns=2729923 check=28279215
+op=int backend=fixed-work corpus=short run=7 count=262144 ns=2614357 check=28279215
+op=int backend=cpp-to-chars corpus=short run=0 count=262144 ns=4832653 check=28279215
+op=int backend=cpp-to-chars corpus=short run=1 count=262144 ns=4803081 check=28279215
+op=int backend=cpp-to-chars corpus=short run=2 count=262144 ns=4831777 check=28279215
+op=int backend=cpp-to-chars corpus=short run=3 count=262144 ns=4753250 check=28279215
+op=int backend=cpp-to-chars corpus=short run=4 count=262144 ns=4878596 check=28279215
+op=int backend=cpp-to-chars corpus=short run=5 count=262144 ns=4854044 check=28279215
+op=int backend=cpp-to-chars corpus=short run=6 count=262144 ns=4753877 check=28279215
+op=int backend=cpp-to-chars corpus=short run=7 count=262144 ns=4807168 check=28279215
+op=float backend=ryu corpus=wide run=0 count=262144 ns=9225923 check=32176370
+op=float backend=ryu corpus=wide run=1 count=262144 ns=9135409 check=32176370
+op=float backend=ryu corpus=wide run=2 count=262144 ns=9232880 check=32176370
+op=float backend=ryu corpus=wide run=3 count=262144 ns=9106962 check=32176370
+op=float backend=ryu corpus=wide run=4 count=262144 ns=9236329 check=32176370
+op=float backend=ryu corpus=wide run=5 count=262144 ns=9152997 check=32176370
+op=float backend=ryu corpus=wide run=6 count=262144 ns=9145879 check=32176370
+op=float backend=ryu corpus=wide run=7 count=262144 ns=9196688 check=32176370
+op=float backend=grisu-exact corpus=wide run=0 count=262144 ns=9105628 check=32176370
+op=float backend=grisu-exact corpus=wide run=1 count=262144 ns=9140884 check=32176370
+op=float backend=grisu-exact corpus=wide run=2 count=262144 ns=9034311 check=32176370
+op=float backend=grisu-exact corpus=wide run=3 count=262144 ns=9123060 check=32176370
+op=float backend=grisu-exact corpus=wide run=4 count=262144 ns=9011634 check=32176370
+op=float backend=grisu-exact corpus=wide run=5 count=262144 ns=9138684 check=32176370
+op=float backend=grisu-exact corpus=wide run=6 count=262144 ns=9051379 check=32176370
+op=float backend=grisu-exact corpus=wide run=7 count=262144 ns=9051435 check=32176370
+op=float backend=dragonbox corpus=wide run=0 count=262144 ns=6758776 check=32176370
+op=float backend=dragonbox corpus=wide run=1 count=262144 ns=6569418 check=32176370
+op=float backend=dragonbox corpus=wide run=2 count=262144 ns=6739065 check=32176370
+op=float backend=dragonbox corpus=wide run=3 count=262144 ns=6605391 check=32176370
+op=float backend=dragonbox corpus=wide run=4 count=262144 ns=6629286 check=32176370
+op=float backend=dragonbox corpus=wide run=5 count=262144 ns=6670199 check=32176370
+op=float backend=dragonbox corpus=wide run=6 count=262144 ns=6610082 check=32176370
+op=float backend=dragonbox corpus=wide run=7 count=262144 ns=6636250 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=0 count=262144 ns=7908215 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=1 count=262144 ns=7954433 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=2 count=262144 ns=7910642 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=3 count=262144 ns=7896615 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=4 count=262144 ns=7849744 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=5 count=262144 ns=7880089 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=6 count=262144 ns=7881295 check=32176370
+op=float backend=dragonbox-compact corpus=wide run=7 count=262144 ns=7908391 check=32176370
+op=float backend=schubfach corpus=wide run=0 count=262144 ns=8046375 check=32289574
+op=float backend=schubfach corpus=wide run=1 count=262144 ns=8139887 check=32289574
+op=float backend=schubfach corpus=wide run=2 count=262144 ns=7991378 check=32289574
+op=float backend=schubfach corpus=wide run=3 count=262144 ns=7995285 check=32289574
+op=float backend=schubfach corpus=wide run=4 count=262144 ns=7942730 check=32289574
+op=float backend=schubfach corpus=wide run=5 count=262144 ns=8098936 check=32289574
+op=float backend=schubfach corpus=wide run=6 count=262144 ns=8068699 check=32289574
+op=float backend=schubfach corpus=wide run=7 count=262144 ns=8432858 check=32289574
+op=float backend=cpp-to-chars corpus=wide run=0 count=262144 ns=10683450 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=1 count=262144 ns=10527736 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=2 count=262144 ns=10531187 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=3 count=262144 ns=10730611 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=4 count=262144 ns=10534367 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=5 count=262144 ns=10561415 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=6 count=262144 ns=10531869 check=32315681
+op=float backend=cpp-to-chars corpus=wide run=7 count=262144 ns=10484590 check=32315681
+op=int backend=digit corpus=wide run=0 count=262144 ns=13709684 check=31640338
+op=int backend=digit corpus=wide run=1 count=262144 ns=14444771 check=31640338
+op=int backend=digit corpus=wide run=2 count=262144 ns=13891071 check=31640338
+op=int backend=digit corpus=wide run=3 count=262144 ns=13790257 check=31640338
+op=int backend=digit corpus=wide run=4 count=262144 ns=13756460 check=31640338
+op=int backend=digit corpus=wide run=5 count=262144 ns=13773174 check=31640338
+op=int backend=digit corpus=wide run=6 count=262144 ns=13693812 check=31640338
+op=int backend=digit corpus=wide run=7 count=262144 ns=13773888 check=31640338
+op=int backend=digit-pair corpus=wide run=0 count=262144 ns=6721802 check=31640338
+op=int backend=digit-pair corpus=wide run=1 count=262144 ns=6665072 check=31640338
+op=int backend=digit-pair corpus=wide run=2 count=262144 ns=6646428 check=31640338
+op=int backend=digit-pair corpus=wide run=3 count=262144 ns=6738644 check=31640338
+op=int backend=digit-pair corpus=wide run=4 count=262144 ns=6697033 check=31640338
+op=int backend=digit-pair corpus=wide run=5 count=262144 ns=6721651 check=31640338
+op=int backend=digit-pair corpus=wide run=6 count=262144 ns=6709139 check=31640338
+op=int backend=digit-pair corpus=wide run=7 count=262144 ns=6643841 check=31640338
+op=int backend=fixed-work corpus=wide run=0 count=262144 ns=2741520 check=31640338
+op=int backend=fixed-work corpus=wide run=1 count=262144 ns=2746471 check=31640338
+op=int backend=fixed-work corpus=wide run=2 count=262144 ns=2820220 check=31640338
+op=int backend=fixed-work corpus=wide run=3 count=262144 ns=2770411 check=31640338
+op=int backend=fixed-work corpus=wide run=4 count=262144 ns=2751956 check=31640338
+op=int backend=fixed-work corpus=wide run=5 count=262144 ns=2743491 check=31640338
+op=int backend=fixed-work corpus=wide run=6 count=262144 ns=2753093 check=31640338
+op=int backend=fixed-work corpus=wide run=7 count=262144 ns=2742350 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=0 count=262144 ns=9356743 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=1 count=262144 ns=9820492 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=2 count=262144 ns=9234666 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=3 count=262144 ns=9295390 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=4 count=262144 ns=9151690 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=5 count=262144 ns=9430289 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=6 count=262144 ns=9226832 check=31640338
+op=int backend=cpp-to-chars corpus=wide run=7 count=262144 ns=9741945 check=31640338
+op=parse backend=fast-float corpus=short run=0 count=262144 ns=4259843 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=1 count=262144 ns=4233858 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=2 count=262144 ns=4180508 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=3 count=262144 ns=4180867 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=4 count=262144 ns=4200912 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=5 count=262144 ns=4215902 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=6 count=262144 ns=4167025 check=8631289274371700017
+op=parse backend=fast-float corpus=short run=7 count=262144 ns=4180596 check=8631289274371700017
+op=parse backend=strtod corpus=short run=0 count=262144 ns=14933742 check=8631289274371700017
+op=parse backend=strtod corpus=short run=1 count=262144 ns=14915832 check=8631289274371700017
+op=parse backend=strtod corpus=short run=2 count=262144 ns=15608505 check=8631289274371700017
+op=parse backend=strtod corpus=short run=3 count=262144 ns=15070454 check=8631289274371700017
+op=parse backend=strtod corpus=short run=4 count=262144 ns=14920262 check=8631289274371700017
+op=parse backend=strtod corpus=short run=5 count=262144 ns=14915472 check=8631289274371700017
+op=parse backend=strtod corpus=short run=6 count=262144 ns=14979979 check=8631289274371700017
+op=parse backend=strtod corpus=short run=7 count=262144 ns=14971258 check=8631289274371700017
+op=parse backend=fast-float corpus=wide run=0 count=262144 ns=8161713 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=1 count=262144 ns=8150193 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=2 count=262144 ns=8135617 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=3 count=262144 ns=8225272 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=4 count=262144 ns=8097435 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=5 count=262144 ns=8123196 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=6 count=262144 ns=8778654 check=15230084453952211908
+op=parse backend=fast-float corpus=wide run=7 count=262144 ns=8065482 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=0 count=262144 ns=43851726 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=1 count=262144 ns=43923816 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=2 count=262144 ns=44293559 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=3 count=262144 ns=43906199 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=4 count=262144 ns=44442346 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=5 count=262144 ns=44409491 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=6 count=262144 ns=44131047 check=15230084453952211908
+op=parse backend=strtod corpus=wide run=7 count=262144 ns=44325811 check=15230084453952211908
+op=parse backend=fast-float corpus=hard run=0 count=32783 ns=1501074 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=1 count=32783 ns=1468567 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=2 count=32783 ns=1433381 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=3 count=32783 ns=1446077 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=4 count=32783 ns=1430792 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=5 count=32783 ns=1427412 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=6 count=32783 ns=1435055 check=13057385732571675690
+op=parse backend=fast-float corpus=hard run=7 count=32783 ns=1456773 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=0 count=32783 ns=7498103 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=1 count=32783 ns=7537975 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=2 count=32783 ns=7552337 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=3 count=32783 ns=7510925 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=4 count=32783 ns=7493714 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=5 count=32783 ns=7553471 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=6 count=32783 ns=7525396 check=13057385732571675690
+op=parse backend=strtod corpus=hard run=7 count=32783 ns=7533655 check=13057385732571675690
+op=float backend=zig-fast corpus=short run=0 count=262144 ns=11721187 check=28892402
+op=float backend=zig-fast corpus=short run=1 count=262144 ns=11721775 check=28892402
+op=float backend=zig-fast corpus=short run=2 count=262144 ns=11731635 check=28892402
+op=float backend=zig-fast corpus=short run=3 count=262144 ns=11827375 check=28892402
+op=float backend=zig-fast corpus=short run=4 count=262144 ns=11694871 check=28892402
+op=float backend=zig-fast corpus=short run=5 count=262144 ns=11735724 check=28892402
+op=float backend=zig-fast corpus=short run=6 count=262144 ns=11869783 check=28892402
+op=float backend=zig-fast corpus=short run=7 count=262144 ns=11611778 check=28892402
+op=int backend=zig-fast corpus=short run=0 count=262144 ns=2484200 check=28279215
+op=int backend=zig-fast corpus=short run=1 count=262144 ns=2449620 check=28279215
+op=int backend=zig-fast corpus=short run=2 count=262144 ns=2420302 check=28279215
+op=int backend=zig-fast corpus=short run=3 count=262144 ns=2715790 check=28279215
+op=int backend=zig-fast corpus=short run=4 count=262144 ns=2458755 check=28279215
+op=int backend=zig-fast corpus=short run=5 count=262144 ns=2456564 check=28279215
+op=int backend=zig-fast corpus=short run=6 count=262144 ns=2498678 check=28279215
+op=int backend=zig-fast corpus=short run=7 count=262144 ns=2431904 check=28279215
+op=float backend=zig-fast corpus=wide run=0 count=262144 ns=10734336 check=32176370
+op=float backend=zig-fast corpus=wide run=1 count=262144 ns=10719321 check=32176370
+op=float backend=zig-fast corpus=wide run=2 count=262144 ns=10719443 check=32176370
+op=float backend=zig-fast corpus=wide run=3 count=262144 ns=10714809 check=32176370
+op=float backend=zig-fast corpus=wide run=4 count=262144 ns=10682227 check=32176370
+op=float backend=zig-fast corpus=wide run=5 count=262144 ns=10701511 check=32176370
+op=float backend=zig-fast corpus=wide run=6 count=262144 ns=10592985 check=32176370
+op=float backend=zig-fast corpus=wide run=7 count=262144 ns=10662380 check=32176370
+op=int backend=zig-fast corpus=wide run=0 count=262144 ns=3763080 check=31640338
+op=int backend=zig-fast corpus=wide run=1 count=262144 ns=3777120 check=31640338
+op=int backend=zig-fast corpus=wide run=2 count=262144 ns=3681181 check=31640338
+op=int backend=zig-fast corpus=wide run=3 count=262144 ns=3805986 check=31640338
+op=int backend=zig-fast corpus=wide run=4 count=262144 ns=3870185 check=31640338
+op=int backend=zig-fast corpus=wide run=5 count=262144 ns=3723024 check=31640338
+op=int backend=zig-fast corpus=wide run=6 count=262144 ns=3756579 check=31640338
+op=int backend=zig-fast corpus=wide run=7 count=262144 ns=3682782 check=31640338
+op=parse backend=zig-fast corpus=short run=0 count=262144 ns=4674224 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=1 count=262144 ns=4765182 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=2 count=262144 ns=4669898 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=3 count=262144 ns=4675422 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=4 count=262144 ns=4815773 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=5 count=262144 ns=4668546 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=6 count=262144 ns=4681454 check=8631289274371700017
+op=parse backend=zig-fast corpus=short run=7 count=262144 ns=4687291 check=8631289274371700017
+op=parse backend=zig-fast corpus=wide run=0 count=262144 ns=9428704 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=1 count=262144 ns=9509641 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=2 count=262144 ns=9420644 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=3 count=262144 ns=9520078 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=4 count=262144 ns=9444747 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=5 count=262144 ns=9410507 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=6 count=262144 ns=9433256 check=15230084453952211908
+op=parse backend=zig-fast corpus=wide run=7 count=262144 ns=9345956 check=15230084453952211908
+op=parse backend=zig-fast corpus=hard run=0 count=32783 ns=2319336 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=1 count=32783 ns=2311586 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=2 count=32783 ns=2291286 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=3 count=32783 ns=2288059 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=4 count=32783 ns=2296366 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=5 count=32783 ns=2299761 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=6 count=32783 ns=2280633 check=13057385732571675690
+op=parse backend=zig-fast corpus=hard run=7 count=32783 ns=2367381 check=13057385732571675690
+fixed backend=zig-fast bits=4004000000000000 precision=0 out=3
+fixed backend=zig-fast bits=c004000000000000 precision=0 out=-3
+fixed backend=zig-fast bits=4005666666666666 precision=2 out=2.68
+fixed backend=zig-fast bits=3ff0147ae147ae14 precision=2 out=1.01
+fixed backend=zig-fast bits=3fc0000000000000 precision=2 out=0.13
+fixed backend=zig-fast bits=8000000000000000 precision=2 out=-0.00
+op=float backend=zig-small corpus=short run=0 count=262144 ns=34950246 check=28892402
+op=float backend=zig-small corpus=short run=1 count=262144 ns=35017200 check=28892402
+op=float backend=zig-small corpus=short run=2 count=262144 ns=34928985 check=28892402
+op=float backend=zig-small corpus=short run=3 count=262144 ns=34829557 check=28892402
+op=float backend=zig-small corpus=short run=4 count=262144 ns=34999463 check=28892402
+op=float backend=zig-small corpus=short run=5 count=262144 ns=34953768 check=28892402
+op=float backend=zig-small corpus=short run=6 count=262144 ns=34955550 check=28892402
+op=float backend=zig-small corpus=short run=7 count=262144 ns=35010080 check=28892402
+op=int backend=zig-small corpus=short run=0 count=262144 ns=7425576 check=28279215
+op=int backend=zig-small corpus=short run=1 count=262144 ns=8054715 check=28279215
+op=int backend=zig-small corpus=short run=2 count=262144 ns=7274068 check=28279215
+op=int backend=zig-small corpus=short run=3 count=262144 ns=5053741 check=28279215
+op=int backend=zig-small corpus=short run=4 count=262144 ns=5101045 check=28279215
+op=int backend=zig-small corpus=short run=5 count=262144 ns=5194775 check=28279215
+op=int backend=zig-small corpus=short run=6 count=262144 ns=5176196 check=28279215
+op=int backend=zig-small corpus=short run=7 count=262144 ns=5190838 check=28279215
+op=float backend=zig-small corpus=wide run=0 count=262144 ns=22704952 check=32176370
+op=float backend=zig-small corpus=wide run=1 count=262144 ns=22752509 check=32176370
+op=float backend=zig-small corpus=wide run=2 count=262144 ns=22674826 check=32176370
+op=float backend=zig-small corpus=wide run=3 count=262144 ns=24075453 check=32176370
+op=float backend=zig-small corpus=wide run=4 count=262144 ns=22682054 check=32176370
+op=float backend=zig-small corpus=wide run=5 count=262144 ns=22741668 check=32176370
+op=float backend=zig-small corpus=wide run=6 count=262144 ns=22744144 check=32176370
+op=float backend=zig-small corpus=wide run=7 count=262144 ns=22586212 check=32176370
+op=int backend=zig-small corpus=wide run=0 count=262144 ns=11829122 check=31640338
+op=int backend=zig-small corpus=wide run=1 count=262144 ns=11759913 check=31640338
+op=int backend=zig-small corpus=wide run=2 count=262144 ns=11806615 check=31640338
+op=int backend=zig-small corpus=wide run=3 count=262144 ns=11788543 check=31640338
+op=int backend=zig-small corpus=wide run=4 count=262144 ns=11746207 check=31640338
+op=int backend=zig-small corpus=wide run=5 count=262144 ns=11839513 check=31640338
+op=int backend=zig-small corpus=wide run=6 count=262144 ns=11689532 check=31640338
+op=int backend=zig-small corpus=wide run=7 count=262144 ns=11929509 check=31640338
+op=parse backend=zig-small corpus=short run=0 count=262144 ns=8653032 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=1 count=262144 ns=8699028 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=2 count=262144 ns=8845125 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=3 count=262144 ns=8460919 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=4 count=262144 ns=8741417 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=5 count=262144 ns=8483405 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=6 count=262144 ns=8674479 check=8631289274371700017
+op=parse backend=zig-small corpus=short run=7 count=262144 ns=8823470 check=8631289274371700017
+op=parse backend=zig-small corpus=wide run=0 count=262144 ns=16734066 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=1 count=262144 ns=16688518 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=2 count=262144 ns=17342738 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=3 count=262144 ns=17263867 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=4 count=262144 ns=17385678 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=5 count=262144 ns=17162053 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=6 count=262144 ns=18759072 check=15230084453952211908
+op=parse backend=zig-small corpus=wide run=7 count=262144 ns=17351750 check=15230084453952211908
+op=parse backend=zig-small corpus=hard run=0 count=32783 ns=5883162 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=1 count=32783 ns=5471672 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=2 count=32783 ns=5551581 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=3 count=32783 ns=6065153 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=4 count=32783 ns=5611295 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=5 count=32783 ns=5545580 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=6 count=32783 ns=5773189 check=13057385732571675690
+op=parse backend=zig-small corpus=hard run=7 count=32783 ns=5425902 check=13057385732571675690
+fixed backend=zig-small bits=4004000000000000 precision=0 out=3
+fixed backend=zig-small bits=c004000000000000 precision=0 out=-3
+fixed backend=zig-small bits=4005666666666666 precision=2 out=2.68
+fixed backend=zig-small bits=3ff0147ae147ae14 precision=2 out=1.01
+fixed backend=zig-small bits=3fc0000000000000 precision=2 out=0.13
+fixed backend=zig-small bits=8000000000000000 precision=2 out=-0.00
+fixed backend=python bits=4004000000000000 precision=0 out=2
+fixed backend=python bits=c004000000000000 precision=0 out=-2
+fixed backend=python bits=4005666666666666 precision=2 out=2.67
+fixed backend=python bits=3ff0147ae147ae14 precision=2 out=1.00
+fixed backend=python bits=3fc0000000000000 precision=2 out=0.12
+fixed backend=python bits=8000000000000000 precision=2 out=-0.00

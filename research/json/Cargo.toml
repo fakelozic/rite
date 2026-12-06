@@ -1,0 +1,13 @@
+[package]
+name = "rite-json-bench"
+version = "0.1.0"
+edition = "2024"
+
+[[bin]]
+name = "rite-json-bench"
+path = "bench.rs"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = { version = "=1.0.149", features = ["float_roundtrip"] }
+simd-json = "=0.15.1"

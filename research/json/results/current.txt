@@ -1,0 +1,38 @@
+current_rite_unstripped_elf_bytes=12715192
+There is no dynamic section in this file.
+case=api run=0 ns=256430457 peak_rss_kib=246056 rows=332190
+case=api run=1 ns=253698759 peak_rss_kib=246056 rows=332190
+case=api run=2 ns=250659603 peak_rss_kib=246056 rows=332190
+case=api run=3 ns=250673803 peak_rss_kib=246060 rows=332190
+case=api run=4 ns=249818543 peak_rss_kib=246052 rows=332190
+case=api run=5 ns=252432208 peak_rss_kib=245984 rows=332190
+case=small run=0 ns=30549343 peak_rss_kib=12508 rows=48148
+case=small run=1 ns=30681645 peak_rss_kib=12512 rows=48148
+case=small run=2 ns=30689247 peak_rss_kib=12508 rows=48148
+case=small run=3 ns=30823519 peak_rss_kib=12512 rows=48148
+case=small run=4 ns=30535835 peak_rss_kib=12508 rows=48148
+case=small run=5 ns=30575281 peak_rss_kib=12512 rows=48148
+case=log run=0 ns=88166014 peak_rss_kib=46756 rows=108407
+case=log run=1 ns=88417995 peak_rss_kib=46760 rows=108407
+case=log run=2 ns=88703235 peak_rss_kib=46756 rows=108407
+case=log run=3 ns=88082556 peak_rss_kib=46756 rows=108407
+case=log run=4 ns=88090408 peak_rss_kib=46756 rows=108407
+case=log run=5 ns=88494387 peak_rss_kib=46756 rows=108407
+case=numbers run=0 ns=77929382 peak_rss_kib=62708 rows=19890
+case=numbers run=1 ns=77460547 peak_rss_kib=62708 rows=19890
+case=numbers run=2 ns=77891526 peak_rss_kib=62708 rows=19890
+case=numbers run=3 ns=77553499 peak_rss_kib=62708 rows=19890
+case=numbers run=4 ns=77282471 peak_rss_kib=62728 rows=19890
+case=numbers run=5 ns=78148461 peak_rss_kib=62712 rows=19890
+case=escapes run=0 ns=57213255 peak_rss_kib=59768 rows=35006
+case=escapes run=1 ns=57373051 peak_rss_kib=59760 rows=35006
+case=escapes run=2 ns=56970647 peak_rss_kib=59724 rows=35006
+case=escapes run=3 ns=58333236 peak_rss_kib=59768 rows=35006
+case=escapes run=4 ns=56726438 peak_rss_kib=59764 rows=35006
+case=escapes run=5 ns=60157413 peak_rss_kib=59764 rows=35006
+fixture=duplicate-decoded-key status=1 matched='duplicate key'
+fixture=trailing-comma-in-skipped-field status=1 matched='JSON allows no comma'
+fixture=typed-mismatch status=1 matched='.items[0].id: expected Int'
+fixture=unpaired-surrogate status=1 matched='lone surrogate'
+fixture=too-deep status=1 matched='nested deeper than 512'
+fixture=float-overflow status=1 matched='.items[0].values[0]: number 1e400 is too big'

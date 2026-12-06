@@ -1,0 +1,30 @@
+use env, fs, json
+
+struct Row {
+    id: Int
+    name: Str
+    ok: Bool
+    values: List[Float]
+}
+
+struct Reply {
+    items: List[Row]
+}
+
+fn main()! {
+    let args = env.args()
+    let input = fs.read(args[0])?
+    if args[1] == "envelope" {
+        let reply: Reply = json.decode(input)?
+        print(reply.items.len())
+    } else {
+        var count = 0
+        for line in input.lines() {
+            let row: Row = json.decode(line)?
+            if row.name.len() > 0 {
+                count += 1
+            }
+        }
+        print(count)
+    }
+}
