@@ -499,6 +499,16 @@ value and leave the original alone.
 `exit(code)` ends the program at once with `code`, 0 to 255 (anything else stops the program as a
 bug). What was printed comes out first; nothing after the call runs.
 
+A bug (exit `2`) prints where it happened and the calls that led there; a long chain of calls
+shows its first and last 20 and folds repeated ones (`... N more calls ...`). Besides a bad index,
+a missing key, overflow and the like, these are bugs: recursion more than 2000 calls deep or deeper
+than the stack allows, and comparing or printing a value nested too deeply for the stack (a chain
+of millions of enum variants). Building and freeing such a value always works.
+
+Values are freed as soon as nothing uses them (reference counts; values never form cycles).
+Passing or copying a value shares it; changing a shared value copies it first, so a copy is never
+changed by changing the original. `s += t` and `s = s + t` on a string grow it in place.
+
 ## Coming next
 
 Built-in modules `json`, `csv`, `regex`; `Bytes`; raw and multi-line strings; `if`

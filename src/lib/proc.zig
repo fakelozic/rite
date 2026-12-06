@@ -13,6 +13,7 @@
 
 const std = @import("std");
 const V = @import("../value.zig");
+const box = @import("../rc.zig");
 const I = @import("../interp.zig");
 const stdlib = @import("../stdlib.zig");
 const cx = @import("ctx.zig");
@@ -32,16 +33,16 @@ const stderr_lines = 20;
 pub fn run(c: *Ctx) RunError!Value {
     switch (c.id) {
         .proc_cmd => return newCmd(c, c.args[0].list.items),
-        .cmd_dir => return with(c, .dir, .{ .str = c.str(1) }),
+        .cmd_dir => return with(c, .dir, box.retain(c.args[1])),
         .cmd_timeout_ms => {
             const ms = c.args[1].int;
             if (ms < 0) return c.panic("a timeout can't be negative (0 means none)", .{});
             return with(c, .timeout_ms, .{ .int = ms });
         },
-        .cmd_input => return with(c, .input, .{ .str = c.str(1) }),
+        .cmd_input => return with(c, .input, box.retain(c.args[1])),
         .cmd_env => return withEnv(c, c.str(1), c.str(2)),
-        .proc_run, .cmd_run => return .{ .str = try runOk(c, try finish(c, try cmdOf(c))) },
-        .proc_run_line, .cmd_run_line => return .{ .str = try oneLine(c, try runOk(c, try finish(c, try cmdOf(c)))) },
+        .proc_run, .cmd_run => return c.text(try runOk(c, try finish(c, try cmdOf(c)))),
+        .proc_run_line, .cmd_run_line => return c.text(try oneLine(c, try runOk(c, try finish(c, try cmdOf(c))))),
         .proc_exec, .cmd_exec => return result(c, try finish(c, try cmdOf(c))),
         else => unreachable,
     }
@@ -52,26 +53,31 @@ fn field(comptime f: CmdField) usize {
 }
 
 fn newCmd(c: *Ctx, argv: []const Value) RunError!Value {
-    const it = c.it;
-    const fields = try it.heap.alloc(Value, @typeInfo(CmdField).@"enum".field_names.len);
-    // a copy: changing the list afterwards doesn't change the command
-    const list = try V.newList(it.heap);
-    try list.list.appendSlice(it.heap, argv);
-    fields[field(.argv)] = list;
-    fields[field(.dir)] = .none;
-    fields[field(.timeout_ms)] = .{ .int = 0 };
-    fields[field(.input)] = .none;
-    fields[field(.env)] = try V.newList(it.heap);
-    const obj = try it.heap.create(V.Obj);
-    obj.* = .{ .ty = it.prog.lib.proc_cmd_struct, .fields = fields };
-    return .{ .struct_ = obj };
+    const heap = c.it.heap;
+    const obj = try box.newObj(heap, c.it.prog.lib.proc_cmd_struct, @typeInfo(CmdField).@"enum".field_names.len);
+    const out: Value = .{ .struct_ = obj };
+    errdefer box.release(heap, out);
+    // a list of its own: the program's list may change later; its items are shared (counted)
+    const list = try box.newListCap(heap, argv.len);
+    for (argv) |x| list.list.appendAssumeCapacity(box.retain(x));
+    obj.fields[field(.argv)] = list;
+    obj.fields[field(.dir)] = .none;
+    obj.fields[field(.timeout_ms)] = .{ .int = 0 };
+    obj.fields[field(.input)] = .none;
+    obj.fields[field(.env)] = try box.newList(heap);
+    return out;
 }
 
-/// A copy of the receiver with field `f` set to `v`.
+/// A copy of the receiver with field `f` set to `v` (taken over).
 fn with(c: *Ctx, comptime f: CmdField, v: Value) RunError!Value {
+    const heap = c.it.heap;
     const old = c.args[0].struct_;
-    const obj = try c.it.heap.create(V.Obj);
-    obj.* = .{ .ty = old.ty, .fields = try c.it.heap.dupe(Value, old.fields) };
+    const obj = box.newObj(heap, old.ty, old.fields.len) catch |err| {
+        box.release(heap, v);
+        return err;
+    };
+    for (old.fields, obj.fields) |x, *d| d.* = box.retain(x);
+    box.release(heap, obj.fields[field(f)]);
     obj.fields[field(f)] = v;
     return .{ .struct_ = obj };
 }
@@ -81,9 +87,11 @@ fn withEnv(c: *Ctx, name: []const u8, value: []const u8) RunError!Value {
     if (std.mem.indexOfAny(u8, name, "=\x00") != null) return c.panic("an environment variable's name can't contain `=` or a NUL byte (\\0)", .{});
     if (std.mem.indexOfScalar(u8, value, 0) != null) return c.panic("an environment variable's value can't contain a NUL byte (\\0)", .{});
     const heap = c.it.heap;
-    const list = try V.newList(heap);
-    try list.list.appendSlice(heap, c.args[0].struct_.fields[field(.env)].list.items);
-    try list.list.append(heap, .{ .str = try std.fmt.allocPrint(heap, "{s}={s}", .{ name, value }) });
+    const old = c.args[0].struct_.fields[field(.env)].list.items;
+    const list = try box.newListCap(heap, old.len + 1);
+    errdefer box.release(heap, list);
+    for (old) |x| list.list.appendAssumeCapacity(box.retain(x));
+    list.list.appendAssumeCapacity(try c.text(try std.fmt.allocPrint(c.it.tmp, "{s}={s}", .{ name, value })));
     return with(c, .env, list);
 }
 
@@ -105,7 +113,7 @@ const Finished = struct { code: i64, signal: i64, out: []const u8, err: []const 
 
 fn finish(c: *Ctx, cmd: start.Cmd) RunError!Finished {
     const spec = try start.prepare(c, cmd);
-    const outcome = try spawn.run(c.it.heap, spec);
+    const outcome = try spawn.run(c.it.tmp, spec);
     const d = switch (outcome) {
         .no_start => |why| return start.explain(c, cmd, spec, why),
         .done => |d| d,
@@ -113,13 +121,13 @@ fn finish(c: *Ctx, cmd: start.Cmd) RunError!Finished {
     if (d.too_much) |s| return c.fail(.io, "it printed more than 16 MiB to std{s}, so it was stopped; have it write to a file and read that instead", .{@tagName(s)});
     if (d.timed_out) return c.fail(.timeout, "it didn't finish within {d} ms, so it was stopped (SIGTERM to it and everything it started, SIGKILL 2 s later)", .{cmd.timeout_ms});
     if (cx.firstBadUtf8(d.out)) |at| return c.fail(.invalid, "what it printed to stdout isn't UTF-8 text (bad byte at offset {d})", .{at});
-    return .{ .code = d.code, .signal = d.signal, .out = d.out, .err = try cx.toValidUtf8(c.it.heap, d.err) };
+    return .{ .code = d.code, .signal = d.signal, .out = d.out, .err = try cx.toValidUtf8(c.it.tmp, d.err) };
 }
 
 /// stdout, if the program ended with code 0.
 fn runOk(c: *Ctx, f: Finished) RunError![]const u8 {
     if (f.code == 0 and f.signal == 0) return f.out;
-    const a = c.it.a;
+    const a = c.it.tmp;
     var aw: std.Io.Writer.Allocating = .init(a);
     const w = &aw.writer;
     if (f.signal != 0) {
@@ -156,13 +164,13 @@ fn oneLine(c: *Ctx, out: []const u8) RunError![]const u8 {
 }
 
 fn result(c: *Ctx, f: Finished) RunError!Value {
-    const it = c.it;
-    const fields = try it.heap.alloc(Value, @typeInfo(ResultField).@"enum".field_names.len);
-    fields[@backingInt(ResultField.code)] = .{ .int = f.code };
-    fields[@backingInt(ResultField.signal)] = .{ .int = f.signal };
-    fields[@backingInt(ResultField.out)] = .{ .str = f.out };
-    fields[@backingInt(ResultField.err)] = .{ .str = f.err };
-    const obj = try it.heap.create(V.Obj);
-    obj.* = .{ .ty = it.prog.lib.proc_result_struct, .fields = fields };
-    return .{ .struct_ = obj };
+    const heap = c.it.heap;
+    const obj = try box.newObj(heap, c.it.prog.lib.proc_result_struct, @typeInfo(ResultField).@"enum".field_names.len);
+    const out: Value = .{ .struct_ = obj };
+    errdefer box.release(heap, out);
+    obj.fields[@backingInt(ResultField.code)] = .{ .int = f.code };
+    obj.fields[@backingInt(ResultField.signal)] = .{ .int = f.signal };
+    obj.fields[@backingInt(ResultField.out)] = try c.text(f.out);
+    obj.fields[@backingInt(ResultField.err)] = try c.text(f.err);
+    return out;
 }

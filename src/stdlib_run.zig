@@ -16,7 +16,12 @@ pub const toValidUtf8 = lib.toValidUtf8;
 pub const firstBadUtf8 = lib.firstBadUtf8;
 
 /// Run library function `id` on already evaluated arguments, called at `e`.
+/// The arguments stay the caller's; what it gives back is new (owned). Its scratch memory
+/// (`it.tmp`) is emptied when it returns.
 pub fn call(it: *I.Interp, e: *ast.Expr, id: stdlib.Id, args: []const V.Value) I.EvalError!V.Value {
+    defer if (it.tmp_arena) |ar| {
+        _ = ar.reset(.{ .retain_with_limit = 1 << 20 });
+    };
     var c: lib.Ctx = .{ .it = it, .e = e, .id = id, .args = args };
     // a path with a NUL byte can't reach the system: a function that can fail says so (the
     // others only work on the text)

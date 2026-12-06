@@ -190,7 +190,7 @@ fn example(g: *Gen, w: *std.Io.Writer, src: []const u8, wrong: bool) !void {
     const prog = checked.?;
     var out: std.Io.Writer.Allocating = .init(g.a);
     // `eprint` shows in the same output; `env.args()` is empty and there are no variables
-    var it: rite.interp.Interp = .{ .a = g.a, .heap = g.a, .prog = &prog, .out = &out.writer };
+    var it: rite.interp.Interp = .{ .a = g.a, .heap = g.a, .tmp = g.a, .prog = &prog, .out = &out.writer };
     var result: rite.interp.Error!void = {};
     const th = try std.Thread.spawn(.{ .stack_size = 256 << 20 }, runInterp, .{ &it, &result });
     th.join();

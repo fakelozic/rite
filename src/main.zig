@@ -15,6 +15,7 @@ const loader = @import("loader.zig");
 const check = @import("check.zig");
 const diag = @import("diag.zig");
 const interp = @import("interp.zig");
+const rc = @import("rc.zig");
 const V = @import("value.zig");
 const docs = @import("docs.zig");
 
@@ -133,9 +134,12 @@ fn run(init: std.process.Init) !u8 {
     if (std.mem.eql(u8, cmd, "check")) return 0;
 
     const prog = checked.?;
+    var tmp_arena = std.heap.ArenaAllocator.init(std.heap.smp_allocator);
     var it: interp.Interp = .{
         .a = arena,
         .heap = std.heap.smp_allocator,
+        .tmp = tmp_arena.allocator(),
+        .tmp_arena = &tmp_arena,
         .prog = &prog,
         .out = out,
         .err_out = errw,
@@ -147,9 +151,21 @@ fn run(init: std.process.Init) !u8 {
     var result: interp.Error!void = {};
     // Under a memory limit (`ulimit -v`) a smaller one is used; the depth limit still fits in it.
     const th = for ([_]usize{ 1 << 30, 256 << 20, 64 << 20 }) |size| {
-        break std.Thread.spawn(.{ .stack_size = size }, runInterp, .{ &it, &result }) catch continue;
+        break std.Thread.spawn(.{ .stack_size = size }, runInterp, .{ &it, &result, size }) catch continue;
     } else return error.OutOfMemory;
     th.join();
+    // RITE_LEAKCHECK=1 (for tests): after a normal end or an error that reached `main`, every
+    // value must have been freed once the constants are
+    if (init.environ_map.get("RITE_LEAKCHECK") != null) {
+        if (result) |_| {
+            it.releaseAll();
+            if (rc.live != 0) {
+                out.flush() catch {};
+                try errw.print("rite: leak check: {d} values were never freed\n", .{rc.live});
+                return 70;
+            }
+        } else |_| {}
+    }
     result catch |e| {
         out.flush() catch {};
         switch (e) {
@@ -187,7 +203,10 @@ fn foldedLen(trace: []const interp.Frame) usize {
     return n;
 }
 
-fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
+fn runInterp(it: *interp.Interp, result: *interp.Error!void, stack_size: usize) void {
+    // deep walks (calls, comparing or printing a deeply nested value) stop with a panic this
+    // far above the end of the stack; what runs between two checks fits in the margin
+    rc.stack_floor = @frameAddress() - stack_size + @max(stack_size / 8, 4 << 20);
     result.* = it.run();
 }
 

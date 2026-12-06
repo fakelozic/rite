@@ -37,7 +37,7 @@ const ZList = [:null]?[*:0]const u8;
 
 /// The `Spec` for `cmd`, or a failure (kind `invalid`, `not_found`, `permission`, `not_dir`).
 pub fn prepare(c: *Ctx, cmd: Cmd) RunError!spawn.Spec {
-    const a = c.it.a;
+    const a = c.it.tmp;
     if (cmd.argv.len == 0) return c.fail(.invalid, "the command is empty; the list starts with the program, e.g. `[\"ls\", \"-l\"]`", .{});
     const argv = try a.allocSentinel(?[*:0]const u8, cmd.argv.len, null);
     for (cmd.argv, argv, 0..) |v, *z, i| {
@@ -79,7 +79,7 @@ fn checkDir(c: *Ctx, d: []const u8) RunError![]const u8 {
     var buf: [4096]u8 = undefined;
     const g = linux.getcwd(&buf, buf.len);
     if (linux.errno(g) != .SUCCESS) return d;
-    return cx.join(c.it.a, std.mem.sliceTo(&buf, 0), d);
+    return cx.join(c.it.tmp, std.mem.sliceTo(&buf, 0), d);
 }
 
 /// The value of variable `name` the program will see.
@@ -100,7 +100,7 @@ fn nameOf(kv: []const u8) []const u8 {
 }
 
 fn environment(c: *Ctx, cmd: Cmd, dir_abs: ?[]const u8) RunError!ZList {
-    const a = c.it.a;
+    const a = c.it.tmp;
     // the last `.env` for each name wins: name -> its index in `cmd.env`
     var last: std.StringHashMapUnmanaged(usize) = .empty;
     for (cmd.env, 0..) |v, i| try last.put(a, nameOf(v.str), i);
@@ -126,7 +126,7 @@ fn environment(c: *Ctx, cmd: Cmd, dir_abs: ?[]const u8) RunError!ZList {
 }
 
 fn findProgram(c: *Ctx, name: []const u8, path_var: []const u8, dir_abs: ?[]const u8) RunError![*:0]const u8 {
-    const a = c.it.a;
+    const a = c.it.tmp;
     if (std.mem.indexOfScalar(u8, name, '/') != null) {
         if (name[0] == '/' or dir_abs == null) return (try c.z(name)).ptr;
         return (try c.z(try cx.join(a, dir_abs.?, name))).ptr;
@@ -187,5 +187,5 @@ fn interpreter(c: *Ctx, path: [*:0]const u8) ?[]const u8 {
     const line = std.mem.sliceTo(buf[2..n], '\n');
     var words = std.mem.tokenizeAny(u8, line, " \t\r");
     const first = words.next() orelse return null;
-    return c.it.a.dupe(u8, first) catch null;
+    return c.it.tmp.dupe(u8, first) catch null;
 }

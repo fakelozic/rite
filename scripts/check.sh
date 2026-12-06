@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run everything: unit tests, every tests/cases/*.rite, every program of several files
 # (tests/modules/NAME/main.rite, with the files it uses next to it), every example in docs/
-# (doc_examples.sh), what `proc` programs can't check themselves (proc_test.sh), the docs server
+# (doc_examples.sh), what `proc` programs can't check themselves (proc_test.sh), time and memory
+# budgets that catch quadratic copying or leaks (stress_test.sh), the docs server
 # (serve_test.sh) and the docs UI in a headless browser (ui_test.sh).
 #   - stdout must equal NAME.out (main.out for a module test) when it exists
 #   - exit code must equal `# expect-exit: N` (default 0)
@@ -14,6 +15,8 @@
 #   - `# env: NAME=VALUE` lines set environment variables for the run (e.g. a fake HOME)
 set -u
 cd "$(dirname "$0")/.."
+# every program that ends normally (or with an error reaching main) must free all its values
+export RITE_LEAKCHECK=1
 zig build test || { echo "unit tests FAILED"; exit 1; }
 zig build -Doptimize=ReleaseSafe || exit 1
 rite=./zig-out/bin/rite
@@ -69,5 +72,6 @@ echo "cases: $pass passed, $fail failed"
 ((fail == 0)) || exit 1
 ./scripts/doc_examples.sh || exit 1
 ./scripts/proc_test.sh || exit 1
+./scripts/stress_test.sh || exit 1
 ./scripts/serve_test.sh || exit 1
 ./scripts/ui_test.sh

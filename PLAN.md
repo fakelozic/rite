@@ -66,12 +66,12 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 
 ## 4. Status
 
-Built (about 10,800 lines of Zig, 2026-12-06): lexer, parser with recovery (E000-E035), interned
+Built (about 12,000 lines of Zig, 2026-12-06): lexer, parser with recovery (E000-E035), interned
 types, diagnostics (text + JSON), checker (E101-E305), reference interpreter, modules (`use
 "./x.rite"`), CLI (`run`, `check`, `spec`, `--docs`, `--json`), built-in modules `fs`, `env`, `hash`,
 `proc`, `time` (Linux syscalls, no libc), embedded docs with a page per error code, VS Code
-extension (grammar, snippets). Gate: unit tests, 41 case programs, module programs, 231 doc
-examples, process tests, docs server and UI, crash fuzzer. Pushed to `main` up to the review
+extension (grammar, snippets). Gate: unit tests, 61 case programs, module programs, 231 doc
+examples, process tests, stress tests, docs server and UI, crash fuzzers. Pushed to `main` up to the review
 fixes (0d57281); A2, modules, L1, L1b and L2 are local until checkpoint 2's code review.
 Code layout (user: "not bloating one file"): one job per file, none over ~650 lines. The checker
 is `check.zig` (shared state, entry points) plus one file per pass (`check_decl`, `check_stmt`,
@@ -80,6 +80,10 @@ is `check.zig` (shared state, entry points) plus one file per pass (`check_decl`
 `src/lib/` (one file per module plus `ctx`, `spawn`, `proc_start`, `civil`, `zone`) and
 `src/stdlib.zig` holds its signatures. A pass calls the others as `c.name(...)` through aliases
 in the struct (`pub const checkExpr = @import("check_expr.zig").checkExpr;`).
+Memory (2026-12-06): refcount + copy-on-write is built in the reference interpreter (`rc.zig`;
+the interpreter split into `interp`, `interp_stmt`, `interp_expr`, `interp_place`). The gate runs
+with `RITE_LEAKCHECK=1` (any value never freed fails the run) and `stress_test.sh` (time and
+peak-memory budgets).
 
 ## 5. Architecture
 
@@ -367,6 +371,19 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   `bun run` does. Not done: Bun's opt-in `--no-orphans` (a child subreaper that kills `setsid`
   escapees); a rite script may start a background server on purpose, so leftovers aren't killed
   when the child exits normally. A child that calls `setsid` escapes a timeout's group kill.
+- **2026-12-06 stress test (user: "stress test the code already written")**. Clean: `time.local`
+  vs Python zoneinfo (598 zones x 307 moments, 0 mismatches), 3000 random TZ rules, 20k
+  `parse_iso` inputs, 300+ garbage files, 57k mutants through `check` and 40k through `run`
+  (0 crashes). Fixed: no freeing at all (a 300k-step `s += "x"` ran out of memory; passing a list
+  to a function copied it; 6000 `proc` runs held 1.25 GB) -> refcount + copy-on-write (same
+  programs: 2.5 MB, 5 MB, 4 MB; 7x faster spawns); a 3M-deep value or recursion on a small stack
+  crashed -> clean panic; a 100k-call trace printed every call -> capped at 20+20; a FIFO as the
+  entry file or `fs.read` target hung; invalid UTF-8 and bare `\r` in source got a confusing
+  error; a 1 MB line or message flooded the terminal (now cut, with the size); the docs server let
+  idle connections pile up (now 64 max, 30 s idle); out of memory printed a Zig trace (now
+  `rite: out of memory`, exit 2). Known, not fixed: E033 on a flat chain of >256 `+`; `fs.list`
+  fails on a non-UTF-8 name (by design); `fs.read` briefly needs 2x the file; a self-`use` gives
+  E303 twice; a `use` symlink loop reads as a missing file.
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

@@ -665,7 +665,7 @@ test "modules: one file reached by three paths loads once; its constants are com
     };
     try t.expectEqual(@as(usize, 1), user_structs);
     var out: std.Io.Writer.Allocating = .init(arena);
-    var it: interp.Interp = .{ .a = arena, .heap = arena, .prog = &prog, .out = &out.writer };
+    var it: interp.Interp = .{ .a = arena, .heap = arena, .tmp = arena, .prog = &prog, .out = &out.writer };
     try it.run();
     try t.expectEqualStrings("10\n10\n", out.written());
 }

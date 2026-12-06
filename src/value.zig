@@ -1,9 +1,10 @@
-//! Runtime values for the reference interpreter. Values are values: storing one from a place
-//! (variable, field, index) makes a deep copy, so nothing is ever shared by accident.
-//! Strings and enum values are never changed in place, so they are shared freely.
+//! Runtime values for the reference interpreter. Values are values: a copy never changes when
+//! the original does. Copies share their boxes, counted, and a box is copied before it is
+//! changed while shared: see rc.zig.
 
 const std = @import("std");
 const T = @import("types.zig");
+const rc = @import("rc.zig");
 const Allocator = std.mem.Allocator;
 
 pub const Key = union(enum) { int: i64, str: []const u8, bool_: bool };
@@ -74,44 +75,11 @@ pub const Value = union(enum) {
     }
 };
 
-pub fn newList(heap: Allocator) !Value {
-    const l = try heap.create(ListData);
-    l.* = .empty;
-    return .{ .list = l };
-}
+/// A value nested so deeply that comparing or printing it would run out of stack.
+pub const TooDeep = error{TooDeep};
 
-pub fn newMap(heap: Allocator) !Value {
-    const m = try heap.create(MapData);
-    m.* = .empty;
-    return .{ .map = m };
-}
-
-/// A copy that shares nothing changeable with the original.
-pub fn deepCopy(heap: Allocator, v: Value) Allocator.Error!Value {
-    switch (v) {
-        .list => |l| {
-            const out = try newList(heap);
-            try out.list.ensureTotalCapacityPrecise(heap, l.items.len);
-            for (l.items) |item| out.list.appendAssumeCapacity(try deepCopy(heap, item));
-            return out;
-        },
-        .map => |m| {
-            const out = try newMap(heap);
-            try out.map.ensureTotalCapacity(heap, m.count());
-            for (m.keys(), m.values()) |k, val| out.map.putAssumeCapacity(k, try deepCopy(heap, val));
-            return out;
-        },
-        .struct_ => |o| {
-            const obj = try heap.create(Obj);
-            obj.* = .{ .ty = o.ty, .fields = try heap.alloc(Value, o.fields.len) };
-            for (o.fields, obj.fields) |f, *dst| dst.* = try deepCopy(heap, f);
-            return .{ .struct_ = obj };
-        },
-        else => return v,
-    }
-}
-
-pub fn eql(a: Value, b: Value) bool {
+pub fn eql(a: Value, b: Value) TooDeep!bool {
+    if (rc.stackLow()) return error.TooDeep;
     switch (a) {
         .unit => return b == .unit,
         .none => return b == .none,
@@ -122,7 +90,7 @@ pub fn eql(a: Value, b: Value) bool {
         .err => |x| return b == .err and x.kind == b.err.kind and std.mem.eql(u8, x.message, b.err.message),
         .list => |x| {
             if (b != .list or b.list.items.len != x.items.len) return false;
-            for (x.items, b.list.items) |p, q| if (!eql(p, q)) return false;
+            for (x.items, b.list.items) |p, q| if (!try eql(p, q)) return false;
             return true;
         },
         .map => |x| {
@@ -130,18 +98,18 @@ pub fn eql(a: Value, b: Value) bool {
             if (b != .map or b.map.count() != x.count()) return false;
             for (x.keys(), x.values()) |k, v| {
                 const other = b.map.get(k) orelse return false;
-                if (!eql(v, other)) return false;
+                if (!try eql(v, other)) return false;
             }
             return true;
         },
         .struct_ => |x| {
             if (b != .struct_ or b.struct_.ty != x.ty) return false;
-            for (x.fields, b.struct_.fields) |p, q| if (!eql(p, q)) return false;
+            for (x.fields, b.struct_.fields) |p, q| if (!try eql(p, q)) return false;
             return true;
         },
         .enum_ => |x| {
             if (b != .enum_ or b.enum_.ty != x.ty or b.enum_.tag != x.tag) return false;
-            for (x.fields, b.enum_.fields) |p, q| if (!eql(p, q)) return false;
+            for (x.fields, b.enum_.fields) |p, q| if (!try eql(p, q)) return false;
             return true;
         },
     }
@@ -188,7 +156,15 @@ pub fn writeQuoted(w: *std.Io.Writer, s: []const u8) !void {
 
 /// Write a value the way `print` shows it. At the top level a Str is written as is; inside a
 /// container it is quoted, so `["a b"]` and `["a", "b"]` never look alike.
+/// Set when `write` stopped because the value is nested too deeply (it then fails with
+/// `error.WriteFailed`).
+pub var too_deep = false;
+
 pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) std.Io.Writer.Error!void {
+    if (rc.stackLow()) {
+        too_deep = true;
+        return error.WriteFailed;
+    }
     switch (v) {
         .unit => try w.writeAll("nothing"),
         .none => try w.writeAll("none"),

@@ -22,12 +22,12 @@ pub fn run(c: *Ctx) RunError!Value {
             const ts = clock();
             return .{ .int = @as(i64, ts.sec) * 1000 + @divTrunc(@as(i64, ts.nsec), 1_000_000) };
         },
-        .time_iso => return .{ .str = try text(c, civil.split(try inRange(c, c.args[0].int, 0)), 'T', true) },
+        .time_iso => return c.text(try text(c, civil.split(try inRange(c, c.args[0].int, 0)), 'T', true)),
         .time_local => {
             const t = c.args[0].int;
             if (it.zone == null) it.zone = zone.load(it.a, if (it.environ) |m| m.get("TZ") else null);
             const off = it.zone.?.offsetAt(t);
-            return .{ .str = try text(c, civil.split(try inRange(c, t, off)), ' ', false) };
+            return c.text(try text(c, civil.split(try inRange(c, t, off)), ' ', false));
         },
         .time_sleep => {
             const ms = c.args[0].int;
@@ -62,7 +62,7 @@ fn inRange(c: *Ctx, t: i64, off: i32) RunError!i64 {
 }
 
 fn text(c: *Ctx, f: civil.Fields, sep: u8, zulu: bool) RunError![]const u8 {
-    var aw: std.Io.Writer.Allocating = .init(c.it.a);
+    var aw: std.Io.Writer.Allocating = .init(c.it.tmp);
     civil.write(&aw.writer, f, sep, zulu) catch return error.OutOfMemory;
     return aw.written();
 }

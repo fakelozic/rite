@@ -12,6 +12,7 @@
 const std = @import("std");
 const linux = std.os.linux;
 const V = @import("../value.zig");
+const box = @import("../rc.zig");
 const I = @import("../interp.zig");
 const stdlib = @import("../stdlib.zig");
 const builtins = @import("../builtins.zig");
@@ -53,7 +54,7 @@ fn readText(c: *Ctx, path: []const u8, lossy: bool) RunError![]const u8 {
     const fd = try openRead(c, path);
     defer _ = linux.close(fd);
     const data = try readFd(c, fd);
-    if (lossy) return toValidUtf8(c.it.heap, data);
+    if (lossy) return toValidUtf8(c.it.tmp, data);
     if (firstBadUtf8(data)) |at| {
         return c.fail(.invalid, "the file isn't valid UTF-8 text (bad byte at offset {d}); `fs.read_lossy` reads it anyway", .{at});
     }
@@ -80,27 +81,26 @@ fn linkTarget(c: *Ctx, dirfd: linux.fd_t, name: [*:0]const u8, st: *const linux.
     var buf: [4096]u8 = undefined;
     const rc = linux.readlinkat(dirfd, name, &buf, buf.len);
     if (linux.errno(rc) != .SUCCESS) return null;
-    return try toValidUtf8(c.it.a, try c.it.a.dupe(u8, buf[0..rc]));
+    return try toValidUtf8(c.it.tmp, try c.it.tmp.dupe(u8, buf[0..rc]));
 }
 
 fn infoValue(c: *Ctx, path: []const u8, name: []const u8, st: *const linux.Statx, target: ?[]const u8) Allocator.Error!Value {
     const it = c.it;
     const lib = it.prog.lib;
-    const kv = try it.a.create(V.EnumVal);
-    kv.* = .{ .ty = lib.fs_kind_enum, .tag = @backingInt(fsKind(st.mode)), .fields = &.{} };
-    const fields = try it.heap.alloc(Value, @typeInfo(stdlib.InfoField).@"enum".field_names.len);
-    fields[@backingInt(stdlib.InfoField.path)] = .{ .str = path };
-    fields[@backingInt(stdlib.InfoField.name)] = .{ .str = name };
-    fields[@backingInt(stdlib.InfoField.kind)] = .{ .enum_ = kv };
+    const obj = try box.newObj(it.heap, lib.fs_info_struct, @typeInfo(stdlib.InfoField).@"enum".field_names.len);
+    const out: Value = .{ .struct_ = obj };
+    errdefer box.release(it.heap, out);
+    const fields = obj.fields;
+    fields[@backingInt(stdlib.InfoField.path)] = try c.text(path);
+    fields[@backingInt(stdlib.InfoField.name)] = try c.text(name);
+    fields[@backingInt(stdlib.InfoField.kind)] = try box.newEnum(it.heap, lib.fs_kind_enum, @backingInt(fsKind(st.mode)), &.{});
     fields[@backingInt(stdlib.InfoField.size)] = .{ .int = @intCast(@min(st.size, std.math.maxInt(i64))) };
     fields[@backingInt(stdlib.InfoField.mtime)] = .{ .int = st.mtime.sec };
     fields[@backingInt(stdlib.InfoField.mode)] = .{ .int = st.mode & 0o7777 };
     fields[@backingInt(stdlib.InfoField.inode)] = .{ .int = @bitCast(st.ino) };
     fields[@backingInt(stdlib.InfoField.links)] = .{ .int = st.nlink };
-    fields[@backingInt(stdlib.InfoField.target)] = if (target) |t| .{ .str = t } else .none;
-    const obj = try it.heap.create(V.Obj);
-    obj.* = .{ .ty = lib.fs_info_struct, .fields = fields };
-    return .{ .struct_ = obj };
+    fields[@backingInt(stdlib.InfoField.target)] = if (target) |t| try c.text(t) else .none;
+    return out;
 }
 
 /// `dir` and `name` joined; entries of "." are just their names.
@@ -142,7 +142,7 @@ fn dirNames(c: *Ctx, fd: linux.fd_t) SysError![][:0]const u8 {
             off += d.reclen;
             const name = std.mem.span(name_z);
             if (std.mem.eql(u8, name, ".") or std.mem.eql(u8, name, "..")) continue;
-            try names.append(c.it.heap, try c.it.a.dupeSentinel(u8, name, 0));
+            try names.append(c.it.tmp, try c.it.tmp.dupeSentinel(u8, name, 0));
         }
     }
     return names.items;
@@ -162,11 +162,11 @@ fn readDir(c: *Ctx, fd: linux.fd_t, dir: []const u8) RunError![]Entry {
             .SUCCESS => {},
             .NOENT => continue, // removed since the folder was read
             else => |en| {
-                c.at = try childPath(it.a, dir, nm);
+                c.at = try childPath(it.tmp, dir, nm);
                 return c.failErrno(en);
             },
         }
-        try entries.append(it.heap, .{ .name = nm, .path = try childPath(it.a, dir, nm), .st = st, .target = try linkTarget(c, fd, nm, &st) });
+        try entries.append(it.tmp, .{ .name = nm, .path = try childPath(it.tmp, dir, nm), .st = st, .target = try linkTarget(c, fd, nm, &st) });
     }
     std.mem.sort(Entry, entries.items, {}, entryLess);
     return entries.items;
@@ -244,7 +244,7 @@ fn resolveLinks(c: *Ctx, path: []const u8) Allocator.Error![]const u8 {
         const rc = linux.readlinkat(AT_FDCWD, try c.z(cur), &buf, buf.len);
         if (linux.errno(rc) != .SUCCESS or rc == 0) return cur;
         const target = buf[0..rc];
-        cur = if (target[0] == '/') try c.it.a.dupe(u8, target) else try join(c.it.a, dirOf(cur), target);
+        cur = if (target[0] == '/') try c.it.tmp.dupe(u8, target) else try join(c.it.tmp, dirOf(cur), target);
     }
     return cur;
 }
@@ -257,7 +257,7 @@ const Atomic = struct { tmp: [:0]const u8, target: [:0]const u8, fd: linux.fd_t 
 /// Start writing `path` (after symlinks). The new file gets `mode`, or else the permission bits
 /// of the file it replaces, or else the usual ones for a new file.
 fn atomicBegin(c: *Ctx, path: []const u8, mode: ?u32) SysError!Atomic {
-    const a = c.it.a;
+    const a = c.it.tmp;
     const target = try resolveLinks(c, path);
     const zt = try c.z(target);
     var keep = mode;
@@ -336,7 +336,7 @@ fn atomicCommit(c: *Ctx, at: Atomic) SysError!void {
 }
 
 fn intoFolderWhy(c: *Ctx) Allocator.Error![]const u8 {
-    return c.it.a.print("it is a folder; fs.{s} doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))`", .{stdlib.fns[@backingInt(c.id)].name});
+    return c.it.tmp.print("it is a folder; fs.{s} doesn't put things into a folder: give the full new path, e.g. `fs.join(to, fs.base(from))`", .{stdlib.fns[@backingInt(c.id)].name});
 }
 
 fn sameFile(a: *const linux.Statx, b: *const linux.Statx) bool {
@@ -421,7 +421,7 @@ fn emptyDir(c: *Ctx, fd: linux.fd_t, dir: []const u8) RunError!void {
     for (names) |nm| {
         var en = linux.errno(linux.unlinkat(fd, nm, 0));
         if (en == .ISDIR) {
-            const path = try childPath(c.it.a, dir, nm);
+            const path = try childPath(c.it.tmp, dir, nm);
             const rc = linux.openat(fd, nm, .{ .ACCMODE = .RDONLY, .DIRECTORY = true, .CLOEXEC = true, .NOFOLLOW = true }, 0);
             switch (linux.errno(rc)) {
                 .SUCCESS => {
@@ -438,7 +438,7 @@ fn emptyDir(c: *Ctx, fd: linux.fd_t, dir: []const u8) RunError!void {
         switch (en) {
             .SUCCESS, .NOENT => {},
             else => {
-                c.at = try childPath(c.it.a, dir, nm);
+                c.at = try childPath(c.it.tmp, dir, nm);
                 return c.failErrno(en);
             },
         }
@@ -496,11 +496,11 @@ fn removeTree(c: *Ctx, path: []const u8) RunError!void {
 /// Run `fs` function `c.id`.
 pub fn run(c: *Ctx) RunError!Value {
     const it = c.it;
-    const a = it.a;
+    const a = it.tmp;
     switch (c.id) {
-        .fs_read => return .{ .str = try readText(c, c.str(0), false) },
+        .fs_read => return c.text(try readText(c, c.str(0), false)),
         .fs_lines => return builtins.splitLines(it.heap, try readText(c, c.str(0), false)),
-        .fs_read_lossy => return .{ .str = try readText(c, c.str(0), true) },
+        .fs_read_lossy => return c.text(try readText(c, c.str(0), true)),
         .fs_lines_lossy => return builtins.splitLines(it.heap, try readText(c, c.str(0), true)),
         .fs_write => {
             const at = try atomicBegin(c, c.str(0), null);
@@ -543,15 +543,17 @@ pub fn run(c: *Ctx) RunError!Value {
             const fd = openDir(c, AT_FDCWD, try c.z(p), true) catch |err| return notAFolder(c, err);
             defer _ = linux.close(fd);
             const entries = try readDir(c, fd, p);
-            const out = try V.newList(it.heap);
-            for (entries) |en| try out.list.append(it.heap, try infoValue(c, en.path, en.name, &en.st, en.target));
+            const out = try box.newListCap(it.heap, entries.len);
+            errdefer box.release(it.heap, out);
+            for (entries) |en| out.list.appendAssumeCapacity(try infoValue(c, en.path, en.name, &en.st, en.target));
             return out;
         },
         .fs_walk => {
             const p = c.str(0);
             const fd = openDir(c, AT_FDCWD, try c.z(p), true) catch |err| return notAFolder(c, err);
             defer _ = linux.close(fd);
-            const out = try V.newList(it.heap);
+            const out = try box.newList(it.heap);
+            errdefer box.release(it.heap, out);
             try walkInto(c, fd, p, 0, out.list);
             return out;
         },
@@ -616,14 +618,14 @@ pub fn run(c: *Ctx) RunError!Value {
             if (b.len > 0 and b[0] == '/') {
                 return c.panic("the second part is an absolute path, so it can't go under the first; check with `b.starts_with(\"/\")` first, or use it alone", .{});
             }
-            return .{ .str = try join(a, c.str(0), b) };
+            return c.text(try join(a, c.str(0), b));
         },
-        .fs_base => return .{ .str = std.fs.path.basenamePosix(c.str(0)) },
-        .fs_dir => return .{ .str = dirOf(c.str(0)) },
+        .fs_base => return c.text(std.fs.path.basenamePosix(c.str(0))),
+        .fs_dir => return c.text(dirOf(c.str(0))),
         .fs_ext => {
             // `..` has no extension (std's `extension` would say ".")
-            if (std.mem.eql(u8, std.fs.path.basenamePosix(c.str(0)), "..")) return .{ .str = "" };
-            return .{ .str = std.fs.path.extension(c.str(0)) };
+            if (std.mem.eql(u8, std.fs.path.basenamePosix(c.str(0)), "..")) return c.text("");
+            return c.text(std.fs.path.extension(c.str(0)));
         },
         .fs_cwd => {
             var buf: [4096]u8 = undefined;
@@ -631,7 +633,7 @@ pub fn run(c: *Ctx) RunError!Value {
             if (linux.errno(rc) != .SUCCESS) {
                 return it.panicAt(c.e.span, "fs.cwd(): the working folder can't be read ({s}); was it removed?", .{reason(linux.errno(rc))});
             }
-            return .{ .str = try a.dupe(u8, std.mem.sliceTo(&buf, 0)) };
+            return c.text(std.mem.sliceTo(&buf, 0));
         },
         else => unreachable,
     }

@@ -1,0 +1,146 @@
+#!/bin/bash
+# Stress tests that catch slow or leaky memory handling: each program must finish within its
+# time and memory budget (peak RSS), far below what quadratic copying or never freeing would
+# need, and print what it should. Also: a value nested millions of levels deep is compared,
+# printed and freed without a crash, and deep recursion ends with a panic, not a stack overflow.
+set -u
+cd "$(dirname "$0")/.."
+rite=$PWD/zig-out/bin/rite
+d=.zig-cache/stress-test
+rm -rf "$d" && mkdir -p "$d"
+pass=0; fail=0
+# check NAME MAX_SECONDS MAX_MB WANT_EXIT WANT_OUTPUT_START  (program in $d/NAME.rite)
+check() {
+  local name=$1 secs=$2 mb=$3 want_exit=$4 want=$5 out kb t code
+  out=$( { /usr/bin/time -f "%e %M" -o "$d/$name.time" prlimit --core=0 --as=4000000000 timeout 60 "$rite" "$d/$name.rite" 2>"$d/$name.err"; } )
+  code=$?
+  read -r t kb < "$d/$name.time" 2>/dev/null || { t=999; kb=0; }
+  [[ $t == *Command* ]] && read -r t kb < <(tail -1 "$d/$name.time")
+  if [[ $code != "$want_exit" ]]; then echo "FAIL stress $name: exit $code, want $want_exit: $(head -c 300 "$d/$name.err")"; fail=$((fail+1)); return; fi
+  if [[ $out != "$want"* ]]; then echo "FAIL stress $name: output [${out:0:100}], want [$want...]"; fail=$((fail+1)); return; fi
+  if (( kb > mb * 1024 )); then echo "FAIL stress $name: used $((kb/1024)) MB, budget $mb MB"; fail=$((fail+1)); return; fi
+  if awk -v t="$t" -v s="$secs" 'BEGIN{exit !(t > s)}'; then echo "FAIL stress $name: took $t s, budget $secs s"; fail=$((fail+1)); return; fi
+  pass=$((pass+1))
+}
+
+# a string built piece by piece (`+=` and `s = s + x`) grows in place: linear, not quadratic
+cat > "$d/strbuild.rite" <<'EOF'
+fn main() {
+    var s = ""
+    var t = ""
+    for i in 0..300000 {
+        s += "x"
+        t = t + "yz"
+    }
+    print(s.len() + t.len())
+}
+EOF
+check strbuild 5 60 0 900000
+
+# passing a big list to a function shares it instead of copying it
+cat > "$d/listpass.rite" <<'EOF'
+fn first(xs: List[Int]) -> Int {
+    return xs[0]
+}
+fn main() {
+    var xs: List[Int] = []
+    for i in 0..100000 {
+        xs.push(i)
+    }
+    var t = 0
+    for i in 0..20000 {
+        t += first(xs)
+    }
+    print(t)
+}
+EOF
+check listpass 5 60 0 0
+
+# temporaries in a loop are freed
+cat > "$d/temps.rite" <<'EOF'
+fn main() {
+    var n = 0
+    for i in 0..2000000 {
+        let s = "item {i} of many"
+        let parts = s.split(" ")
+        n += parts.len() + s.len()
+    }
+    print(n)
+}
+EOF
+check temps 15 40 0 46888890
+
+# changing a copy never changes the original, and changing a struct's list in a loop is linear
+cat > "$d/cow.rite" <<'EOF'
+struct Bag {
+    items: List[Int]
+    fn add(var self, x: Int) {
+        self.items.push(x)
+    }
+}
+fn main() {
+    var b = Bag { items: [] }
+    for i in 0..200000 {
+        b.add(i)
+    }
+    let snap = b
+    b.add(-1)
+    var m: Map[Str, List[Int]] = {}
+    m["k"] = []
+    for i in 0..200000 {
+        m["k"].push(i)
+    }
+    let m2 = m
+    m["k"].push(7)
+    print("{b.items.len()} {snap.items.len()} {m["k"].len()} {m2["k"].len()}")
+}
+EOF
+check cow 5 80 0 "200001 200000 200001 200000"
+
+# a value nested 2 million levels deep: freed without overflow; comparing it stops cleanly
+cat > "$d/deep.rite" <<'EOF'
+enum Chain {
+    end
+    link(next: Chain, v: Int)
+}
+fn main() {
+    var a = Chain.end
+    var b = Chain.end
+    for i in 0..2000000 {
+        a = Chain.link(a, i)
+        b = Chain.link(b, i)
+    }
+    print("built")
+    print(a == b)
+}
+EOF
+check deep 20 2000 2 built
+grep -q "nested too deeply to compare" "$d/deep.err" || { echo "FAIL stress deep: $(head -c 300 "$d/deep.err")"; fail=$((fail+1)); }
+
+# recursion with no base case: a panic at the depth limit, never a crash
+cat > "$d/recurse.rite" <<'EOF'
+fn down(n: Int) -> Int {
+    return down(n + 1) + 1
+}
+fn main() {
+    print(down(0))
+}
+EOF
+check recurse 5 400 2 ""
+grep -q "calls deep" "$d/recurse.err" || { echo "FAIL stress recurse: $(head -c 300 "$d/recurse.err")"; fail=$((fail+1)); }
+
+# many programs started one after another: no memory kept per program
+cat > "$d/spawns.rite" <<'EOF'
+use proc
+fn main()! {
+    var n = 0
+    for i in 0..400 {
+        n += proc.run_line(["echo", "{i}"])?.len()
+    }
+    print(n)
+}
+EOF
+check spawns 10 30 0 1090
+
+echo "stress: $pass passed, $fail failed"
+((fail == 0))

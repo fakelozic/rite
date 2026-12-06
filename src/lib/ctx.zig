@@ -5,6 +5,7 @@
 const std = @import("std");
 const linux = std.os.linux;
 const V = @import("../value.zig");
+const box = @import("../rc.zig");
 const I = @import("../interp.zig");
 const stdlib = @import("../stdlib.zig");
 
@@ -49,16 +50,21 @@ pub const Ctx = struct {
     }
 
     pub fn z(c: *Ctx, p: []const u8) Allocator.Error![:0]u8 {
-        return c.it.a.dupeSentinel(u8, p, 0);
+        return c.it.tmp.dupeSentinel(u8, p, 0);
     }
 
     pub fn str(c: *Ctx, i: usize) []const u8 {
         return c.args[i].str;
     }
 
+    /// A new Str (owned, for giving back) holding a copy of `bytes`.
+    pub fn text(c: *Ctx, bytes: []const u8) Allocator.Error!Value {
+        return box.newStr(c.it.heap, bytes);
+    }
+
     /// `fs.read("x"): <what>`, as an ordinary error of kind `kind`.
     pub fn fail(c: *Ctx, kind: Kind, comptime fmt: []const u8, args: anytype) I.EvalError {
-        var aw: std.Io.Writer.Allocating = .init(c.it.a);
+        var aw: std.Io.Writer.Allocating = .init(c.it.tmp);
         c.head(&aw.writer) catch {};
         aw.writer.print(": " ++ fmt, args) catch {};
         return c.it.failAt(c.e.span, kind, aw.written());
@@ -108,7 +114,7 @@ pub const Ctx = struct {
 
     /// `fs.join("a", "/b"): <what>`, as a panic (a mistake in the program, not in the world).
     pub fn panic(c: *Ctx, comptime fmt: []const u8, args: anytype) I.EvalError {
-        var aw: std.Io.Writer.Allocating = .init(c.it.a);
+        var aw: std.Io.Writer.Allocating = .init(c.it.tmp);
         c.head(&aw.writer) catch {};
         aw.writer.print(": " ++ fmt, args) catch {};
         return c.it.panicAt(c.e.span, "{s}", .{aw.written()});
@@ -253,8 +259,9 @@ pub fn tooBig(c: *Ctx) I.EvalError {
 }
 
 /// The whole file, from its start; more than `max_read` bytes fail.
+/// The rest of `fd`, in the call's scratch memory (`it.tmp`).
 pub fn readFd(c: *Ctx, fd: linux.fd_t) RunError![]u8 {
-    const heap = c.it.heap;
+    const heap = c.it.tmp;
     var list: std.ArrayList(u8) = .empty;
     var st: linux.Statx = undefined;
     if (linux.errno(linux.statx(fd, "", linux.AT.EMPTY_PATH, .{ .SIZE = true }, &st)) == .SUCCESS) {
@@ -319,9 +326,9 @@ pub fn firstBadUtf8(s: []const u8) ?usize {
 }
 
 pub fn newStrList(c: *Ctx, items: []const []const u8) Allocator.Error!Value {
-    const out = try V.newList(c.it.heap);
-    try out.list.ensureTotalCapacityPrecise(c.it.heap, items.len);
-    for (items) |s| out.list.appendAssumeCapacity(.{ .str = s });
+    const out = try box.newListCap(c.it.heap, items.len);
+    errdefer box.release(c.it.heap, out);
+    for (items) |s| out.list.appendAssumeCapacity(try c.text(s));
     return out;
 }
 

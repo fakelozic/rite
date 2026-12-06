@@ -19,7 +19,7 @@ const Run = struct {
 /// Parse, check (no diagnostics allowed) and run `src`. Everything lives in `arena`.
 fn runSrc(arena: std.mem.Allocator, out: *std.Io.Writer.Allocating, src: []const u8) !Run {
     const prog = try checked(arena, src);
-    var it: interp.Interp = .{ .a = arena, .heap = arena, .prog = prog, .out = &out.writer };
+    var it: interp.Interp = .{ .a = arena, .heap = arena, .tmp = arena, .prog = prog, .out = &out.writer };
     const result = it.run();
     return .{ .out = out.written(), .result = result, .it = it };
 }
@@ -68,7 +68,7 @@ test "a no-value function returns nothing, not a nested call's value" {
         \\}
     );
     var out: std.Io.Writer.Allocating = .init(arena);
-    var it: interp.Interp = .{ .a = arena, .heap = arena, .prog = prog, .out = &out.writer };
+    var it: interp.Interp = .{ .a = arena, .heap = arena, .tmp = arena, .prog = prog, .out = &out.writer };
     const sp: diag.Span = .{ .start = 0, .end = 0 };
     try std.testing.expectEqual(.unit, std.meta.activeTag(try it.callFn(funcId(prog, "do_work"), &.{}, null, sp)));
     try std.testing.expectEqual(.unit, std.meta.activeTag(try it.callFn(funcId(prog, "quiet"), &.{}, null, sp)));
