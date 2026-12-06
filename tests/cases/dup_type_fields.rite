@@ -1,0 +1,28 @@
+# expect-exit: 3
+# expect-code: E101
+# A struct (and an enum) declared twice, the second with more members: the editor index used to
+# look the second one's fields up in the first one's list (an out-of-bounds crash on hover).
+struct P {
+    x: Int
+}
+
+struct P {
+    a: Int
+    b: Int
+    c: Int
+}
+
+enum E {
+    one
+}
+
+enum E {
+    uno
+    dos
+    tres
+}
+
+fn main() {
+    let p = P { x: 1 }
+    print("{p.x} {E.one}")
+}

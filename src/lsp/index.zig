@@ -31,29 +31,13 @@ pub fn declaredAt(w: World, t: Target) ?Loc {
         .local => |l| .{ .file = l.file, .span = l.local.span },
         .func => |i| .{ .file = w.an.funcs[i].file, .span = w.an.funcs[i].decl.span },
         .const_ => |i| .{ .file = w.an.consts[i].file, .span = w.an.consts[i].span },
-        .struct_ => |i| if (structDecl(w, i)) |d| .{ .file = types.structs.items[i].file, .span = d.span } else null,
-        .enum_ => |i| if (enumDecl(w, i)) |d| .{ .file = types.enums.items[i].file, .span = d.span } else null,
-        .field => |x| if (structDecl(w, x.s)) |d| (if (x.i < d.fields.len) Loc{ .file = types.structs.items[x.s].file, .span = d.fields[x.i].span } else null) else null,
-        .variant => |x| if (enumDecl(w, x.e)) |d| (if (x.i < d.variants.len) Loc{ .file = types.enums.items[x.e].file, .span = d.variants[x.i].span } else null) else null,
+        .struct_ => |i| if (find.structDecl(w, i)) |d| .{ .file = types.structs.items[i].file, .span = d.span } else null,
+        .enum_ => |i| if (find.enumDecl(w, i)) |d| .{ .file = types.enums.items[i].file, .span = d.span } else null,
+        .field => |x| if (find.structDecl(w, x.s)) |d| (if (x.i < d.fields.len) Loc{ .file = types.structs.items[x.s].file, .span = d.fields[x.i].span } else null) else null,
+        .variant => |x| if (find.enumDecl(w, x.e)) |d| (if (x.i < d.variants.len) Loc{ .file = types.enums.items[x.e].file, .span = d.variants[x.i].span } else null) else null,
         .file_module => |m| .{ .file = m.file, .span = .{ .start = 0, .end = 0 } },
         .lib_module, .lib_fn, .method => null,
     };
-}
-
-fn structDecl(w: World, i: u32) ?*ast.StructDecl {
-    const info = w.an.types.structs.items[i];
-    if (info.file >= w.g.files.len) return null;
-    const prog = w.g.files[info.file].prog orelse return null;
-    for (prog.decls) |d| if (d == .struct_ and std.mem.eql(u8, d.struct_.name, info.name)) return d.struct_;
-    return null;
-}
-
-fn enumDecl(w: World, i: u32) ?*ast.EnumDecl {
-    const info = w.an.types.enums.items[i];
-    if (info.file >= w.g.files.len) return null;
-    const prog = w.g.files[info.file].prog orelse return null;
-    for (prog.decls) |d| if (d == .enum_ and std.mem.eql(u8, d.enum_.name, info.name)) return d.enum_;
-    return null;
 }
 
 pub const Hover = struct {
@@ -121,10 +105,12 @@ fn describe(o: *Writer, arena: Allocator, w: World, t: Target) Writer.Error!void
         },
         .field => |x| {
             const s = types.structs.items[x.s];
+            if (x.i >= s.field_names.len) return;
             try o.print("{s}.{s}: {s}", .{ s.name, s.field_names[x.i], types.name(arena, s.field_types[x.i]) });
         },
         .variant => |x| {
             const e = types.enums.items[x.e];
+            if (x.i >= e.variants.len) return;
             try o.print("{s}.", .{e.name});
             try variant(o, arena, w, e.variants[x.i]);
         },

@@ -1,0 +1,6 @@
+use "./later.rite"
+use "./broken.rite"
+
+fn main() {
+    print("{later.one()} {broken.two()}")
+}

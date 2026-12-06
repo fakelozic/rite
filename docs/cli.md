@@ -67,6 +67,8 @@ browser. Nothing is downloaded. It runs until you press Ctrl+C.
 - `rite --docs E142` opens the page for an error code; `rite --docs start` opens a page by name.
 - The browser is `$BROWSER` if you set it, otherwise whatever `xdg-open` uses for web addresses.
 - `rite --docs --no-open` serves the docs and prints the address, without opening a browser.
+- `--exit-on-stdin-close` stops the server when its stdin closes: a program that starts it with a
+  pipe (the VS Code extension does) takes it down with it, even when that program crashes.
 - `rite --docs --print-path` writes the site to `~/.cache/rite/docs/` (or under `$XDG_CACHE_HOME`)
   and prints the page's file path. Nothing is served, so tools and scripts can read the files.
 
@@ -84,6 +86,8 @@ It gives:
 
 - **Errors as you type**: the same problems as `rite check`, each with its code, and the fix on a
   second line (`fix: ...`). After a syntax error only that first error shows, until it is fixed.
+  Problems in a file the program `use`s show under that file, open or not (VS Code lists them in
+  the Problems panel).
 - **Hover**: what the name under the cursor is, written as rite: `let total: Int`,
   `fn area(s: Shape) -> Float`.
 - **Go to definition**, also into a file the program `use`s.
@@ -93,8 +97,13 @@ It gives:
 
 It checks what is in the editor, saved or not: when `main.rite` does `use "./util.rite"` and
 `util.rite` is open with unsaved changes, `main.rite` is checked against those. A file with no
-path yet (an untitled tab) is checked on its own.
+path yet (an untitled tab) is checked on its own. A used file that appears or changes later
+(created in the editor, saved, or changed on disk by `git checkout`) checks its users again; for
+changes on disk the editor has to report them (`workspace/didChangeWatchedFiles`; the VS Code
+extension watches `**/*.rite`).
 
 It only checks: it never runs your program. Messages to the editor go to stdout and its own log
-lines to stderr. It ends when the editor asks it to (exit code 0) or when stdin closes.
+lines to stderr. It ends when the editor asks it to (exit code 0) or when stdin closes, and with
+exit code 1 when a message arrives without a usable `Content-Length` header (the editor then
+starts a new server).
 

@@ -77,7 +77,9 @@ const Finder = struct {
             .func => |fd| f.fnDecl(fd),
             .struct_ => |sd| {
                 if (!f.in(sd.decl_span) and !f.in(sd.span)) return;
-                const si = structIn(f.w, f.file, sd.name);
+                // only the declaration the checker registered: a second `struct P` (E101) has
+                // no type of its own, and its field indices would point into the first one's
+                const si = if (structIn(f.w, f.file, sd.name)) |i| (if (structDecl(f.w, i) == sd) i else null) else null;
                 f.hit(sd.span, if (si) |i| .{ .struct_ = i } else null);
                 for (sd.fields, 0..) |fl, i| {
                     f.hit(fl.span, if (si) |s| .{ .field = .{ .s = s, .i = @intCast(i) } } else null);
@@ -87,7 +89,7 @@ const Finder = struct {
             },
             .enum_ => |ed| {
                 if (!f.in(ed.decl_span) and !f.in(ed.span)) return;
-                const ei = enumIn(f.w, f.file, ed.name);
+                const ei = if (enumIn(f.w, f.file, ed.name)) |i| (if (enumDecl(f.w, i) == ed) i else null) else null;
                 f.hit(ed.span, if (ei) |i| .{ .enum_ = i } else null);
                 for (ed.variants, 0..) |v, i| {
                     f.hit(v.span, if (ei) |e| .{ .variant = .{ .e = e, .i = @intCast(i) } } else null);
@@ -210,8 +212,14 @@ const Finder = struct {
                 const start = if (v.qual) |q| q.span.end + 1 else p.span.start;
                 const name_span: Span = .{ .start = start, .end = start + @as(u32, @intCast(v.name.len)) };
                 const written = name_span.end <= f.src.len and eql(u8, f.src[name_span.start..name_span.end], v.name);
+                // by name, not `p.index`: that stays 0 when the name is misspelled (E182)
                 if (written and subject != 0) switch (f.w.an.types.get(subject)) {
-                    .enum_ => |e| f.hit(name_span, .{ .variant = .{ .e = e, .i = p.index } }),
+                    .enum_ => |e| for (f.w.an.types.enums.items[e].variants, 0..) |vi, i| {
+                        if (eql(u8, vi.name, v.name)) {
+                            f.hit(name_span, .{ .variant = .{ .e = e, .i = @intCast(i) } });
+                            break;
+                        }
+                    },
                     else => {},
                 };
                 for (v.binds) |b| f.hit(b.span, f.localAt(b.span, b.name));
@@ -348,6 +356,25 @@ const Finder = struct {
 
 fn indexOf(names: []const []const u8, name: []const u8) ?u32 {
     for (names, 0..) |n, i| if (eql(u8, n, name)) return @intCast(i);
+    return null;
+}
+
+/// The declaration of struct `i`: the first struct of that name in its file (the checker
+/// registers the first and reports any later one as E101).
+pub fn structDecl(w: World, i: u32) ?*ast.StructDecl {
+    const info = w.an.types.structs.items[i];
+    if (info.file >= w.g.files.len) return null;
+    const prog = w.g.files[info.file].prog orelse return null;
+    for (prog.decls) |d| if (d == .struct_ and eql(u8, d.struct_.name, info.name)) return d.struct_;
+    return null;
+}
+
+/// The declaration of enum `i` (the first enum of that name in its file).
+pub fn enumDecl(w: World, i: u32) ?*ast.EnumDecl {
+    const info = w.an.types.enums.items[i];
+    if (info.file >= w.g.files.len) return null;
+    const prog = w.g.files[info.file].prog orelse return null;
+    for (prog.decls) |d| if (d == .enum_ and eql(u8, d.enum_.name, info.name)) return d.enum_;
     return null;
 }
 

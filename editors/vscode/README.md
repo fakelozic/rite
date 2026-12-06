@@ -4,7 +4,9 @@ Editor support for [rite](../../SPEC.md), a small, strictly checked scripting la
 (`.rite` files).
 
 - **Language server** (`rite lsp`): errors as you type, hover, go to definition, the outline
-  (document symbols) and completion.
+  (document symbols) and completion. Errors in a file your program `use`s show under that file
+  (in the Problems panel when it isn't open). The extension watches `**/*.rite` on disk, so a used
+  file that is created or changed outside the editor (`git checkout`) re-checks the files using it.
 - **Commands** (Ctrl+Shift+P, all under "rite"):
   - **rite: Run file** saves the file and runs `rite <file>` in a terminal (also the ▷ button in
     the editor title). It needs a trusted workspace.
@@ -13,8 +15,9 @@ Editor support for [rite](../../SPEC.md), a small, strictly checked scripting la
   - **rite: Open docs** opens the docs home page.
   - **rite: Restart language server**.
 
-  The docs come from one `rite --docs --no-open` process that the extension starts on first use
-  and stops when VS Code closes; pages open in your browser.
+  The docs come from one `rite --docs --no-open --exit-on-stdin-close` process that the extension
+  starts on first use and stops when VS Code closes (if the extension host crashes, the server
+  sees its stdin close and stops too); pages open in your browser.
 - **Syntax highlighting** with standard TextMate scopes, so any theme colours it: comments and the
   `#!` line, strings with `{expr}` interpolation (the expression is highlighted as code) and escapes,
   numbers, keywords, `and`/`or`/`not`, types, function and method names, `self`, `UPPER_CASE`
@@ -39,7 +42,9 @@ path in your user settings:
 "rite.path": "~/zig/rite/zig-out/bin/rite"
 ```
 
-A leading `~` is expanded. Changing `rite.path` restarts the language server.
+A leading `~` is expanded. A relative path (`./zig-out/bin/rite`) is resolved against the first
+workspace folder, and only in a trusted workspace (so a repository can't pick the binary it runs).
+Changing `rite.path` restarts the language server.
 
 The binary needs the `lsp` command (`rite` with no arguments lists it). An older `rite` without it
 gets one message asking you to update it; Run file and the docs commands still use it.

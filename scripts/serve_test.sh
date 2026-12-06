@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Test `rite --docs` as a local server: pages, assets, 404, methods, idle connections, keep-alive,
-# a second server on another port, and that it opens the browser from $BROWSER (a fake one here).
+# a second server on another port, that it opens the browser from $BROWSER (a fake one here), and
+# that --exit-on-stdin-close stops it when its parent dies.
 set -u
 cd "$(dirname "$0")/.."
 rite=$PWD/zig-out/bin/rite
@@ -68,6 +69,38 @@ XDG_CACHE_HOME=$cache "$rite" --docs --print-path >/dev/null || fail "--print-pa
 [[ ! -e $cache/rite/docs/0123456789abcdef ]] || fail "an old docs version was not removed"
 [[ -d $cache/rite/docs/abcdef_unrelated && -d $cache/rite/docs/notes ]] || fail "--print-path deleted a folder that isn't a docs version"
 
+# --exit-on-stdin-close (what the VS Code extension uses): the server stops when the process that
+# started it dies without cleanup (its end of the stdin pipe closes), even after a crash or kill -9
+python3 -I - "$rite" <<'PY' || fail "--exit-on-stdin-close"
+import os, signal, subprocess, sys, time
+rite = sys.argv[1]
+# a stand-in for the extension host: starts the docs server with a stdin pipe, prints its pid, hangs
+host = subprocess.Popen([sys.executable, "-I", "-c", """
+import subprocess, sys
+p = subprocess.Popen([sys.argv[1], "--docs", "--no-open", "--exit-on-stdin-close"],
+                     stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+line = p.stderr.readline().decode()
+print(p.pid, line.strip(), flush=True)
+sys.stdin.read()
+""", rite], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+pid, line = host.stdout.readline().split(" ", 1)
+pid = int(pid)
+assert "docs are at http://127.0.0.1:" in line, line
+import urllib.request
+url = line.split("docs are at ", 1)[1].strip()
+assert urllib.request.urlopen(url, timeout=3).status == 200  # serving
+host.kill(); host.wait()
+for _ in range(50):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        sys.exit(0)
+    time.sleep(0.1)
+os.kill(pid, signal.SIGTERM)
+sys.exit("the docs server outlived the process that started it")
+PY
+
 "$rite" --docs --print-path --no-open >/dev/null 2>&1; [[ $? == 64 ]] || fail "--print-path with --no-open should exit 64"
+"$rite" --docs --print-path --exit-on-stdin-close >/dev/null 2>&1; [[ $? == 64 ]] || fail "--print-path with --exit-on-stdin-close should exit 64"
 "$rite" --docs nosuch >/dev/null 2>&1; [[ $? == 64 ]] || fail "an unknown page should exit 64"
 echo "serve: all passed"

@@ -1,6 +1,8 @@
 //! The wire format of the Language Server Protocol: JSON-RPC 2.0 messages, each framed by a
 //! `Content-Length` header. Reading takes exactly `Content-Length` bytes (headers are
-//! case-insensitive, other headers are ignored, a body over `max_body` is skipped); writing
+//! case-insensitive, other headers are ignored, a body over `max_body` is skipped, and a header
+//! block without a usable length is an error: the stream can't be resynced, so the server stops
+//! and the client starts a new one); writing
 //! sends one whole message and flushes it, so stdout only ever carries complete messages.
 
 const std = @import("std");
@@ -23,10 +25,13 @@ pub const code = struct {
     pub const server_not_initialized = -32002;
 };
 
-pub const ReadError = error{ ReadFailed, OutOfMemory, HeaderTooLong };
+pub const ReadError = error{ ReadFailed, OutOfMemory, HeaderTooLong, NoContentLength };
 
-/// The next message's body, or null at the end of the input. A header block without a usable
-/// `Content-Length`, or with one over `max_body`, is reported to `log` and skipped.
+/// The next message's body, or null at the end of the input. A body over `max_body` is reported
+/// to `log` and skipped. A header block without a usable `Content-Length` is
+/// `error.NoContentLength`: where its body ends is unknown, and reading on would take that body
+/// (and the next frame's header with it) for headers, and so on for every frame after it.
+/// Blank lines between frames are fine.
 pub fn read(r: *Reader, arena: Allocator, log: ?*Writer) ReadError!?[]u8 {
     while (true) {
         var len: ?usize = null;
@@ -43,7 +48,7 @@ pub fn read(r: *Reader, arena: Allocator, log: ?*Writer) ReadError!?[]u8 {
             if (contentLength(l)) |n| len = n;
         }
         const n = len orelse {
-            if (any) say(log, "rite lsp: a message without a valid Content-Length header was skipped\n", .{});
+            if (any) return error.NoContentLength;
             continue;
         };
         if (n > max_body) {
@@ -177,7 +182,7 @@ const testing = std.testing;
 
 const frames = "Content-Length: 7\r\n\r\n{\"a\":1}" ++
     "content-length:3\r\nContent-Type: application/vscode-jsonrpc; charset=utf-8\r\n\r\n[1]" ++
-    "X-Other: y\r\n\r\n" ++ // no Content-Length: skipped
+    "\r\n" ++ // a blank line between frames
     "CONTENT-LENGTH :  2 \r\n\r\n{}";
 
 fn readAll(r: *Reader, a: Allocator) ![]const []const u8 {
@@ -186,7 +191,7 @@ fn readAll(r: *Reader, a: Allocator) ![]const []const u8 {
     return got.items;
 }
 
-test "merged frames, header case, extra headers, a frame without Content-Length" {
+test "merged frames, header case, extra headers, a blank line between frames" {
     var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena_state.deinit();
     const a = arena_state.allocator();
@@ -196,6 +201,21 @@ test "merged frames, header case, extra headers, a frame without Content-Length"
     try testing.expectEqualStrings("{\"a\":1}", got[0]);
     try testing.expectEqualStrings("[1]", got[1]);
     try testing.expectEqualStrings("{}", got[2]);
+}
+
+test "a header block without a usable Content-Length is an error, not a skip" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    for ([_][]const u8{
+        "X-Other: y\r\n\r\n{}",
+        "Content-Length: abc\r\n\r\n{}",
+        // the tail of a body one byte longer than its Content-Length said, then the next frame
+        "}Content-Length: 2\r\n\r\n{}",
+    }) |input| {
+        var r: Reader = .fixed(input);
+        try testing.expectError(error.NoContentLength, read(&r, a, null));
+    }
 }
 
 test "frames split into 1-3 byte reads; hasMessage" {

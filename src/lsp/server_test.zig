@@ -9,30 +9,30 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
 
-const Session = struct {
+pub const Session = struct {
     code: u8,
     raw: []const u8,
     msgs: []Value,
 
     /// The response to request `id`.
-    fn response(s: Session, id: i64) Value {
+    pub fn response(s: Session, id: i64) Value {
         for (s.msgs) |m| if (protocol.int(m.object.get("id")) == id) return m;
         std.debug.print("no response to request {d}\n", .{id});
         @panic("missing response");
     }
 
-    fn result(s: Session, id: i64) Value {
+    pub fn result(s: Session, id: i64) Value {
         const r = s.response(id);
         if (r.object.get("error")) |e| std.debug.print("request {d} failed: {f}\n", .{ id, std.json.fmt(e, .{}) });
         return r.object.get("result").?;
     }
 
-    fn errorCode(s: Session, id: i64) ?i64 {
+    pub fn errorCode(s: Session, id: i64) ?i64 {
         return protocol.int(protocol.path(s.response(id), &.{ "error", "code" }));
     }
 
     /// Every `publishDiagnostics` for `uri`, oldest first: each one's diagnostics array.
-    fn published(s: Session, a: Allocator, uri: []const u8) ![]const []Value {
+    pub fn published(s: Session, a: Allocator, uri: []const u8) ![]const []Value {
         var out: std.ArrayList([]Value) = .empty;
         for (s.msgs) |m| {
             const method = protocol.str(m.object.get("method")) orelse continue;
@@ -45,14 +45,14 @@ const Session = struct {
 };
 
 /// Frames each JSON body (in `bodies`) and concatenates them.
-fn frames(a: Allocator, bodies: []const []const u8) ![]const u8 {
+pub fn frames(a: Allocator, bodies: []const []const u8) ![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     for (bodies) |b| try out.print(a, "Content-Length: {d}\r\n\r\n{s}", .{ b.len, b });
     return out.items;
 }
 
 /// Runs a session; `split` > 0 hands the server at most that many bytes per read.
-fn run(a: Allocator, input: []const u8, split: usize) !Session {
+pub fn run(a: Allocator, input: []const u8, split: usize) !Session {
     var out: std.Io.Writer.Allocating = .init(a);
     var buf: [256]u8 = undefined;
     var tr: testing.Reader = .init(&buf, &.{.{ .buffer = input }});
@@ -70,34 +70,34 @@ fn run(a: Allocator, input: []const u8, split: usize) !Session {
     return .{ .code = code, .raw = out.written(), .msgs = msgs.items };
 }
 
-fn req(a: Allocator, id: i64, method: []const u8, params: []const u8) ![]const u8 {
+pub fn req(a: Allocator, id: i64, method: []const u8, params: []const u8) ![]const u8 {
     return std.fmt.allocPrint(a, "{{\"jsonrpc\":\"2.0\",\"id\":{d},\"method\":\"{s}\",\"params\":{s}}}", .{ id, method, params });
 }
 
-fn note(a: Allocator, method: []const u8, params: []const u8) ![]const u8 {
+pub fn note(a: Allocator, method: []const u8, params: []const u8) ![]const u8 {
     return std.fmt.allocPrint(a, "{{\"jsonrpc\":\"2.0\",\"method\":\"{s}\",\"params\":{s}}}", .{ method, params });
 }
 
-fn json(a: Allocator, s: []const u8) ![]const u8 {
+pub fn json(a: Allocator, s: []const u8) ![]const u8 {
     return std.json.Stringify.valueAlloc(a, s, .{});
 }
 
-fn open(a: Allocator, uri: []const u8, text: []const u8) ![]const u8 {
+pub fn open(a: Allocator, uri: []const u8, text: []const u8) ![]const u8 {
     return note(a, "textDocument/didOpen", try std.fmt.allocPrint(a, "{{\"textDocument\":{{\"uri\":\"{s}\",\"languageId\":\"rite\",\"version\":1,\"text\":{s}}}}}", .{ uri, try json(a, text) }));
 }
 
-fn change(a: Allocator, uri: []const u8, version: i64, text: []const u8) ![]const u8 {
+pub fn change(a: Allocator, uri: []const u8, version: i64, text: []const u8) ![]const u8 {
     return note(a, "textDocument/didChange", try std.fmt.allocPrint(a, "{{\"textDocument\":{{\"uri\":\"{s}\",\"version\":{d}}},\"contentChanges\":[{{\"text\":{s}}}]}}", .{ uri, version, try json(a, text) }));
 }
 
-fn at(a: Allocator, id: i64, method: []const u8, uri: []const u8, line: u32, character: u32) ![]const u8 {
+pub fn at(a: Allocator, id: i64, method: []const u8, uri: []const u8, line: u32, character: u32) ![]const u8 {
     return req(a, id, method, try std.fmt.allocPrint(a, "{{\"textDocument\":{{\"uri\":\"{s}\"}},\"position\":{{\"line\":{d},\"character\":{d}}}}}", .{ uri, line, character }));
 }
 
-const init_utf16 = "{\"capabilities\":{}}";
-const init_utf8 = "{\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\",\"utf-8\"]}}}";
+pub const init_utf16 = "{\"capabilities\":{}}";
+pub const init_utf8 = "{\"capabilities\":{\"general\":{\"positionEncodings\":[\"utf-16\",\"utf-8\"]}}}";
 
-fn range(v: Value) [4]i64 {
+pub fn range(v: Value) [4]i64 {
     const r = v.object.get("range").?;
     return .{
         protocol.int(protocol.path(r, &.{ "start", "line" })).?,
@@ -175,7 +175,7 @@ const main_uri = "file:///lsp-test/app/main.rite";
 const geo_uri = "file:///lsp-test/app/geo.rite";
 // CRLF line ends, and `é € 🦀` before the error on line 3 (1, 1 and 2 UTF-16 units; 2, 3 and 4 bytes)
 const main_text = "use \"./geo.rite\"\r\n\r\nfn main() {\r\n    print(\"é€🦀 {nope}\")\r\n    let total = geo.double(2)\r\n    print(\"{total}\")\r\n}\r\n";
-const geo_text = "pub fn double(n: Int) -> Int {\n    return n * 2\n}\n";
+pub const geo_text = "pub fn double(n: Int) -> Int {\n    return n * 2\n}\n";
 const geo_broken = "pub fn triple(n: Int) -> Int {\n    return n * 3\n}\n";
 
 fn docSession(a: Allocator, init: []const u8, split: usize) !Session {
@@ -304,4 +304,96 @@ test "broken code: only the first syntax error is published; the rest of the fil
     try testing.expectEqual([4]i64{ 1, 8, 1, 9 }, range(pubs[0][0]));
     try testing.expectEqualStrings("```rite\nlet n: Int\n```", protocol.str(protocol.path(s.result(2), &.{ "contents", "value" })).?);
     try testing.expectEqual(@as(usize, 3), s.result(3).array.items.len);
+}
+
+test "documentSymbol with half a position (a line, no character) answers, and doesn't crash" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const uri = "file:///lsp-test/half.rite";
+    const s = try run(a, try frames(a, &.{
+        try req(a, 1, "initialize", init_utf16),
+        try open(a, uri, "fn main() {}\n"),
+        try req(a, 2, "textDocument/documentSymbol", "{\"textDocument\":{\"uri\":\"" ++ uri ++ "\"},\"position\":{\"line\":0}}"),
+        try req(a, 3, "textDocument/documentSymbol", "{\"textDocument\":{\"uri\":\"" ++ uri ++ "\"},\"position\":{\"character\":4}}"),
+        try req(a, 4, "shutdown", "null"),
+    }), 0);
+    try testing.expectEqual(@as(u8, 0), s.code);
+    try testing.expectEqual(@as(usize, 1), s.result(2).array.items.len);
+    try testing.expectEqual(@as(usize, 1), s.result(3).array.items.len);
+}
+
+test "a frame without a usable Content-Length stops the server (exit 1) instead of leaving it deaf" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const init_req = try req(a, 1, "initialize", init_utf16);
+    const later = try frames(a, &.{ try req(a, 2, "shutdown", "null"), try note(a, "exit", "null") });
+    for ([_][]const u8{ "Content-Length: abc\r\n\r\n{}", "Content-Length: 1\r\n\r\n{}" }) |bad| {
+        const input = try std.mem.concat(a, u8, &.{ try frames(a, &.{init_req}), bad, later });
+        const s = try run(a, input, 0);
+        try testing.expectEqual(@as(u8, 1), s.code);
+        // nothing after the bad frame is read as a message
+        for (s.msgs) |m| try testing.expect(protocol.int(m.object.get("id")) != 2);
+    }
+}
+
+test "a path that isn't UTF-8 goes out as a string with U+FFFD, not as an array of numbers" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    // a folder named `caf\xe9` (Latin-1); the used file is missing, so the fix names the path
+    const uri = "file:///lsp-test/caf%E9/main.rite";
+    const s = try run(a, try frames(a, &.{
+        try req(a, 1, "initialize", init_utf16),
+        try open(a, uri, "use \"./missing.rite\"\n\nfn main() {}\n"),
+        try at(a, 2, "textDocument/hover", uri, 0, 8),
+        try req(a, 3, "shutdown", "null"),
+    }), 0);
+    const pubs = try s.published(a, uri);
+    try testing.expectEqual(@as(usize, 1), pubs.len);
+    try testing.expectEqual(@as(usize, 1), pubs[0].len);
+    const msg = protocol.str(pubs[0][0].object.get("message")) orelse return error.MessageIsNotAString;
+    try testing.expect(std.mem.find(u8, msg, "caf\u{FFFD}") != null);
+}
+
+test "a lone surrogate in a change (as JSON.stringify writes it) doesn't drop the change" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const uri = "file:///lsp-test/surrogate.rite";
+    const changed = "{\"jsonrpc\":\"2.0\",\"method\":\"textDocument/didChange\",\"params\":{\"textDocument\":{\"uri\":\"" ++ uri ++
+        "\",\"version\":2},\"contentChanges\":[{\"text\":\"fn main() {\\n    let y = 2\\n    print(\\\"\\ud83d {y}\\\")\\n}\\n\"}]}}";
+    const s = try run(a, try frames(a, &.{
+        try req(a, 1, "initialize", init_utf16),
+        try open(a, uri, "fn main() {\n    let x = 1\n    print(\"{x}\")\n}\n"),
+        changed,
+        try at(a, 2, "textDocument/hover", uri, 1, 8),
+        // the half character counts as one UTF-16 unit: `{y}` is still at column 13
+        try at(a, 3, "textDocument/hover", uri, 2, 14),
+        try req(a, 4, "shutdown", "null"),
+    }), 0);
+    for (s.msgs) |m| try testing.expect(m.object.get("error") == null);
+    try testing.expectEqualStrings("```rite\nlet y: Int\n```", protocol.str(protocol.path(s.result(2), &.{ "contents", "value" })).?);
+    try testing.expectEqualStrings("```rite\nlet y: Int\n```", protocol.str(protocol.path(s.result(3), &.{ "contents", "value" })).?);
+}
+
+test "nothing is published after the shutdown response, even for a change read with it" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const uri = "file:///lsp-test/late.rite";
+    const s = try run(a, try frames(a, &.{
+        try req(a, 1, "initialize", init_utf16),
+        try open(a, uri, "fn main() {}\n"),
+        try change(a, uri, 2, "fn main() { nope }\n"),
+        try req(a, 2, "shutdown", "null"),
+    }), 0);
+    try testing.expectEqual(@as(u8, 0), s.code);
+    var after_shutdown = false;
+    for (s.msgs) |m| {
+        if (protocol.int(m.object.get("id")) == 2) after_shutdown = true;
+        if (after_shutdown) try testing.expect(m.object.get("method") == null);
+    }
+    try testing.expect(after_shutdown);
 }

@@ -2,8 +2,9 @@
 # Smoke-test `rite lsp`, the real binary over pipes: a session with one open (unsaved) file that
 # `use`s a file on disk (diagnostics, hover, definition into the disk file, symbols, completion),
 # a split write, stdout holding only protocol frames, the exit codes (0 after shutdown, 1 on exit
-# without shutdown and on end of input, 64 for bad usage), and that the server's code can't reach
-# the interpreter (it never runs user code).
+# without shutdown and on end of input, 64 for bad usage), a broken frame (exit 1), errors in a
+# used file that isn't open, a used file that appears later, an entry that is a symlink, and that
+# the server's code can't reach the interpreter (it never runs user code).
 set -u
 cd "$(dirname "$0")/.."
 ulimit -c 0
@@ -84,6 +85,45 @@ code, _, _ = session([init])
 assert code == 1, f"end of input without shutdown: {code}"
 code, got, _ = session([req(1, "textDocument/hover", {}), init, req(2, "shutdown", None)])
 assert code == 0 and got[0]["error"]["code"] == -32002, got
+
+# a frame without a usable Content-Length: the server stops (exit 1) instead of going deaf
+p = subprocess.Popen([rite, "lsp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+out, err = p.communicate(frame(init) + b"Content-Length: abc\r\n\r\n{}" + frame(req(2, "shutdown", None)), timeout=20)
+assert p.returncode == 1 and b"Content-Length" not in out[out.index(b"}") + 1:], (p.returncode, out, err)
+assert b"without a usable Content-Length header" in err, err
+
+import os
+def doc_open(u, t): return note("textDocument/didOpen", {"textDocument": {"uri": u, "languageId": "rite", "version": 1, "text": t}})
+def ask(i, m, u, line=0, ch=0): return req(i, m, {"textDocument": {"uri": u}, "position": {"line": line, "character": ch}})
+def diags_for(got, u): return [m["params"]["diagnostics"] for m in got if m.get("method") == "textDocument/publishDiagnostics" and m["params"]["uri"] == u]
+uses = 'use "./{0}"\n\nfn main() {{\n    print("{{{1}.double(2)}}")\n}}\n'
+
+# errors in a used file that isn't open show under that file's URI (as `rite check` reports them)
+with open(d + "/bad.rite", "w") as f: f.write('pub fn double(n: Int) -> Int {\n    return n * "2"\n}\n')
+m2 = uri(d + "/m2.rite")
+code, got, err = session([init, doc_open(m2, uses.format("bad.rite", "bad")), ask(2, "textDocument/hover", m2), req(3, "shutdown", None)])
+assert code == 0, err
+assert diags_for(got, m2)[-1] == [], diags_for(got, m2)
+bad = diags_for(got, uri(d + "/bad.rite"))
+assert bad and [x["code"] for x in bad[-1]] == ["E261"], bad
+
+# a used file that doesn't exist yet: opening it in the editor clears the E301
+m3, later = uri(d + "/m3.rite"), uri(d + "/later.rite")
+code, got, err = session([init, doc_open(m3, uses.format("later.rite", "later")), ask(2, "textDocument/hover", m3),
+                          doc_open(later, "pub fn double(n: Int) -> Int {\n    return n\n}\n"), ask(3, "textDocument/hover", m3),
+                          req(4, "shutdown", None)])
+pubs = diags_for(got, m3)
+assert code == 0 and [x["code"] for x in pubs[0]] == ["E301"] and pubs[-1] == [], pubs
+
+# an entry that is a symlink into another folder: definition gives the real, absolute file
+os.makedirs(d + "/lib", exist_ok=True); os.makedirs(d + "/app", exist_ok=True)
+with open(d + "/lib/main.rite", "w") as f: f.write(uses.format("geo.rite", "geo"))
+with open(d + "/lib/geo.rite", "w") as f: f.write('pub fn double(n: Int) -> Int {\n    return n * 2\n}\n')
+if not os.path.lexists(d + "/app/main.rite"): os.symlink("../lib/main.rite", d + "/app/main.rite")
+am = uri(d + "/app/main.rite")
+code, got, err = session([init, doc_open(am, uses.format("geo.rite", "geo")), ask(2, "textDocument/definition", am, 3, 16), req(3, "shutdown", None)])
+loc = [m for m in got if m.get("id") == 2][0]["result"]
+assert loc and loc["uri"] == uri(d + "/lib/geo.rite"), loc
 PY
 rm -rf "$tmp"
 echo "lsp test: ok"

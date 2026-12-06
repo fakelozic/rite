@@ -1,6 +1,8 @@
 //! The server's answers as LSP JSON: diagnostics, hover, definition, document symbols and
 //! completion, each written from a document's last analysis (`workspace.Result`). Byte spans
-//! become ranges through the line table in the negotiated position encoding.
+//! become ranges through the line table in the negotiated position encoding. Every text value
+//! goes out through `utf8.writeText`, so bytes that aren't UTF-8 (a path, a file's text) can't
+//! turn a string into an array.
 
 const std = @import("std");
 const diag = @import("../diag.zig");
@@ -8,6 +10,7 @@ const index = @import("index.zig");
 const complete = @import("complete.zig");
 const position = @import("position.zig");
 const uri_mod = @import("uri.zig");
+const utf8 = @import("utf8.zig");
 const Result = @import("workspace.zig").Result;
 
 const Span = diag.Span;
@@ -42,33 +45,55 @@ pub fn writeRange(js: *Stringify, lines: position.Lines, s: Span, enc: Encoding)
 pub fn diagnostics(js: *Stringify, arena: Allocator, uri: []const u8, version: ?i64, r: ?*Result, enc: Encoding) Error!void {
     try js.beginObject();
     try js.objectField("uri");
-    try js.write(uri);
+    try utf8.writeText(js, uri);
     if (version) |v| {
         try js.objectField("version");
         try js.write(v);
     }
     try js.objectField("diagnostics");
     try js.beginArray();
-    const module = if (r) |res| isModule(res) else false;
-    if (r) |res| for (res.an.diags) |d| {
-        if (d.file != 0) continue;
-        // "no `main`" is right for a script, but not for a file other files `use`
+    // "no `main`" is right for a script, but not for a file other files `use`
+    if (r) |res| _ = try diagList(js, arena, res, 0, res.lines, isModule(res), enc);
+    try js.endArray();
+    try js.endObject();
+}
+
+/// `textDocument/publishDiagnostics` params for `r.g.files[file]`, a file the document uses,
+/// under that file's own URI (no version: it isn't open). Returns how many there are.
+pub fn usedFileDiagnostics(js: *Stringify, arena: Allocator, uri: []const u8, r: *Result, file: u32, enc: Encoding) Error!usize {
+    try js.beginObject();
+    try js.objectField("uri");
+    try utf8.writeText(js, uri);
+    try js.objectField("diagnostics");
+    try js.beginArray();
+    const lines = try position.Lines.init(arena, r.g.files[file].src);
+    const n = try diagList(js, arena, r, file, lines, true, enc);
+    try js.endArray();
+    try js.endObject();
+    return n;
+}
+
+/// The diagnostics of file `file` as array items; `module`: leave out "no `main`".
+fn diagList(js: *Stringify, arena: Allocator, r: *Result, file: u32, lines: position.Lines, module: bool, enc: Encoding) Error!usize {
+    var n: usize = 0;
+    for (r.an.diags) |d| {
+        if (d.file != file) continue;
         if (module and std.mem.eql(u8, d.code, "E107")) continue;
+        n += 1;
         try js.beginObject();
         try js.objectField("range");
-        try writeRange(js, res.lines, d.span, enc);
+        try writeRange(js, lines, d.span, enc);
         try js.objectField("severity");
         try js.write(1);
         try js.objectField("code");
-        try js.write(d.code);
+        try utf8.writeText(js, d.code);
         try js.objectField("source");
         try js.write("rite");
         try js.objectField("message");
-        if (d.hint) |h| try js.write(try std.fmt.allocPrint(arena, "{s}\nfix: {s}", .{ d.message, h })) else try js.write(d.message);
+        try utf8.writeText(js, if (d.hint) |h| try std.fmt.allocPrint(arena, "{s}\nfix: {s}", .{ d.message, h }) else d.message);
         try js.endObject();
-    };
-    try js.endArray();
-    try js.endObject();
+    }
+    return n;
 }
 
 /// The document declares something `pub`: it is a module for other files, not a script.
@@ -93,7 +118,7 @@ pub fn hover(js: *Stringify, arena: Allocator, r: *Result, off: u32, enc: Encodi
     try js.objectField("kind");
     try js.write("markdown");
     try js.objectField("value");
-    try js.write(try std.fmt.allocPrint(arena, "```rite\n{s}\n```", .{h.code}));
+    try utf8.writeText(js, try std.fmt.allocPrint(arena, "```rite\n{s}\n```", .{h.code}));
     try js.endObject();
     try js.objectField("range");
     try writeRange(js, r.lines, h.span, enc);
@@ -113,7 +138,7 @@ pub fn definition(js: *Stringify, arena: Allocator, r: *Result, uri: []const u8,
     }
     try js.beginObject();
     try js.objectField("uri");
-    try js.write(target);
+    try utf8.writeText(js, target);
     try js.objectField("range");
     try writeRange(js, lines, loc.span, enc);
     try js.endObject();
@@ -134,13 +159,17 @@ fn symbolList(js: *Stringify, lines: position.Lines, syms: []const index.Symbol,
     for (syms) |s| {
         // VS Code rejects an empty name, and a selection outside the range
         if (s.name.len == 0) continue;
-        const range: Span = .{ .start = @min(s.range.start, s.selection.start), .end = @max(s.range.end, s.selection.end) };
+        // both spans forwards first (recovery can leave one backwards), then the range grown to
+        // hold the selection
+        const sel = ordered(s.selection);
+        const whole = ordered(s.range);
+        const range: Span = .{ .start = @min(whole.start, sel.start), .end = @max(whole.end, sel.end) };
         try js.beginObject();
         try js.objectField("name");
-        try js.write(s.name);
+        try utf8.writeText(js, s.name);
         if (s.detail.len > 0) {
             try js.objectField("detail");
-            try js.write(s.detail);
+            try utf8.writeText(js, s.detail);
         }
         try js.objectField("kind");
         try js.write(@as(u8, switch (s.kind) {
@@ -155,12 +184,16 @@ fn symbolList(js: *Stringify, lines: position.Lines, syms: []const index.Symbol,
         try js.objectField("range");
         try writeRange(js, lines, range, enc);
         try js.objectField("selectionRange");
-        try writeRange(js, lines, s.selection, enc);
+        try writeRange(js, lines, sel, enc);
         try js.objectField("children");
         try symbolList(js, lines, s.children, enc);
         try js.endObject();
     }
     try js.endArray();
+}
+
+fn ordered(s: Span) Span {
+    return .{ .start = @min(s.start, s.end), .end = @max(s.start, s.end) };
 }
 
 /// `CompletionItem[]`.
@@ -170,7 +203,7 @@ pub fn completion(js: *Stringify, arena: Allocator, r: *Result, off: u32) Error!
     for (items) |it| {
         try js.beginObject();
         try js.objectField("label");
-        try js.write(it.label);
+        try utf8.writeText(js, it.label);
         try js.objectField("kind");
         try js.write(@as(u8, switch (it.kind) {
             .keyword => 14,
@@ -184,9 +217,37 @@ pub fn completion(js: *Stringify, arena: Allocator, r: *Result, off: u32) Error!
         }));
         if (it.detail.len > 0) {
             try js.objectField("detail");
-            try js.write(it.detail);
+            try utf8.writeText(js, it.detail);
         }
         try js.endObject();
     }
     try js.endArray();
+}
+
+const testing = std.testing;
+
+test "symbolList: an inverted name span still gives a selection inside the range" {
+    var arena_state = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena_state.deinit();
+    const a = arena_state.allocator();
+    const src = "abcdefghij\nklmnopqrst\n";
+    const lines = try position.Lines.init(a, src);
+    // what broken code can leave behind: the name's span runs backwards, past the range's end
+    const syms = [_]index.Symbol{.{ .name = "f", .detail = "", .kind = .function, .range = .{ .start = 0, .end = 5 }, .selection = .{ .start = 15, .end = 3 } }};
+    var aw: std.Io.Writer.Allocating = .init(a);
+    var js: Stringify = .{ .writer = &aw.writer };
+    try symbolList(&js, lines, &syms, .utf16);
+    const v = try std.json.parseFromSliceLeaky(std.json.Value, a, aw.written(), .{});
+    const sym = v.array.items[0].object;
+    const key = struct {
+        fn of(r: std.json.Value, end: []const u8) i64 {
+            const p = r.object.get(end).?.object;
+            return p.get("line").?.integer * 1000 + p.get("character").?.integer;
+        }
+    }.of;
+    const range = sym.get("range").?;
+    const sel = sym.get("selectionRange").?;
+    try testing.expect(key(range, "start") <= key(sel, "start"));
+    try testing.expect(key(sel, "start") <= key(sel, "end"));
+    try testing.expect(key(sel, "end") <= key(range, "end"));
 }

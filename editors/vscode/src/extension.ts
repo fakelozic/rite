@@ -16,13 +16,18 @@ let pending: Promise<void> = Promise.resolve(); // start/stop/restart run one at
 let warnedFor: string | undefined; // the `rite.path` the "not found" message was shown for
 let runTerminal: vscode.Terminal | undefined;
 let docs: { proc: ChildProcess; base: Promise<string> } | undefined;
+// `.rite` files created, changed or deleted on disk, for the server (a `use` of a file that
+// appears later, a `git checkout`); one watcher for every client, disposed with the extension
+let riteFiles: vscode.FileSystemWatcher | undefined;
 
 export function activate(context: vscode.ExtensionContext): void {
     output = vscode.window.createOutputChannel("rite", { log: true });
     trace = new TraceChannel();
+    riteFiles = vscode.workspace.createFileSystemWatcher("**/*.rite");
     context.subscriptions.push(
         output,
         trace,
+        riteFiles,
         vscode.commands.registerCommand("rite.restartServer", () => queue(restart)),
         vscode.commands.registerCommand("rite.runFile", runFile),
         vscode.commands.registerCommand("rite.openDocs", (page?: string) => openDocs(page)),
@@ -37,6 +42,12 @@ export function activate(context: vscode.ExtensionContext): void {
         }),
         vscode.window.onDidCloseTerminal((t) => {
             if (t === runTerminal) runTerminal = undefined;
+        }),
+        // a relative `rite.path` can be used once the workspace is trusted
+        vscode.workspace.onDidGrantWorkspaceTrust(() => {
+            warnedFor = undefined;
+            stopDocs();
+            queue(restart);
         }),
     );
     queue(start);
@@ -74,14 +85,38 @@ function isExecutableFile(p: string): boolean {
 }
 
 /**
+ * The folder a relative `rite.path` (`./zig-out/bin/rite`) is resolved against: the first
+ * workspace folder on disk, and only in a trusted workspace (otherwise a repository could ship
+ * the binary the editor runs). Undefined when there is none.
+ */
+function relativeBase(): string | undefined {
+    if (!vscode.workspace.isTrusted) return undefined;
+    return vscode.workspace.workspaceFolders?.find((f) => f.uri.scheme === "file")?.uri.fsPath;
+}
+
+/** The `rite.path` value is a relative path (not a bare name, not `~/...`, not absolute). */
+function isRelativePath(p: string): boolean {
+    return (p.includes("/") || p.includes(path.sep)) && !path.isAbsolute(p) && p !== "~" && !p.startsWith("~/");
+}
+
+/**
  * The binary to run, or undefined. A bare name is looked up on PATH; for the default `rite`, a
  * binary in `~/.local/bin` is used when PATH has none (VS Code started from a desktop launcher
- * often has a shorter PATH than a terminal). A leading `~` is expanded.
+ * often has a shorter PATH than a terminal). A leading `~` is expanded. A relative path is
+ * resolved against the workspace folder (`relativeBase`), never the extension host's own
+ * working folder.
  */
 function resolveBinary(): string | undefined {
     const configured = configuredPath();
-    const p = configured === "~" || configured.startsWith("~/") ? path.join(os.homedir(), configured.slice(1)) : configured;
-    if (p.includes("/") || p.includes(path.sep)) return isExecutableFile(p) ? path.resolve(p) : undefined;
+    let p = configured === "~" || configured.startsWith("~/") ? path.join(os.homedir(), configured.slice(1)) : configured;
+    if (p.includes("/") || p.includes(path.sep)) {
+        if (!path.isAbsolute(p)) {
+            const base = relativeBase();
+            if (base === undefined) return undefined;
+            p = path.resolve(base, p);
+        }
+        return isExecutableFile(p) ? p : undefined;
+    }
     for (const dir of (process.env["PATH"] ?? "").split(path.delimiter)) {
         if (dir !== "" && isExecutableFile(path.join(dir, p))) return path.join(dir, p);
     }
@@ -121,7 +156,9 @@ async function binaryOrWarn(needLsp = false): Promise<string | undefined> {
     if (warnedFor !== configured) {
         warnedFor = configured;
         const msg =
-            bin === undefined
+            bin === undefined && isRelativePath(configured) && relativeBase() === undefined
+                ? `rite: "rite.path" is a relative path (\`${configured}\`), which is resolved against the workspace folder: that needs a trusted workspace with a folder open. Highlighting still works; trust the workspace, or set an absolute path.`
+                : bin === undefined
                 ? `rite: couldn't find the rite binary (\`${configured}\`). Highlighting still works; set "rite.path" for errors, hover and completion.`
                 : got === "no-lsp"
                   ? `rite: \`${bin}\` has no \`lsp\` command (it is older than the language server). Highlighting still works; update rite, or set "rite.path" to a newer binary.`
@@ -187,6 +224,7 @@ async function start(): Promise<void> {
     const serverOptions: ServerOptions = { command: bin, args: ["lsp"] };
     const clientOptions: LanguageClientOptions = {
         documentSelector: [{ language: "rite" }],
+        ...(riteFiles !== undefined ? { synchronize: { fileEvents: riteFiles } } : {}),
         outputChannel: output,
         ...(trace !== undefined ? { traceOutputChannel: trace } : {}),
     };
@@ -255,11 +293,13 @@ async function runFile(): Promise<void> {
 /**
  * The address of the docs server (`http://127.0.0.1:PORT`), starting the one `rite --docs
  * --no-open` this extension owns if it isn't running. rite prints
- * `rite: the docs are at http://127.0.0.1:PORT/index.html` on stderr once it listens.
+ * `rite: the docs are at http://127.0.0.1:PORT/index.html` on stderr once it listens. Its stdin
+ * is a pipe that stays open: with `--exit-on-stdin-close` the server stops when the pipe closes,
+ * which also happens when the extension host dies without `deactivate` (a crash, kill -9).
  */
 function docsBase(bin: string): Promise<string> {
     if (docs !== undefined) return docs.base;
-    const proc = spawn(bin, ["--docs", "--no-open"], { stdio: ["ignore", "ignore", "pipe"] });
+    const proc = spawn(bin, ["--docs", "--no-open", "--exit-on-stdin-close"], { stdio: ["pipe", "ignore", "pipe"] });
     const base = new Promise<string>((resolve, reject) => {
         let seen = "";
         const timer = setTimeout(() => reject(new Error("the docs server didn't print its address")), 10000);

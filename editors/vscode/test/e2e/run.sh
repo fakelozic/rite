@@ -5,7 +5,8 @@
 # editors/vscode after `npm run bundle`.
 #   sh run.sh        against a fake rite (fake-rite.js): every client command
 #   sh run.sh real   against the real server, ../../zig-out/bin/rite (build it first): diagnostics,
-#                    hover, definition, outline, completion and unsaved edits (suite-real.js)
+#                    hover, definition, outline, completion, unsaved edits, errors in a used file
+#                    that isn't open, and a used file created on disk later (suite-real.js)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 ext=$(cd "$here/../.." && pwd)
@@ -22,6 +23,9 @@ work="$ext/.zig-cache/e2e-$mode"
 rm -rf "$work"
 mkdir -p "$work/home/.local/bin" "$work/bin" "$work/run" "$work/data/User" "$work/extensions"
 chmod 700 "$work/run"
+# a copy of the fixture: the suites may create files in it
+cp -R "$fixture" "$work/fixture"
+fixture="$work/fixture"
 # rite is reachable only through the ~/.local/bin fallback
 ln -s "$rite" "$work/home/.local/bin/rite"
 # openExternal ends in xdg-open: record the address instead of opening a browser

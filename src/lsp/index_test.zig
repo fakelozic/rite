@@ -185,3 +185,86 @@ test "outline: declarations with their members, ranges and details" {
     // ranges hold their names
     for (syms) |s| try std.testing.expect(s.range.start <= s.selection.start and s.selection.end <= s.range.end);
 }
+
+const dup_src =
+    \\struct P {
+    \\    x: Int
+    \\}
+    \\
+    \\struct P {
+    \\    a: Int
+    \\    b: Int
+    \\    c: Int
+    \\}
+    \\
+    \\enum E {
+    \\    one
+    \\}
+    \\
+    \\enum E {
+    \\    uno
+    \\    dos
+    \\    tres
+    \\}
+    \\
+    \\fn main() {
+    \\    let p = P { x: 1 }
+    \\    print("{p.x}")
+    \\}
+;
+
+test "a type declared twice: the second one's fields and variants mean nothing (no crash, no jump to the first)" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    var mem: loader.Memory = .{};
+    try mem.put(arena, "dup.rite", dup_src);
+    var diags: diag.List = .{ .gpa = arena };
+    const g = try loader.load(arena, mem.provider(), "dup.rite", &diags, .{ .recover = true });
+    var f: Fixture = .{ .g = g, .an = try check.analyzeGraph(arena, &g, &diags) };
+    try std.testing.expect(f.an.diags.len >= 2); // E101 twice
+    for ([_][]const u8{ "a: Int", "b: Int", "c: Int", "uno", "dos", "tres", "P {\n    a", "E {\n    uno" }) |name| {
+        const off = at(dup_src, name, 0, 0);
+        try std.testing.expect(index.definition(f.w(), 0, off) == null);
+        try std.testing.expect((try index.hover(arena, f.w(), 0, off)) == null);
+    }
+    // the first declaration still answers
+    try std.testing.expectEqualStrings("P.x: Int", (try index.hover(arena, f.w(), 0, at(dup_src, "x: Int", 0, 0))).?.code);
+    try std.testing.expectEqualStrings("E.one", (try index.hover(arena, f.w(), 0, at(dup_src, "one", 0, 0))).?.code);
+    try std.testing.expectEqual(at(dup_src, "x: Int", 0, 0), index.definition(f.w(), 0, at(dup_src, "x: 1", 0, 0)).?.span.start);
+}
+
+const typo_src =
+    \\enum Shape {
+    \\    circle(r: Float)
+    \\    rect(w: Float, h: Float)
+    \\}
+    \\
+    \\fn area(s: Shape) -> Float {
+    \\    match s {
+    \\        squar(x) => return x
+    \\        rect(w, h) => return w * h
+    \\    }
+    \\}
+    \\
+    \\fn main() {
+    \\    print("{area(Shape.circle(1.0))}")
+    \\}
+;
+
+test "a misspelled variant in a match arm means nothing (not the enum's first variant)" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    var mem: loader.Memory = .{};
+    try mem.put(arena, "typo.rite", typo_src);
+    var diags: diag.List = .{ .gpa = arena };
+    const g = try loader.load(arena, mem.provider(), "typo.rite", &diags, .{ .recover = true });
+    var f: Fixture = .{ .g = g, .an = try check.analyzeGraph(arena, &g, &diags) };
+    try std.testing.expect(f.an.diags.len >= 1); // E182
+    const off = at(typo_src, "squar", 0, 1);
+    try std.testing.expect(index.definition(f.w(), 0, off) == null);
+    try std.testing.expect((try index.hover(arena, f.w(), 0, off)) == null);
+    // the arm after it still resolves
+    try std.testing.expectEqualStrings("Shape.rect(w: Float, h: Float)", (try index.hover(arena, f.w(), 0, at(typo_src, "rect(w, h)", 0, 1))).?.code);
+}

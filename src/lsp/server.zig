@@ -11,6 +11,9 @@ const protocol = @import("protocol.zig");
 const position = @import("position.zig");
 const features = @import("features.zig");
 const workspace = @import("workspace.zig");
+const utf8 = @import("utf8.zig");
+const used = @import("used.zig");
+const uri_mod = @import("uri.zig");
 
 const Allocator = std.mem.Allocator;
 const Value = std.json.Value;
@@ -45,16 +48,19 @@ pub const Server = struct {
     state: enum { uninitialized, running, shutting_down } = .uninitialized,
     enc: position.Encoding = .utf16,
     ws: workspace.Workspace,
+    /// what was last published for files the open documents use but that aren't open
+    used: used.UsedFiles,
     /// one message's scratch memory, reset after each
     msg_arena: std.heap.ArenaAllocator,
     exit_code: ?u8 = null,
 
     pub fn init(gpa: Allocator, io: std.Io, in: *std.Io.Reader, out: *Writer, log: ?*Writer) Server {
-        return .{ .io = io, .in = in, .out = out, .log = log, .ws = .{ .gpa = gpa, .io = io }, .msg_arena = .init(gpa) };
+        return .{ .io = io, .in = in, .out = out, .log = log, .ws = .{ .gpa = gpa, .io = io }, .used = .{ .gpa = gpa }, .msg_arena = .init(gpa) };
     }
 
     pub fn deinit(s: *Server) void {
         s.ws.deinit();
+        s.used.deinit();
         s.msg_arena.deinit();
     }
 
@@ -64,6 +70,11 @@ pub const Server = struct {
             const a = s.msg_arena.allocator();
             const body = protocol.read(s.in, a, s.log) catch |e| switch (e) {
                 error.OutOfMemory => return error.OutOfMemory,
+                // the framing is lost: stop, and the client starts a new server
+                error.NoContentLength => {
+                    s.say("rite lsp: a message came without a usable Content-Length header, so where it ends is unknown; stopping (the editor starts a new server)\n", .{});
+                    return 1;
+                },
                 error.HeaderTooLong, error.ReadFailed => {
                     s.say("rite lsp: can't read the input ({s}); stopping\n", .{@errorName(e)});
                     return 1;
@@ -72,7 +83,8 @@ pub const Server = struct {
             const b = body orelse return if (s.state == .shutting_down) 0 else 1;
             try s.handle(a, b);
             if (s.exit_code) |c| return c;
-            if (!protocol.hasMessage(s.in.buffered())) try s.checkChanged(a);
+            // only while running: after `shutdown` the client expects nothing but replies
+            if (s.state == .running and !protocol.hasMessage(s.in.buffered())) try s.checkChanged(a);
         }
     }
 
@@ -82,7 +94,8 @@ pub const Server = struct {
         w.flush() catch {};
     }
 
-    fn handle(s: *Server, a: Allocator, body: []const u8) Error!void {
+    fn handle(s: *Server, a: Allocator, body: []u8) Error!void {
+        utf8.fixSurrogates(body);
         const v = std.json.parseFromSliceLeaky(Value, a, body, .{}) catch |e| switch (e) {
             error.OutOfMemory => return error.OutOfMemory,
             else => return s.sendError(a, .null, protocol.code.parse_error, "the message is not valid JSON"),
@@ -139,7 +152,8 @@ pub const Server = struct {
         const d = s.ws.get(uri) orelse return s.reply(a, id, null);
         try s.fresh(a, d);
         const r = &d.result.?;
-        const off = if (line) |l| r.lines.offset(.{ .line = l, .character = character.? }, s.enc) else 0;
+        // the outline needs no position (a client may still send half of one)
+        const off = if (kind == .symbols) 0 else r.lines.offset(.{ .line = line.?, .character = character.? }, s.enc);
 
         var aw: Writer.Allocating = .init(a);
         var js: Stringify = .{ .writer = &aw.writer };
@@ -183,6 +197,17 @@ pub const Server = struct {
         }
         // before `initialize` and after `shutdown`, notifications are dropped; `$/...` always
         if (s.state != .running or std.mem.startsWith(u8, method, "$/")) return;
+        if (eql(u8, method, "workspace/didChangeWatchedFiles")) {
+            // a `.rite` file was created, changed or deleted on disk: re-check its users
+            const changes = field(params, "changes") orelse return;
+            if (changes != .array) return;
+            for (changes.array.items) |c| {
+                const u = str(field(c, "uri")) orelse continue;
+                const p = try uri_mod.toPath(s.msg_arena.allocator(), u) orelse continue;
+                s.ws.diskChanged(p);
+            }
+            return;
+        }
         const doc = field(params, "textDocument");
         const uri = str(field(doc, "uri")) orelse return;
         if (eql(u8, method, "textDocument/didOpen")) {
@@ -196,7 +221,10 @@ pub const Server = struct {
             const text = str(field(changes.array.items[changes.array.items.len - 1], "text")) orelse return;
             try s.ws.change(d, protocol.int(field(doc, "version")) orelse d.version, text);
         } else if (eql(u8, method, "textDocument/didClose")) {
-            if (s.ws.close(uri)) try s.publish(s.msg_arena.allocator(), uri, null, null);
+            if (s.ws.close(uri)) {
+                try s.publish(s.msg_arena.allocator(), uri, null, null);
+                try s.syncUsed(s.msg_arena.allocator());
+            }
         }
     }
 
@@ -205,6 +233,12 @@ pub const Server = struct {
         if (!d.dirty and d.result != null) return;
         try s.ws.analyze(d);
         try s.publish(a, d.uri, d.version, &d.result.?);
+        try s.syncUsed(a);
+    }
+
+    /// Publish what changed for the used files that aren't open (`used.zig`).
+    fn syncUsed(s: *Server, a: Allocator) Error!void {
+        for (try s.used.sync(a, &s.ws, s.enc)) |body| try s.send(body);
     }
 
     /// Check every document that changed, or whose used files changed, and publish.

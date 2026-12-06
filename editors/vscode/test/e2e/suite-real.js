@@ -2,6 +2,7 @@
 // as --extensionTestsPath expects. Edits stay in memory: the fixture files are never saved.
 "use strict";
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
 const path = require("node:path");
 const vscode = require("vscode");
 
@@ -75,4 +76,25 @@ exports.run = async function () {
     });
     assert.equal(back[0].range.start.line, 4);
     console.log("ok unsaved edits of a used file", back[0].code);
+
+    // uses.rite uses broken.rite (on disk, never opened, one error) and later.rite (missing)
+    const uses = vscode.Uri.file(path.join(root, "uses.rite"));
+    const broken = vscode.Uri.file(path.join(root, "broken.rite"));
+    await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(uses));
+    const missing = await until("E301 for the missing file", () => {
+        const d3 = vscode.languages.getDiagnostics(uses);
+        return d3.length === 1 && d3;
+    });
+    assert.equal(missing[0].code, "E301");
+    const inBroken = await until("the used file's own error, under its URI", () => {
+        const d4 = vscode.languages.getDiagnostics(broken);
+        return d4.length === 1 && d4;
+    });
+    assert.deepEqual([inBroken[0].code, inBroken[0].range.start.line], ["E261", 1]);
+    console.log("ok errors in a used file that isn't open", inBroken[0].code);
+
+    // later.rite appears on disk (not in the editor): the file watcher tells the server
+    fs.writeFileSync(path.join(root, "later.rite"), "pub fn one() -> Int {\n    return 1\n}\n");
+    await until("E301 gone after the file is created on disk", () => vscode.languages.getDiagnostics(uses).length === 0);
+    console.log("ok a used file created on disk");
 };

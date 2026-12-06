@@ -63,8 +63,7 @@ pub const Lines = struct {
     /// The editor position of byte `off` (clamped to the text, and moved back to the start of
     /// the character it is in).
     pub fn position(l: Lines, off: u32, enc: Encoding) Position {
-        var o: u32 = @min(off, @as(u32, @intCast(l.text.len)));
-        while (o > 0 and o < l.text.len and l.text[o] & 0xC0 == 0x80) o -= 1;
+        const o: u32 = @min(off, @as(u32, @intCast(l.text.len)));
         // the last line that starts at or before `o`
         var lo: usize = 0;
         var hi: usize = l.starts.len;
@@ -76,7 +75,10 @@ pub const Lines = struct {
         var i: u32 = l.starts[lo];
         var units: u32 = 0;
         while (i < end) {
-            const n = charLen(l.text[i..end]);
+            // the character's own length (not cut at `end`), so an offset inside a character
+            // stops at its start; a stray byte is a character of its own, as in `offset`
+            const n = charLen(l.text[i..]);
+            if (i + n > end) break;
             units += switch (enc) {
                 .utf8 => n,
                 .utf16 => if (n == 4) 2 else 1,
@@ -143,4 +145,19 @@ test "empty text and broken UTF-8" {
     defer a.free(b.starts);
     try testing.expectEqual(Position{ .line = 0, .character = 3 }, b.position(3, .utf16));
     try testing.expectEqual(@as(u32, 5), b.offset(.{ .line = 0, .character = 9 }, .utf16));
+}
+
+test "stray continuation bytes at a line's start stay on that line" {
+    const a = testing.allocator;
+    // invalid UTF-8 (only a file from disk can hold it): each stray byte is one character
+    const text = "a\n\x80\x80b\n";
+    const l = try Lines.init(a, text);
+    defer a.free(l.starts);
+    try testing.expectEqual(Position{ .line = 1, .character = 0 }, l.position(2, .utf16));
+    try testing.expectEqual(Position{ .line = 1, .character = 1 }, l.position(3, .utf16));
+    try testing.expectEqual(Position{ .line = 1, .character = 2 }, l.position(4, .utf8));
+    for (0..text.len + 1) |o| {
+        const off: u32 = @intCast(o);
+        try testing.expectEqual(off, l.offset(l.position(off, .utf16), .utf16));
+    }
 }

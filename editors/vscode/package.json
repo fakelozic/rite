@@ -109,7 +109,7 @@
           "type": "string",
           "default": "rite",
           "scope": "machine-overridable",
-          "markdownDescription": "The `rite` binary. A bare name is looked up on `PATH`; if the default `rite` isn't there, `~/.local/bin/rite` is tried. A leading `~` is expanded. Changing it restarts the language server."
+          "markdownDescription": "The `rite` binary. A bare name is looked up on `PATH`; if the default `rite` isn't there, `~/.local/bin/rite` is tried. A leading `~` is expanded. A relative path (`./zig-out/bin/rite`) is resolved against the first workspace folder, and only in a trusted workspace. Changing it restarts the language server."
         },
         "rite.trace.server": {
           "type": "string",

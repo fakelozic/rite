@@ -334,5 +334,9 @@ test {
     _ = @import("lsp/position.zig");
     _ = @import("lsp/uri.zig");
     _ = @import("lsp/protocol.zig");
+    _ = @import("lsp/utf8.zig");
+    _ = @import("lsp/features.zig");
     _ = @import("lsp/server_test.zig");
+    _ = @import("lsp/server_files_test.zig");
+    _ = @import("lsp/workspace_test.zig");
 }

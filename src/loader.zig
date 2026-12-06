@@ -147,6 +147,10 @@ pub const Graph = struct {
 pub const Options = struct {
     /// parse with `parser.parseRecover` (editors), so every file gives a program
     recover: bool = false,
+    /// keep every path absolute when the entry's is (editors turn paths into URIs and match them
+    /// with open documents); otherwise a folder reached through a symlink is shortened relative
+    /// to the working folder, for messages
+    keep_absolute: bool = false,
 };
 
 const State = enum { loading, done };
@@ -170,6 +174,7 @@ const Loader = struct {
 
     /// `dir` (absolute) relative to the working folder when it is inside it, for messages.
     fn shortDir(l: *Loader, dir: []const u8) []const u8 {
+        if (l.opts.keep_absolute) return dir;
         const cwd = l.provider.vtable.canonical(l.provider.ctx, l.arena, ".") orelse return dir;
         if (std.mem.eql(u8, dir, cwd)) return ".";
         if (std.mem.startsWith(u8, dir, cwd) and dir.len > cwd.len and dir[cwd.len] == '/') return dir[cwd.len + 1 ..];

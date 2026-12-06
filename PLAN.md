@@ -90,7 +90,7 @@ peak-memory budgets).
 
 ```
 source → lexer → parser → AST → checker → reference interpreter (oracle, + runtime type monitor)
-                                        → compiler → typed register bytecode → VM (milestone 4)
+                                        → compiler → typed register bytecode → VM (milestone 5)
 ```
 - Static binary, no libc, start-up ≤ 2 ms.
 - **Memory:** refcount + copy-on-write for List/Map/struct/Str. Value semantics means no cycles, so no
@@ -169,7 +169,7 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
 - Tested in an isolated VS Code profile (`--user-data-dir`, `--extensions-dir`); installed into the
   user's VS Code (they asked, 2026-12-06), settings changed only when they ask.
 
-## 6. Concurrency (milestone 5)
+## 6. Concurrency (milestone 7)
 
 - **User decision: OS-thread pool first.** `scope { spawn f() }` waits for its tasks; `parallel for`;
   results returned explicitly. Error policy: an unhandled child error cancels siblings, joins all,
@@ -275,16 +275,36 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
    extension step 1 (highlighting).
    Gate: `scripts/check.sh` green, every code tested, 24 h fuzz without a crash, baseline recorded.
    **First code push after this gate.**
-2. **Linux library + effects on the oracle**, with v0.1 language additions.
+2. **Complete the language** (user decision 2026-12-06, the next work after checkpoint 3): the
+   rest of the library (`csv`, `regex`), permissions (`allow` effects, §7), the v0.1 language
+   additions (§3), packages (what this covers is still to decide: fetching other people's packages
+   is a non-goal in §1 and §10), raw strings, a dynamic `json.Value`, and the rest of 1b/2.
    Gate: all 11 bench tasks plus held-out Linux tasks; escape tests pass; AI test ≥ Python baseline on
-   correct output within 3 repair rounds.
-3. **Spec freeze v0.1:** no syntax change without an AI-test reason.
-4. **VM:** stackless, typed registers, RC + COW. Gate: matches the oracle everywhere; zero leaks;
-   start-up ≤ 2 ms; check + run of a 1,000-line script ≤ 15 ms; agent-shaped benchmarks (100 MB log,
-   50 MB JSON, 10⁶ files, 1,000 processes) at least as fast as CPython.
-5. **Thread pool concurrency.** Gate: `parallel for` over commands scales with cores; no orphans after
-   cancellation; deterministic-scheduler tests.
-6. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
+   correct output within 3 repair rounds. No measurement or VM work before milestone 3 (the user:
+   "spec freeze will be good point to measure not before").
+3. **"Spec freeze" point = the language is complete.** Nothing is actually frozen: breaking changes
+   stay allowed (no editions yet, §10). Here feature work **pauses for a research phase**: read
+   papers, clone and study language runtimes (experimental ones too), build small prototypes and
+   measure them on rite's benchmarks, then pick the design on evidence. There is no legacy code to
+   protect, so value representation, memory, the VM and the compile tier may be redesigned freely.
+4. **Measure everything**, from triggering `rite` to the process ending: every phase of every path,
+   off by default and about free when off. CLI: process start, load, lex, parse, check, run, exit
+   (time and memory per phase). LSP: frame read, JSON parse, analyze (load/parse/check), the feature
+   (e.g. completion), JSON write, and the client-side round trip in the extension. Then benchmarks
+   against Python, Bun, Lua 5.4, LuaJIT and Go (Go is a stretch aim). Baseline (2026-12-06,
+   10M-iteration int loop): rite tree-walker 0.29 s / 2.1 MB; Python 0.53 s / 10 MB; Lua 5.4
+   0.07 s / 3 MB; LuaJIT 0.02 s; Bun 0.01 s / 31 MB.
+5. **VM:** stackless, typed registers, RC + COW (or what the research phase picks). Gate: matches the
+   oracle everywhere; zero leaks; start-up ≤ 2 ms; check + run of a 1,000-line script ≤ 15 ms;
+   agent-shaped benchmarks (100 MB log, 50 MB JSON, 10⁶ files, 1,000 processes) **faster than
+   Lua 5.4, with the lowest peak memory of the runtimes compared** (Python, Bun, Lua 5.4, LuaJIT;
+   Go as the stretch aim). The goal, in the user's words: "if we can't make it fastest while taking
+   lowest resources not point in making".
+6. **Machine-code tier**, after the VM.
+7. **Thread pool concurrency** (§6; the user hasn't placed it in the new order, so it stays after the
+   VM). Gate: `parallel for` over commands scales with cores; no orphans after cancellation;
+   deterministic-scheduler tests.
+8. **Optional speed work** (M:N, io_uring, assembly) only with a benchmark that shows the need.
 
 ## 10. Decisions log
 
@@ -412,6 +432,39 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   the real binary over pipes (`lsp_test.sh`, in `check.sh`) and VS Code against the real server
   (`npm run test:e2e:real`, isolated, opt-in). Not built: member completion after `.`, locals in
   a function whose body doesn't parse (only its parameters are offered).
+- **2026-12-06 checkpoint 3 (397cb88, the language server) reviewed** by Opus (10 findings, with
+  repro scripts) and Neon (8, checked against the code); reviews kept locally. All fixed, each with
+  a regression test that failed first, except where noted:
+  - crashes: `documentSymbol` with half a `position` (`character.?` on null); hover on a field or
+    variant of a type declared twice (the second declaration indexed the first one's lists; only
+    the declaration the checker registered is walked now, and `describe` bounds-checks).
+  - wrong answers: a misspelled variant in a `match` arm read as variant 0 (looked up by name now);
+    `Lines.position` walked back over stray continuation bytes into the line above; an inverted
+    span could put an outline entry's selection outside its range.
+  - multi-file: a `use` of a missing file stayed an error after the file appeared. Each analysis now
+    records every path it asked for, found or not, and a document opening, changing or closing at
+    one of them, or a `workspace/didChangeWatchedFiles` event there (the client watches
+    `**/*.rite`), marks it dirty. Document paths are normalized (`.`, `..`, `//`), the loader keeps
+    paths absolute for editors (`Options.keep_absolute`; an entry that is a symlink gave a
+    cwd-relative path and a `file:///lib/...` definition), and an open buffer is also found by its
+    real path, so a folder opened through a symlink still sees unsaved edits.
+  - errors in a used file: `rite check` reports them, the editor showed nothing. Decided: each file's
+    own problems are published under its own URI (`src/lsp/used.zig`); a used file that is open
+    speaks for itself; one that drops out gets `[]`. Replaces "diagnostics for the open document
+    only" from the LSP entry above.
+  - protocol: a header block without a usable `Content-Length` now stops the server (exit 1; the
+    client restarts it) instead of leaving it alive and deaf; text that isn't UTF-8 goes out as a
+    string with U+FFFD, not a JSON array (`utf8.writeText`); a lone surrogate escape from the client
+    becomes `\uFFFD` before parsing (same UTF-16 length) instead of dropping the change; nothing is
+    published after `shutdown`; the analysis arena keeps at most 1 MiB between versions.
+  - client: a relative `rite.path` is resolved against the first workspace folder, only in a trusted
+    workspace (not the extension host's working folder); the docs server gets
+    `--exit-on-stdin-close` (new flag) and a stdin pipe, so it stops when the extension host dies
+    without cleanup. The flag is opt-in rather than `--no-open` changing behavior: a person running
+    `rite --docs --no-open </dev/null` must not see it exit at once.
+  Checked: every Opus repro re-run (f17 no longer crashes, f05/f11/f18 now right), the capped fuzzer
+  (13.2M requests, no crash), `lsp_test.sh` (4 new cases), `serve_test.sh`. Not run: the VS Code
+  e2e suites (Electron doesn't start under the 1.5 GB address-space cap the tests run with).
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

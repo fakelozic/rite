@@ -11,9 +11,11 @@ const std = @import("std");
 const bundle = @embedFile("docs_bundle");
 
 pub const usage =
-    \\usage: rite --docs [PAGE] [--no-open | --print-path]
+    \\usage: rite --docs [PAGE] [--no-open] [--exit-on-stdin-close] | rite --docs [PAGE] --print-path
     \\  PAGE: a page such as `start`, `reference`, `errors/E142` or just `E142` (default: the home page)
     \\  --no-open: serve the docs and print the address, but don't open a browser
+    \\  --exit-on-stdin-close: stop the server when its stdin closes (an editor that starts it with a
+    \\    pipe; when the editor dies, even without cleanup, the pipe closes and the server goes with it)
     \\  --print-path: write the docs to the cache folder and print the page's file path; nothing is served
     \\
 ;
@@ -59,18 +61,21 @@ pub fn cmd(a: std.mem.Allocator, io: std.Io, env: *std.process.Environ.Map, args
     var page: []const u8 = "";
     var print_only = false;
     var no_open = false;
+    var stdin_lifeline = false;
     for (args) |arg| {
         if (std.mem.eql(u8, arg, "--print-path")) {
             print_only = true;
         } else if (std.mem.eql(u8, arg, "--no-open")) {
             no_open = true;
+        } else if (std.mem.eql(u8, arg, "--exit-on-stdin-close")) {
+            stdin_lifeline = true;
         } else if (std.mem.startsWith(u8, arg, "-") or page.len > 0) {
             try errw.print("rite: unexpected argument `{s}`\n{s}", .{ arg, usage });
             return 64;
         } else page = arg;
     }
-    if (print_only and no_open) {
-        try errw.print("rite: use either --print-path or --no-open, not both\n{s}", .{usage});
+    if (print_only and (no_open or stdin_lifeline)) {
+        try errw.print("rite: --print-path serves nothing, so it takes neither --no-open nor --exit-on-stdin-close\n{s}", .{usage});
         return 64;
     }
     const b = try parse(a);
@@ -83,7 +88,13 @@ pub fn cmd(a: std.mem.Allocator, io: std.Io, env: *std.process.Environ.Map, args
         try errw.writeAll(", and errors/E### for each error code\n");
         return 64;
     }
-    if (!print_only) return serve(a, io, env, b.files, want, no_open, errw);
+    if (!print_only) {
+        if (stdin_lifeline) watchStdin() catch |e| {
+            try errw.print("rite: couldn't watch stdin: {s}\n", .{@errorName(e)});
+            return 1;
+        };
+        return serve(a, io, env, b.files, want, no_open, errw);
+    }
 
     const cache = if (env.get("XDG_CACHE_HOME")) |x| (if (x.len > 0 and x[0] == '/') x else null) else null;
     const base = cache orelse blk: {
@@ -100,6 +111,29 @@ pub fn cmd(a: std.mem.Allocator, io: std.Io, env: *std.process.Environ.Map, args
     };
     try out.print("{s}/{s}\n", .{ dir, want });
     return 0;
+}
+
+/// A thread that reads (and drops) stdin until it closes, then ends the process. A pipe closes
+/// when every process holding its other end is gone, however it went (crash, kill -9), and a
+/// read on a pipe whose writer is already gone returns at once: no race with a parent that dies
+/// before this starts.
+fn watchStdin() !void {
+    const t = try std.Thread.spawn(.{ .stack_size = 64 << 10 }, readUntilClosed, .{});
+    t.detach();
+}
+
+fn readUntilClosed() void {
+    const linux = std.os.linux;
+    var buf: [512]u8 = undefined;
+    while (true) {
+        const rc = linux.read(0, &buf, buf.len);
+        switch (linux.errno(rc)) {
+            .SUCCESS => if (rc == 0) break,
+            .INTR => {},
+            else => break,
+        }
+    }
+    std.process.exit(0);
 }
 
 fn find(files: []const File, path: []const u8) ?File {
