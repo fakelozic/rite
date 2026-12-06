@@ -1,0 +1,24 @@
+# `fail(...)` gives no value, so it may stand where any value goes: in a conversion, in json.encode.
+# expect-exit: 1
+# expect-err: stop here
+use json
+
+fn as_int(ok: Bool) -> Int! {
+    return if_ok(ok)?
+}
+
+fn if_ok(ok: Bool) -> Int! {
+    if ok {
+        return 1
+    }
+    return Int(fail("stop here"))
+}
+
+fn text() -> Str! {
+    return json.encode(fail("unused"))?
+}
+
+fn main()! {
+    print(as_int(true)?)
+    print(Float(fail("stop here")))
+}

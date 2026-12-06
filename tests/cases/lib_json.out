@@ -17,6 +17,7 @@ ErrorKind.invalid: json: .port: expected Int, got number 1.5 (line 1, column 10)
 ErrorKind.invalid: json: .port: number 99999999999999999999 doesn't fit in Int (line 1, column 10); declare it Float
 ErrorKind.invalid: json: line 1, column 2: lone surrogate `\ud800` (a \uD800-\uDBFF escape must be followed by \uDC00-\uDFFF)
 ErrorKind.invalid: json: line 1, column 10: expected a value, got `NaN`; JSON has no NaN or Infinity
+ErrorKind.invalid: json: line 1, column 47: expected a value, got `nullify`
 ErrorKind.invalid: json: line 1, column 38: expected the end of the text, got number 3
 [1.0,2.5,-0.0,0.000001,1e-7,1e+21,1e+300]
 {}

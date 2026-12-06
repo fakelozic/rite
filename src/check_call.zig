@@ -138,6 +138,11 @@ pub fn checkCall(c: *Checker, e: *Expr, callee: *Expr, args: []*Expr, want: ?Id)
                 }
                 const t = c.checkExpr(args[0], null);
                 if (t == T.invalid) return if (name[0] == 'I') T.int else if (name[0] == 'F') T.float else T.str;
+                // `Int(fail("..."))`: the argument never gives a value, so any conversion fits
+                if (t == T.never) {
+                    callee.res = .{ .conversion = if (name[0] == 'I') .to_int else if (name[0] == 'F') .to_float else .to_str };
+                    return if (name[0] == 'I') T.int else if (name[0] == 'F') T.float else T.str;
+                }
                 if (name[0] == 'I') {
                     callee.res = .{ .conversion = .to_int };
                     if (t == T.str) c.err("E272", e.span, "parse it: `s.to_int() ?? 0` (a string may not be a number)", "`Int(...)` can't take a Str", .{}) else if (t != T.float and t != T.int and t != T.bool_) c.err("E272", e.span, "`Int(...)` takes a Float (truncating), a Bool or an Int", "`Int(...)` can't take a `{s}`", .{c.tname(t)});

@@ -26,6 +26,8 @@ pub fn run(c: *Ctx) RunError!Value {
         .time_local => {
             const t = c.args[0].int;
             if (it.zone == null) it.zone = zone.load(it.a, if (it.environ) |m| m.get("TZ") else null);
+            // range first: a zone's rules add offsets to `t`, which must not overflow
+            _ = try inRange(c, t, 0);
             const off = it.zone.?.offsetAt(t);
             return c.text(try text(c, civil.split(try inRange(c, t, off)), ' ', false));
         },

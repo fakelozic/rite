@@ -249,7 +249,7 @@ pub fn checkExprInner(c: *Checker, e: *Expr, want: ?Id) Id {
                         c.err("E172", ix.index.span, "count from the end explicitly: `xs[xs.len() - 1]`, or use `xs.last()`", "a List index can't be negative", .{});
                     }
                     if (it != T.int and it != T.invalid) {
-                        const h: ?[]const u8 = if (it == T.float) "use `//` for whole-number division, or `Int(x)`" else null;
+                        const h: ?[]const u8 = if (it == T.float) "convert it: `Int(x)` (cuts off the fraction); `/` on two Ints gives an Int" else null;
                         c.err("E170", ix.index.span, h orelse "use an Int position", "a List index must be an Int, not `{s}`", .{c.tname(it)});
                     }
                     return el;

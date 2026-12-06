@@ -93,7 +93,7 @@ pub fn declareBuiltinModules(c: *Checker, u: ast.Use) !void {
         if (stdlib.isLater(n)) {
             c.err("E105", ns, "it comes in a later version; the built-in modules now are `fs`, `env`, `hash`, `proc`, `time` and `json`", "module `{s}` isn't available yet", .{n});
         } else {
-            const fix = if (pythonModule(n)) |h| h else if (diag.closest(n, &.{ "fs", "env", "hash" })) |b| c.hint("did you mean `use {s}`?", .{b}) else c.hint("the built-in modules are `fs`, `env` and `hash`; a file of your own is `use \"./{s}.rite\"`", .{n});
+            const fix = if (pythonModule(n)) |h| h else if (diag.closest(n, &.{ "fs", "env", "hash", "proc", "time", "json" })) |b| c.hint("did you mean `use {s}`?", .{b}) else c.hint("the built-in modules are `fs`, `env`, `hash`, `proc`, `time` and `json`; a file of your own is `use \"./{s}.rite\"`", .{n});
             c.err("E105", ns, fix, "there is no built-in module `{s}`", .{n});
         }
         // the mistake is reported: later uses of the name give no more errors

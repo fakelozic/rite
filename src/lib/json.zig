@@ -32,7 +32,8 @@ pub fn run(c: *Ctx) lib.RunError!Value {
 /// an error, nothing), or null when every part of it can be read and written.
 pub fn unsupported(types: *const T.Table, t: T.Id, seen: *std.ArrayList(u32), a: Allocator) ?T.Id {
     switch (types.get(t)) {
-        .invalid, .int, .float, .bool_, .str => return null,
+        // `never` (`fail(...)`) gives no value, so it fits anywhere
+        .invalid, .never, .int, .float, .bool_, .str => return null,
         .list => |e| return unsupported(types, e, seen, a),
         .optional => |o| return unsupported(types, o, seen, a),
         // keys are Int, Str or Bool, the only map keys there are
@@ -149,7 +150,7 @@ const Dec = struct {
         if (at >= d.s.len) return d.syntax(at, "expected a value, got the end of the text", .{});
         const ty = d.types.get(t);
         if (ty == .optional) {
-            if (std.mem.startsWith(u8, d.s[at..], "null")) {
+            if (isWord(d.s[at..], "null")) {
                 d.i += 4;
                 return .none;
             }
@@ -218,7 +219,7 @@ const Dec = struct {
     fn word(d: *Dec) EvalError!Word {
         const rest = d.s[d.i..];
         inline for (.{ "true", "false", "null" }, .{ Word.true_, Word.false_, Word.null_ }) |lit, wd| {
-            if (std.mem.startsWith(u8, rest, lit)) return wd;
+            if (isWord(rest, lit)) return wd;
         }
         var n: usize = 0;
         while (n < rest.len and n < 20 and std.ascii.isAlphabetic(rest[n])) n += 1;
@@ -510,6 +511,12 @@ const Dec = struct {
     }
 };
 
+/// `lit` (`null`, `true`, `false`) as a whole word at the start of `rest`: `nullify` isn't `null`.
+fn isWord(rest: []const u8, lit: []const u8) bool {
+    if (!std.mem.startsWith(u8, rest, lit)) return false;
+    return rest.len == lit.len or !(std.ascii.isAlphanumeric(rest[lit.len]) or rest[lit.len] == '_');
+}
+
 /// `-?(0|[1-9][0-9]*)` that fits in an Int, `-0` excluded: the one spelling of an Int key.
 fn strictInt(s: []const u8) ?i64 {
     const digits = if (std.mem.startsWith(u8, s, "-")) s[1..] else s;
@@ -589,7 +596,7 @@ const Got = struct {
                 try w.print("number {f}", .{Raw{ .s = cut(rest[0..j]) }});
             },
             else => {
-                for ([_][]const u8{ "true", "false", "null" }) |lit| if (std.mem.startsWith(u8, rest, lit)) return w.writeAll(lit);
+                for ([_][]const u8{ "true", "false", "null" }) |lit| if (isWord(rest, lit)) return w.writeAll(lit);
                 var n: usize = 0;
                 while (n < rest.len and n < 20 and std.ascii.isAlphabetic(rest[n])) n += 1;
                 if (n == 0) n = std.unicode.utf8ByteSequenceLength(rest[0]) catch 1;

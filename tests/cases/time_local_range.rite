@@ -1,0 +1,11 @@
+# A moment too far from 1970 to be a date stops the program cleanly in a zone with summer time
+# too (the zone's rules must not overflow first).
+# env: TZ=EST5EDT,M3.2.0,M11.1.0
+# expect-exit: 2
+# expect-err: seconds is too far from 1970 to be a date
+use time
+
+fn main() {
+    print(time.local(0))
+    print(time.local(-9223372036854775808))
+}

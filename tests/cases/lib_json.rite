@@ -10,6 +10,7 @@
 # setup: printf '{"port": 99999999999999999999}' > .zig-cache/rite-test/lib_json/big.json
 # setup: printf '"\\ud800"' > .zig-cache/rite-test/lib_json/surrogate.json
 # setup: printf '{"port": NaN}' > .zig-cache/rite-test/lib_json/nan.json
+# setup: printf '{"port": 1, "ratio": 1, "items": [], "extra": nullify}' > .zig-cache/rite-test/lib_json/word.json
 # setup: printf '{"port": 1, "ratio": 1, "items": []} 3' > .zig-cache/rite-test/lib_json/after.json
 use json, fs
 
@@ -45,7 +46,7 @@ fn main()! {
     print(c.items[1].note ?? "no note")
     print(json.encode(c)?)
     print(json.pretty(c.items[1])?)
-    for name in ["str_int", "dup", "trailing", "enum", "missing", "float", "big", "surrogate", "nan", "after"] {
+    for name in ["str_int", "dup", "trailing", "enum", "missing", "float", "big", "surrogate", "nan", "word", "after"] {
         match load(name) {
             ok(_) => print("{name}: read")
             err(e) => print("{e.kind}: {e.message}")
