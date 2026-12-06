@@ -1,0 +1,3 @@
+pub fn half(n: Int) -> Int {
+    return "half"
+}

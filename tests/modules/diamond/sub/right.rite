@@ -1,0 +1,9 @@
+use "./link.rite" as point
+
+pub fn show(p: point.Point) -> Str {
+    return "{p}"
+}
+
+pub fn moved(p: point.Point) -> point.Point {
+    return point.Point { x: p.x + 1, y: p.y }
+}

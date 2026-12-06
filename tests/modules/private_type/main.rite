@@ -1,0 +1,8 @@
+# expect-exit: 3
+# expect-code: E305
+# expect-err: tests/modules/private_type/shapes.rite:5:18: error[E305]
+use "./shapes.rite"
+
+fn main() {
+    print(shapes.unit())
+}

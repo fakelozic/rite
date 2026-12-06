@@ -1,0 +1,5 @@
+use "./shared/point.rite"
+
+pub fn make() -> point.Point {
+    return point.Point { x: point.SCALE, y: 2 * point.SCALE }
+}

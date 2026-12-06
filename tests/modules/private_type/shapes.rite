@@ -1,0 +1,7 @@
+struct Square {
+    side: Int
+}
+
+pub fn unit() -> Square {
+    return Square { side: 1 }
+}

@@ -1,0 +1,7 @@
+fn helper(n: Int) -> Int {
+    return n * 2
+}
+
+pub fn double(n: Int) -> Int {
+    return helper(n)
+}

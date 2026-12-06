@@ -614,3 +614,129 @@ test "unknown types and variants with no close name still get a fix" {
     try expectErr(shape ++ "fn main() {\n    let s = Shape.zzzzzz(1.0)\n}\n", "E182", "its variants are");
     try expectErr(shape ++ "fn main() {\n    match Shape.empty {\n        zzzzzz => print(1)\n        _ => print(2)\n    }\n}\n", "E182", "its variants are");
 }
+
+// ---------- programs of several files (`loader` + `checkGraph`) ----------
+
+const loader = @import("loader.zig");
+const interp = @import("interp.zig");
+
+/// Load `files` (path, text; the first is the entry) from memory and check them together.
+fn loadAll(arena: std.mem.Allocator, files: []const [2][]const u8, diags: *diag.List) !loader.Graph {
+    var mem: loader.Memory = .{};
+    for (files) |f| try mem.put(arena, f[0], f[1]);
+    return loader.load(arena, mem.provider(), files[0][0], diags, .{});
+}
+
+test "modules: one file reached by three paths loads once; its constants are computed once" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    var diags: diag.List = .{ .gpa = arena };
+    const g = try loadAll(arena, &.{
+        .{
+            "app/main.rite",
+            \\use "./left.rite"
+            \\use "./sub/right.rite"
+            \\use "./shared/../shared/point.rite"
+            \\fn main() {
+            \\    print(right.show(left.make()))
+            \\    print(point.SCALE)
+            \\}
+            \\
+        },
+        .{ "app/left.rite", "use \"./shared/point.rite\"\npub fn make() -> point.Point {\n    return point.Point { x: point.SCALE }\n}\n" },
+        .{ "app/sub/right.rite", "use \"../shared/point.rite\" as p\npub fn show(q: p.Point) -> Str {\n    return \"{q.x}\"\n}\n" },
+        .{ "app/shared/point.rite", "pub const SCALE = 5 * 2\npub struct Point {\n    x: Int\n}\n" },
+    }, &diags);
+    const t = std.testing;
+    try t.expectEqual(@as(usize, 4), g.files.len);
+    // each file after the files it uses; the entry last
+    try t.expectEqualStrings("app/shared/point.rite", g.files[g.order[0]].path);
+    try t.expectEqual(@as(u32, 0), g.order[g.order.len - 1]);
+    const prog = (try check.checkGraph(arena, &g, &diags)) orelse {
+        for (diags.items.items) |d| std.debug.print("{s}: {s}\n", .{ d.code, d.message });
+        return error.CheckFailed;
+    };
+    try t.expectEqual(@as(usize, 1), prog.consts.len);
+    try t.expectEqual(@as(usize, 1), prog.types.structs.items.len);
+    var out: std.Io.Writer.Allocating = .init(arena);
+    var it: interp.Interp = .{ .a = arena, .heap = arena, .prog = &prog, .out = &out.writer };
+    try it.run();
+    try t.expectEqualStrings("10\n10\n", out.written());
+}
+
+test "modules: diagnostics carry their file; a check error in a used file stops the program" {
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    const arena = a.allocator();
+    var diags: diag.List = .{ .gpa = arena };
+    const g = try loadAll(arena, &.{
+        .{ "main.rite", "use \"./lib/calc.rite\"\nfn main() {\n    print(calc.half(4))\n    print(calc.secret())\n}\n" },
+        .{ "lib/calc.rite", "pub fn half(n: Int) -> Int {\n    return \"half\"\n}\nfn secret() -> Int {\n    return 1\n}\n" },
+    }, &diags);
+    try std.testing.expect((try check.checkGraph(arena, &g, &diags)) == null);
+    const ds = diags.items.items;
+    try std.testing.expectEqual(@as(usize, 2), ds.len);
+    try std.testing.expectEqualStrings("E201", ds[0].code);
+    try std.testing.expectEqualStrings("lib/calc.rite", g.files[ds[0].file].path);
+    try std.testing.expectEqualStrings("E304", ds[1].code);
+    try std.testing.expectEqualStrings("main.rite", g.files[ds[1].file].path);
+    try std.testing.expect(std.mem.indexOf(u8, ds[1].hint.?, "lib/calc.rite on line 4") != null);
+}
+
+test "modules: one text on its own: check says the use isn't loaded, analyze stays quiet" {
+    const src = "use \"./util.rite\"\nfn main() {\n    print(util.f(1))\n}\n";
+    try expectErr(src, "E301", "rite check FILE");
+    var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer a.deinit();
+    var diags: diag.List = .{ .gpa = a.allocator() };
+    const prog = try parser.parseRecover(a.allocator(), src, &diags);
+    const an = try check.analyze(a.allocator(), src, prog, &diags);
+    try std.testing.expectEqual(@as(usize, 0), an.diags.len);
+}
+
+test "modules: names of used files" {
+    const lib = "pub struct P {\n    x: Int\n}\npub enum E {\n    a\n    b(n: Int)\n}\npub const K = 3\npub fn f(n: Int) -> Int {\n    return n\n}\n";
+    const T = struct {
+        /// exactly one diagnostic, `code`, whose fix (or message) contains `fix`; or none
+        fn one(main_src: []const u8, code: ?[]const u8, fix: ?[]const u8) !void {
+            var a = std.heap.ArenaAllocator.init(std.testing.allocator);
+            defer a.deinit();
+            const arena = a.allocator();
+            var diags: diag.List = .{ .gpa = arena };
+            const g = try loadAll(arena, &.{ .{ "main.rite", main_src }, .{ "lib.rite", lib } }, &diags);
+            _ = try check.checkGraph(arena, &g, &diags);
+            const ds = diags.items.items;
+            for (ds) |d| if (d.hint == null) return error.DiagnosticWithoutFix;
+            if (code == null) {
+                if (ds.len == 0) return;
+            } else if (ds.len == 1 and std.mem.eql(u8, ds[0].code, code.?) and
+                (fix == null or std.mem.indexOf(u8, ds[0].hint.?, fix.?) != null or std.mem.indexOf(u8, ds[0].message, fix.?) != null)) return;
+            std.debug.print("wanted {s} ({s}) for:\n{s}\ngot:\n", .{ code orelse "nothing", fix orelse "-", main_src });
+            for (ds) |d| std.debug.print("  {s}: {s} (fix: {s})\n", .{ d.code, d.message, d.hint orelse "-" });
+            return error.WrongDiagnostics;
+        }
+    };
+    const pre = "use \"./lib.rite\"\nfn main() {\n";
+    try T.one(pre ++ "    let p: lib.P = lib.P { x: lib.K }\n    let e = lib.E.b(lib.f(p.x))\n    match e {\n        a => print(0)\n        b(n) => print(n)\n    }\n    print(lib.E.a)\n}\n", null, null);
+    try T.one(pre ++ "    print(lib.g(1))\n}\n", "E290", "did you mean `lib.f`?");
+    try T.one(pre ++ "    let x: lib.Pp = lib.P { x: 1 }\n}\n", "E290", "did you mean `lib.P`?");
+    try T.one(pre ++ "    print(lib.E.zzzz)\n}\n", "E182", "its variants are");
+    try T.one(pre ++ "    print(lib.f)\n}\n", "E212", "call it: `lib.f(...)`");
+    try T.one(pre ++ "    print(lib.P)\n}\n", "E212", null);
+    try T.one(pre ++ "    print(lib.K(1))\n}\n", "E279", "use it without `()`");
+    try T.one(pre ++ "    print(lib.P(1))\n}\n", "E273", "lib.P {");
+    try T.one(pre ++ "    print(lib)\n}\n", "E212", "lib.name");
+    try T.one(pre ++ "    let lib = 1\n}\n", "E120", null);
+    try T.one(pre ++ "    lib.K = 4\n}\n", "E160", null);
+    try T.one(pre ++ "    let x: lib.f = 1\n}\n", "E110", "is a function");
+    try T.one(pre ++ "    let x: lb.P = lib.P { x: 1 }\n    print(x)\n}\n", "E110", "did you mean `lib`?");
+    try T.one(pre ++ "    let x: Int = lib.P { x: 1 }\n}\n", "E201", "`lib.P`");
+    try T.one("use \"./lib.rite\"\nfn lib() {\n}\nfn main() {\n}\n", "E101", null);
+    try T.one("use \"./lib.rite\"\nuse \"./lib.rite\"\nfn main() {\n}\n", "E101", "as lib2");
+    try T.one("use \"./lib.rite\" as Lib\nfn main() {\n    print(Lib.K)\n}\n", "E303", "as lib");
+    try T.one("use \"./lib.rite\" as match\nfn main() {\n}\n", "E002", null);
+    try T.one("pub use \"./lib.rite\"\nfn main() {\n}\n", "E034", null);
+    try T.one("use \"./lib.rite\"\nuse \"./main.rite\" as me\nfn main() {\n}\n", "E302", "main.rite -> main.rite");
+    try T.one("use \"./lib.rite\"\nconst K2 = lib.K * 2\nfn main() {\n    print(K2)\n}\n", null, null);
+}

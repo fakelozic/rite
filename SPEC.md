@@ -8,7 +8,8 @@ Read this once and write rite.
 
 - Source files end in `.rite`, UTF-8. `rite run x.rite` checks and runs; `rite check x.rite` only checks;
   add `--json` for machine-readable output. `rite x.rite` also runs, so `#!/usr/bin/env rite` works.
-- A program starts at `fn main()`. The top level holds `const`, `fn`, `struct` and `enum`.
+- A program starts at `fn main()`. The top level holds `use`, `const`, `fn`, `struct` and `enum`.
+- A program can be several files: see Modules.
 - Comments: `# to end of line` (`//` is not a comment). A newline ends a statement; inside `(`, `[`
   and a map literal's `{ }`, and after an operator or `,`, lines continue. No semicolons.
 
@@ -171,6 +172,59 @@ that led there (exit 2). Each has a safe form that never stops:
 | Int overflow, division by zero | check the values first |
 | `Int(x)` with a Float that is NaN, infinite or too big | check the value first |
 
+## Modules
+
+A file can use another file. `use "./util.rite"` makes the module `util`, named after the file:
+
+```
+# util.rite
+pub const MAX = 3
+pub struct Point {
+    x: Int
+    y: Int
+    fn len2(self) -> Int { return self.x * self.x + self.y * self.y }
+}
+pub enum Shape {
+    circle(r: Float)
+    empty
+}
+pub fn slug(s: Str) -> Str { return s.lower_ascii().replace(" ", "-") }
+fn helper() { }                          # no `pub`: only util.rite can use it
+
+# main.rite
+use "./util.rite"
+use "./lib/log.rite" as applog           # `as` names the module yourself
+
+fn main() {
+    print(util.slug("Hello World"))      # every use says which file it comes from
+    let p: util.Point = util.Point { x: 1, y: util.MAX }
+    print(p.len2())                      # methods work as usual
+    let s = util.Shape.circle(1.0)
+    match s {
+        circle(r) => print(r)
+        empty => print("empty")
+    }
+}
+```
+
+- Only `pub fn`, `pub struct`, `pub enum` and `pub const` can be used by other files. A `pub struct`
+  shows all its fields and methods, a `pub enum` all its variants. Everything else is private to
+  its file. A `pub` declaration can't use a private type of its file.
+- The path starts with `./` or `../`, ends in `.rite`, and is relative to the folder of the file
+  that has the `use` line. Never the working directory: a program runs the same from anywhere.
+  There is no search path and no config file.
+- The module's name is the file's name without `.rite`. It must be lowercase letters, digits and
+  `_`; otherwise give one with `as`. Two `use` lines can't give the same name, and a module name
+  can't be used for anything else in the file.
+- A file is loaded once, however many paths lead to it. Files can't use each other in a circle.
+  A `use` that is never used is fine.
+- `rite check main.rite` and `rite run main.rite` load and check every file; if any file has a
+  problem, nothing runs. Each file's constants are computed once, before `main`, the files it uses
+  first.
+- Only the `main` of the file you run is called. A file you `use` may have its own `main` (so it can
+  also run as a script); it isn't called.
+- Built-in modules are written without quotes (`use fs`); they come in a later version.
+
 ## Printing
 
 `print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
@@ -238,6 +292,6 @@ value and leave the original alone.
 
 ## Coming next
 
-Modules `fs`, `proc`, `json`, `env`, `csv`, `regex`, `hash`, `time`; error kinds; `Bytes`; raw and
+Built-in modules `fs`, `proc`, `json`, `env`, `csv`, `regex`, `hash`, `time`; error kinds; `Bytes`; raw and
 multi-line strings; `if` as a value; `allow read|write|run|net` lines enforced by the kernel; tasks
 with `scope { spawn ... }` and `parallel for`.

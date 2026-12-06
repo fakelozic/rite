@@ -25,7 +25,9 @@ pub const Error = error{ Fail, Panic, OutOfMemory, WriteFailed };
 pub const EvalError = Error || error{HandUp};
 const Flow = enum { normal, brk, cont, ret };
 
-pub const Frame = struct { name: []const u8, call: Span };
+/// A running call: the function's name, and where it was called (`call` is in file `file`, the
+/// caller's file; `loader.Graph.files` index).
+pub const Frame = struct { name: []const u8, call: Span, file: u32 = 0 };
 
 pub const Interp = struct {
     /// long-lived small things: strings, enum payloads
@@ -39,25 +41,35 @@ pub const Interp = struct {
     ret_val: Value = .unit,
     stack: std.ArrayList(Frame) = .empty,
     max_depth: u32 = 2000,
+    /// the file of the code running now (of the function, or of the constant being computed)
+    file: u32 = 0,
 
     // what went wrong, for the driver to report
     fail_msg: []const u8 = "",
     fail_span: Span = .{ .start = 0, .end = 0 },
+    fail_file: u32 = 0,
     fail_fn: []const u8 = "",
     panic_msg: []const u8 = "",
     panic_span: Span = .{ .start = 0, .end = 0 },
+    panic_file: u32 = 0,
     panic_trace: []Frame = &.{},
 
     pub fn panicAt(it: *Interp, s: Span, comptime fmt: []const u8, args: anytype) Error {
         it.panic_msg = std.fmt.allocPrint(it.a, fmt, args) catch "out of memory";
         it.panic_span = s;
+        it.panic_file = it.file;
         it.panic_trace = it.a.dupe(Frame, it.stack.items) catch &.{};
         return error.Panic;
     }
 
     pub fn run(it: *Interp) Error!void {
         it.consts = try it.a.alloc(Value, it.prog.consts.len);
-        for (it.prog.consts, 0..) |k, i| it.consts[i] = it.eval(k.value) catch |e| return handedUp(e);
+        // every file's constants, once each, those of a used file first (the checker's order)
+        for (it.prog.consts, 0..) |k, i| {
+            it.file = k.file;
+            it.consts[i] = it.eval(k.value) catch |e| return handedUp(e);
+        }
+        it.file = 0;
         _ = try it.callFn(it.prog.main, &.{}, null, .{ .start = 0, .end = 0 });
     }
 
@@ -73,8 +85,11 @@ pub const Interp = struct {
         for (f.decl.params, args) |p, v| slots[p.slot] = v;
         const saved = it.slots;
         it.slots = slots;
-        try it.stack.append(it.a, .{ .name = f.decl.name, .call = call });
+        try it.stack.append(it.a, .{ .name = f.decl.name, .call = call, .file = it.file });
+        const saved_file = it.file;
+        it.file = f.file;
         defer {
+            it.file = saved_file;
             it.slots = saved;
             _ = it.stack.pop();
             // `var self`: copy-in, copy-out (also when the method fails)
@@ -430,6 +445,7 @@ pub const Interp = struct {
             .call => |c| return it.evalCall(e, c.callee, c.args),
             .field => |f| {
                 if (e.res == .variant) return it.makeVariant(e.res.variant.enum_ty, e.res.variant.index, &.{});
+                if (e.res == .global_const) return it.consts[e.res.global_const]; // `util.MAX`
                 const o = try it.eval(f.obj);
                 return switch (o) {
                     .struct_ => |obj| obj.fields[e.res.field],
@@ -479,6 +495,7 @@ pub const Interp = struct {
             .fail => |msg| {
                 it.fail_msg = (try it.eval(msg)).str;
                 it.fail_span = e.span;
+                it.fail_file = it.file;
                 it.fail_fn = if (it.stack.items.len > 0) it.stack.items[it.stack.items.len - 1].name else "";
                 return error.HandUp;
             },

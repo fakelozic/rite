@@ -1,0 +1,14 @@
+# shared/point.rite is reached three ways: from left.rite as "./shared/point.rite", from
+# sub/right.rite through the symlink sub/link.rite, and from here with a detour in the path. It
+# loads once, so its `Point` is one type everywhere and its constant is computed once.
+use "./left.rite"
+use "./sub/right.rite"
+use "./shared/../shared/point.rite"
+
+fn main() {
+    let p = left.make()
+    print(right.show(p))
+    let q: point.Point = right.moved(p)
+    print(q.x)
+    print(point.SCALE)
+}

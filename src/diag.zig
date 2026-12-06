@@ -9,11 +9,15 @@ pub const Diag = struct {
     span: Span,
     message: []const u8,
     hint: ?[]const u8 = null,
+    /// which file `span` is in: an index into `loader.Graph.files` (0, the entry, for one file)
+    file: u32 = 0,
 };
 
 pub const List = struct {
     gpa: std.mem.Allocator,
     items: std.ArrayList(Diag) = .empty,
+    /// the file the next diagnostics belong to (set by the loader and the checker)
+    file: u32 = 0,
 
     pub fn add(self: *List, code: []const u8, span: Span, comptime fmt: []const u8, args: anytype) void {
         self.addHint(code, span, null, fmt, args);
@@ -21,7 +25,7 @@ pub const List = struct {
 
     pub fn addHint(self: *List, code: []const u8, span: Span, hint: ?[]const u8, comptime fmt: []const u8, args: anytype) void {
         const msg = std.fmt.allocPrint(self.gpa, fmt, args) catch "out of memory while reporting an error";
-        self.items.append(self.gpa, .{ .code = code, .span = span, .message = msg, .hint = hint }) catch {};
+        self.items.append(self.gpa, .{ .code = code, .span = span, .message = msg, .hint = hint, .file = self.file }) catch {};
     }
 
     /// Format a hint now (it is kept with the diagnostic).
@@ -77,4 +81,38 @@ pub fn renderJson(w: *std.Io.Writer, path: []const u8, src: []const u8, d: Diag)
     try w.writeAll(",\"fix\":");
     if (d.hint) |h| try std.json.Stringify.value(h, .{}, w) else try w.writeAll("null");
     try w.writeAll("}\n");
+}
+
+/// Edit distance (case-insensitive), for "did you mean" fixes. Names over 64 bytes count as far.
+pub fn editDistance(a: []const u8, b: []const u8) usize {
+    if (a.len > 64 or b.len > 64) return 99;
+    var prev: [65]usize = undefined;
+    var cur: [65]usize = undefined;
+    for (0..b.len + 1) |j| prev[j] = j;
+    for (a, 0..) |ca, i| {
+        cur[0] = i + 1;
+        for (b, 0..) |cb, j| {
+            const cost: usize = if (std.ascii.toLower(ca) == std.ascii.toLower(cb)) 0 else 1;
+            cur[j + 1] = @min(@min(prev[j + 1] + 1, cur[j] + 1), prev[j] + cost);
+        }
+        @memcpy(prev[0 .. b.len + 1], cur[0 .. b.len + 1]);
+    }
+    return prev[b.len];
+}
+
+/// The candidate closest to `name`, if it is close enough to be a likely typo.
+pub fn closest(name: []const u8, cands: []const []const u8) ?[]const u8 {
+    var best: ?[]const u8 = null;
+    var best_d: usize = std.math.maxInt(usize);
+    for (cands) |cand| {
+        if (std.mem.eql(u8, cand, name) or std.mem.eql(u8, cand, "_")) continue;
+        const d = editDistance(name, cand);
+        if (d < best_d) {
+            best_d = d;
+            best = cand;
+        }
+    }
+    const limit = @max(1, name.len / 3);
+    if (best) |b| if (best_d <= limit or (best_d <= 2 and name.len >= 4)) return b;
+    return null;
 }

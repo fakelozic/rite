@@ -121,6 +121,7 @@ fn errorIndex(a: std.mem.Allocator, io: std.Io, docs: std.Io.Dir, codes: []const
         .{ .first = '0', .title = "Syntax (E0xx)" },
         .{ .first = '1', .title = "Declarations and statements (E1xx)" },
         .{ .first = '2', .title = "Values, types and calls (E2xx)" },
+        .{ .first = '3', .title = "Files and modules (E3xx)" },
     };
     for (groups) |grp| {
         try w.print("\n## {s}\n\n", .{grp.title});
@@ -155,8 +156,9 @@ fn code(ctx: *anyopaque, w: *std.Io.Writer, info: []const u8, src: []const u8) a
     const g: *Gen = @ptrCast(@alignCast(ctx));
     if (std.mem.eql(u8, info, "rite")) return example(g, w, src, false);
     if (std.mem.startsWith(u8, info, "rite error=")) return example(g, w, src, true);
-    // a fragment (``` or ```rite-frag) is highlighted but not run; anything else is plain text
-    const is_rite = info.len == 0 or std.mem.eql(u8, info, "rite-frag");
+    // a fragment (```, ```rite-frag, or ```rite-frag error=E123 on an error page) is highlighted
+    // but not run; anything else is plain text
+    const is_rite = info.len == 0 or std.mem.startsWith(u8, info, "rite-frag");
     try w.writeAll("<figure class=\"ex\"><div class=\"ex-head\"><span class=\"ex-tag\">");
     try hl.escape(w, if (is_rite) "rite" else info);
     try w.writeAll("</span><button class=\"copy\" type=\"button\">Copy</button></div><pre class=\"code\"><code>");
@@ -166,14 +168,13 @@ fn code(ctx: *anyopaque, w: *std.Io.Writer, info: []const u8, src: []const u8) a
 
 /// A whole program: checked, and run if it checks. A wrong example shows what `rite check` says.
 fn example(g: *Gen, w: *std.Io.Writer, src: []const u8, wrong: bool) !void {
+    // loaded the way `rite check example.rite` loads it, so a `use` example says what the
+    // command would (the files it names don't exist here)
+    var mem: rite.loader.Memory = .{};
+    try mem.put(g.a, "example.rite", src);
     var diags: rite.diag.List = .{ .gpa = g.a };
-    const checked: ?rite.check.Checked = blk: {
-        const prog = rite.parser.parse(g.a, src, &diags) catch |e| switch (e) {
-            error.Syntax => break :blk null,
-            else => return e,
-        };
-        break :blk try rite.check.check(g.a, src, prog, &diags);
-    };
+    const graph = try rite.loader.load(g.a, mem.provider(), "example.rite", &diags, .{});
+    const checked = try rite.check.checkGraph(g.a, &graph, &diags);
     const tag = if (wrong) "Refused by the checker" else if (g.error_page) "Fixed" else "rite";
     try w.print("<figure class=\"ex{s}\"><div class=\"ex-head\"><span class=\"ex-tag\">{s}</span><button class=\"copy\" type=\"button\">Copy</button></div><pre class=\"code\"><code>", .{ if (wrong) " bad" else if (g.error_page) " good" else "", tag });
     try hl.rite(w, src);

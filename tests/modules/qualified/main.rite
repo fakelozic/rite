@@ -1,0 +1,33 @@
+# Every way to use another file's names: functions, constants, types in annotations, struct
+# literals, enum variants (with and without fields), match on an imported enum, methods, `as`.
+# `unused` is never used, which is fine. lib/geo.rite has its own `main`, which doesn't run.
+use "./lib/geo.rite"
+use "./lib/text.rite" as t
+use "./lib/unused.rite"
+
+const TWICE = geo.MAX * 2
+
+fn describe(s: geo.Shape) -> Str {
+    match s {
+        circle(r) => return "circle {r}"
+        rect(w, h) => return "rect {w}x{h}"
+        empty => return "empty"
+    }
+}
+
+fn main() {
+    let p = geo.Point { x: 3, y: 4 }
+    print(p.len2())
+    var q: geo.Point = geo.origin()
+    q.x = 7
+    print(q)
+    let shapes: List[geo.Shape] = [geo.Shape.circle(2.0), geo.Shape.rect(1.0, 2.0), geo.Shape.empty]
+    for s in shapes {
+        print("{describe(s)} {geo.area(s)}")
+    }
+    print(shapes)
+    print(t.slug("Hello World"))
+    print(TWICE)
+    print(geo.MAX)
+    print(geo.LABEL)
+}

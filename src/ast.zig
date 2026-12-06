@@ -21,6 +21,8 @@ pub const TypeExpr = struct {
         generic: struct { name: []const u8, args: []*TypeExpr },
         /// `T?`
         optional: *TypeExpr,
+        /// `util.Point`: a type from the file `use`d as `util`
+        qualified: struct { module: []const u8, module_span: Span, name: []const u8, name_span: Span },
     },
 };
 
@@ -109,7 +111,8 @@ pub const Expr = struct {
         try_: *Expr,
         /// `a ?? b`
         default: struct { lhs: *Expr, rhs: *Expr },
-        struct_lit: struct { name: []const u8, fields: []FieldInit },
+        /// `Point { ... }`, or `util.Point { ... }` with `module` set
+        struct_lit: struct { name: []const u8, fields: []FieldInit, module: ?[]const u8 = null, module_span: Span = .{ .start = 0, .end = 0 } },
         closure: struct { params: []Param, body: *Expr },
         /// `fail("...")`: never produces a value
         fail: *Expr,
@@ -214,19 +217,36 @@ pub const FnDecl = struct {
     /// Editor recovery only (`parser.parseRecover`): the signature parsed but the body didn't, so
     /// `body` is empty. The checker types calls to it from the signature and skips the body.
     broken: bool = false,
+    /// `pub fn`: other files that `use` this one may call it (never set on methods: a `pub
+    /// struct`'s methods are all visible)
+    public: bool = false,
 };
 
 /// `decl_span`: the name to the end of the type
 pub const Field = struct { name: []const u8, span: Span, decl_span: Span, ty: *TypeExpr };
 
 /// `decl_span`: `struct` to the closing `}`
-pub const StructDecl = struct { name: []const u8, span: Span, decl_span: Span, fields: []Field, methods: []*FnDecl };
+/// `public`: `pub struct` (its fields and methods are visible to other files too)
+pub const StructDecl = struct { name: []const u8, span: Span, decl_span: Span, fields: []Field, methods: []*FnDecl, public: bool = false };
 
 /// `decl_span`: the name to the closing `)` (just the name for a variant without fields)
 pub const Variant = struct { name: []const u8, span: Span, decl_span: Span, fields: []Field };
 
 /// `decl_span`: `enum` to the closing `}`
-pub const EnumDecl = struct { name: []const u8, span: Span, decl_span: Span, variants: []Variant };
+/// `public`: `pub enum` (its variants are visible to other files too)
+pub const EnumDecl = struct { name: []const u8, span: Span, decl_span: Span, variants: []Variant, public: bool = false };
+
+/// `use fs` (built-in modules: `names`, `path` null) or `use "./util.rite"` / `use "./a.rite" as b`
+/// (a file: `path` is the text between the quotes, never unescaped). `span` is the `use` keyword.
+pub const Use = struct {
+    names: [][]const u8 = &.{},
+    span: Span,
+    path: ?[]const u8 = null,
+    path_span: Span = .{ .start = 0, .end = 0 },
+    /// the name after `as`
+    alias: ?[]const u8 = null,
+    alias_span: Span = .{ .start = 0, .end = 0 },
+};
 
 pub const Allow = struct { kind: []const u8, target: []const u8, span: Span };
 
@@ -246,8 +266,8 @@ pub const Decl = union(enum) {
     struct_: *StructDecl,
     enum_: *EnumDecl,
     /// `decl_span`: `const` to the end of the value
-    const_: struct { name: []const u8, span: Span, decl_span: Span, value: *Expr },
-    use: struct { names: [][]const u8, span: Span },
+    const_: struct { name: []const u8, span: Span, decl_span: Span, value: *Expr, public: bool = false },
+    use: Use,
     allow: Allow,
     /// only from `parser.parseRecover`, never from `parser.parse`
     broken: Broken,

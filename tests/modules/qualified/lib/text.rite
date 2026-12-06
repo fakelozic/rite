@@ -1,0 +1,3 @@
+pub fn slug(s: Str) -> Str {
+    return s.lower_ascii().replace(" ", "-")
+}

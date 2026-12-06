@@ -9,7 +9,7 @@
 //! 3 the program has check or syntax errors and did not run, 64 bad usage.
 
 const std = @import("std");
-const parser = @import("parser.zig");
+const loader = @import("loader.zig");
 const check = @import("check.zig");
 const diag = @import("diag.zig");
 const interp = @import("interp.zig");
@@ -81,22 +81,26 @@ pub fn main(init: std.process.Init) !u8 {
         try errw.writeAll(usage);
         return 64;
     };
-    const src = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(64 << 20)) catch |e| {
-        try errw.print("rite: can't read {s}: {s}\n", .{ file, @errorName(e) });
-        return 64;
-    };
-
+    // the file and every file it `use`s, each parsed; then all of them checked together
+    var disk: loader.Disk = .{ .io = io };
     var diags: diag.List = .{ .gpa = arena };
-    const checked: ?check.Checked = blk: {
-        const prog = parser.parse(arena, src, &diags) catch |e| switch (e) {
-            error.Syntax => break :blk null,
-            else => return e,
-        };
-        break :blk try check.check(arena, src, prog, &diags);
+    const graph = loader.load(arena, disk.provider(), file, &diags, .{}) catch |e| switch (e) {
+        error.EntryUnreadable => {
+            // say why, as before modules existed
+            _ = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(64 << 20)) catch |re| {
+                try errw.print("rite: can't read {s}: {s}\n", .{ file, @errorName(re) });
+                return 64;
+            };
+            try errw.print("rite: can't read {s}\n", .{file});
+            return 64;
+        },
+        else => |x| return x,
     };
+    const checked = try check.checkGraph(arena, &graph, &diags);
     if (checked == null or diags.items.items.len > 0) {
         for (diags.items.items) |d| {
-            if (json) try diag.renderJson(errw, file, src, d) else try diag.render(errw, file, src, d);
+            const f = graph.files[d.file];
+            if (json) try diag.renderJson(errw, f.path, f.src, d) else try diag.render(errw, f.path, f.src, d);
         }
         if (!json) try errw.print("{d} problem(s); the program did not run\n", .{diags.items.items.len});
         return 3;
@@ -114,11 +118,11 @@ pub fn main(init: std.process.Init) !u8 {
         out.flush() catch {};
         switch (e) {
             error.Fail => {
-                try report(errw, json, file, src, "error", it.fail_msg, it.fail_span, it.fail_fn, &.{});
+                try report(errw, json, graph.files, "error", it.fail_msg, it.fail_file, it.fail_span, it.fail_fn, &.{});
                 return 1;
             },
             error.Panic => {
-                try report(errw, json, file, src, "panic", it.panic_msg, it.panic_span, "", it.panic_trace);
+                try report(errw, json, graph.files, "panic", it.panic_msg, it.panic_file, it.panic_span, "", it.panic_trace);
                 return 2;
             },
             else => return e,
@@ -133,8 +137,10 @@ fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
 
 /// `error: msg` (exit 1) or `file:line:col: panic: msg` with the calls that led there (exit 2).
 /// Runs of the same call (deep recursion) are folded into one line with a count.
-fn report(w: *std.Io.Writer, json: bool, file: []const u8, src: []const u8, kind: []const u8, msg: []const u8, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame) !void {
-    const p = diag.position(src, span.start);
+/// Each place is in its own file: `at` for the error itself, `Frame.file` for each call site.
+fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []const u8, msg: []const u8, at: u32, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame) !void {
+    const file = files[at].path;
+    const p = diag.position(files[at].src, span.start);
     if (json) {
         try w.print("{{\"kind\":\"{s}\",\"file\":", .{kind});
         try std.json.Stringify.value(file, .{}, w);
@@ -160,22 +166,27 @@ fn report(w: *std.Io.Writer, json: bool, file: []const u8, src: []const u8, kind
         i -= 1;
         const fr = trace[i];
         var times: usize = 1;
-        while (i > 0 and trace[i - 1].call.start == fr.call.start and std.mem.eql(u8, trace[i - 1].name, fr.name)) {
+        while (i > 0 and trace[i - 1].call.start == fr.call.start and trace[i - 1].file == fr.file and std.mem.eql(u8, trace[i - 1].name, fr.name)) {
             i -= 1;
             times += 1;
         }
-        const fp = diag.position(src, fr.call.start);
+        const site = files[fr.file];
+        const fp = diag.position(site.src, fr.call.start);
         const has_site = i > 0 or times > 1;
         if (json) {
             if (!first) try w.writeByte(',');
             try w.writeAll("{\"function\":");
             try std.json.Stringify.value(fr.name, .{}, w);
-            if (has_site) try w.print(",\"line\":{d},\"col\":{d}", .{ fp.line, fp.col });
+            if (has_site) {
+                try w.writeAll(",\"file\":");
+                try std.json.Stringify.value(site.path, .{}, w);
+                try w.print(",\"line\":{d},\"col\":{d}", .{ fp.line, fp.col });
+            }
             try w.print(",\"times\":{d}}}", .{times});
         } else if (!has_site) {
             try w.print("  in `{s}`\n", .{fr.name});
         } else {
-            try w.print("  in `{s}`, called at {s}:{d}:{d}", .{ fr.name, file, fp.line, fp.col });
+            try w.print("  in `{s}`, called at {s}:{d}:{d}", .{ fr.name, site.path, fp.line, fp.col });
             if (times > 1) try w.print(" ({d} times in a row)", .{times});
             try w.writeByte('\n');
         }
@@ -186,6 +197,7 @@ fn report(w: *std.Io.Writer, json: bool, file: []const u8, src: []const u8, kind
 
 test {
     _ = @import("lexer.zig");
+    _ = @import("loader.zig");
     _ = @import("parser.zig");
     _ = @import("types.zig");
     _ = @import("check_test.zig");

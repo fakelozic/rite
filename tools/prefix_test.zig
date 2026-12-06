@@ -7,6 +7,8 @@
 //!   - every diagnostic has a fix and a span inside the text.
 //! A second test does the same for every example with one line deleted or doubled, and with one
 //! byte deleted.
+//! A third test loads each program of several files (tests/modules) with every prefix of each of
+//! its files, and analyzes the whole graph.
 //! Runs from the repo root (`zig build test` sets the working directory).
 
 const std = @import("std");
@@ -166,4 +168,70 @@ test "every example with a line deleted or doubled, or a byte deleted: recovery 
             };
         }
     }
+}
+
+/// Every `.rite` file under `dir` (a symlink is read as the file it points to), with its path
+/// relative to `dir`.
+fn treeFiles(gpa: std.mem.Allocator, io: std.Io, dir: std.Io.Dir, prefix: []const u8, out: *std.ArrayList([2][]const u8)) !void {
+    var it = dir.iterate();
+    while (try it.next(io)) |e| {
+        const path = if (prefix.len == 0) try gpa.dupe(u8, e.name) else try std.fs.path.join(gpa, &.{ prefix, e.name });
+        if (e.kind == .directory) {
+            defer gpa.free(path);
+            var sub = try dir.openDir(io, e.name, .{ .iterate = true });
+            defer sub.close(io);
+            try treeFiles(gpa, io, sub, path, out);
+        } else if ((e.kind == .file or e.kind == .sym_link) and std.mem.endsWith(u8, e.name, ".rite")) {
+            const data = try dir.readFileAlloc(io, e.name, gpa, .limited(1 << 20));
+            try out.append(gpa, .{ path, data });
+        } else gpa.free(path);
+    }
+}
+
+test "programs of several files (tests/modules): every prefix of every file, loaded and analyzed together" {
+    const gpa = std.testing.allocator;
+    const io = std.testing.io;
+    var top = try std.Io.Dir.cwd().openDir(io, "tests/modules", .{ .iterate = true });
+    defer top.close(io);
+    var programs: usize = 0;
+    var it = top.iterate();
+    while (try it.next(io)) |prog_dir| {
+        if (prog_dir.kind != .directory) continue;
+        programs += 1;
+        var dir = try top.openDir(io, prog_dir.name, .{ .iterate = true });
+        defer dir.close(io);
+        var files: std.ArrayList([2][]const u8) = .empty;
+        defer {
+            for (files.items) |f| {
+                gpa.free(f[0]);
+                gpa.free(f[1]);
+            }
+            files.deinit(gpa);
+        }
+        try treeFiles(gpa, io, dir, "", &files);
+        for (files.items, 0..) |cut, k| {
+            var i: usize = 0;
+            while (i <= cut[1].len) : (i += 1) {
+                var arena_state = std.heap.ArenaAllocator.init(gpa);
+                defer arena_state.deinit();
+                const arena = arena_state.allocator();
+                var mem: rite.loader.Memory = .{};
+                for (files.items, 0..) |f, j| try mem.put(arena, f[0], if (j == k) f[1][0..i] else f[1]);
+                var diags: diag.List = .{ .gpa = arena };
+                const g = rite.loader.load(arena, mem.provider(), "main.rite", &diags, .{ .recover = true }) catch |e| {
+                    std.debug.print("{s}/{s}, {d} bytes: {s}\n", .{ prog_dir.name, cut[0], i, @errorName(e) });
+                    return e;
+                };
+                const an = try check.analyzeGraph(arena, &g, &diags);
+                for (an.diags) |d| {
+                    if (d.hint == null) {
+                        std.debug.print("{s}/{s}, {d} bytes: {s} has no fix: {s}\n", .{ prog_dir.name, cut[0], i, d.code, d.message });
+                        return error.DiagnosticWithoutFix;
+                    }
+                    try std.testing.expect(d.span.start <= d.span.end and d.span.end <= g.files[d.file].src.len);
+                }
+            }
+        }
+    }
+    try std.testing.expect(programs >= 10);
 }

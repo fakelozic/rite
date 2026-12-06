@@ -1,0 +1,9 @@
+use "./a.rite"
+
+pub fn two() -> Int {
+    return 2
+}
+
+pub fn three() -> Int {
+    return a.one() + 2
+}

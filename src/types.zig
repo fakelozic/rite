@@ -44,11 +44,13 @@ pub const StructInfo = struct {
     field_types: []Id,
     /// method name -> function id
     methods: std.StringArrayHashMapUnmanaged(u32) = .empty,
+    /// the file that declares it (`loader.Graph.files` index)
+    file: u32 = 0,
 };
 
 pub const VariantInfo = struct { name: []const u8, field_names: []const []const u8, field_types: []Id };
 
-pub const EnumInfo = struct { name: []const u8, variants: []VariantInfo };
+pub const EnumInfo = struct { name: []const u8, variants: []VariantInfo, file: u32 = 0 };
 
 pub const Table = struct {
     gpa: std.mem.Allocator,
@@ -100,12 +102,18 @@ pub const Table = struct {
 
     /// The type as a rite programmer writes it.
     pub fn name(t: *const Table, gpa: std.mem.Allocator, id: Id) []const u8 {
+        return t.nameIn(gpa, id, &.{});
+    }
+
+    /// The type as it is written in one file: a struct or enum from file `f` gets `prefixes[f]`
+    /// in front (`util.` for a file that file `use`s as `util`; files past the end get none).
+    pub fn nameIn(t: *const Table, gpa: std.mem.Allocator, id: Id, prefixes: []const []const u8) []const u8 {
         var aw: std.Io.Writer.Allocating = .init(gpa);
-        t.write(&aw.writer, id) catch return "?";
+        t.write(&aw.writer, id, prefixes) catch return "?";
         return aw.written();
     }
 
-    fn write(t: *const Table, w: *std.Io.Writer, id: Id) !void {
+    fn write(t: *const Table, w: *std.Io.Writer, id: Id, prefixes: []const []const u8) !void {
         switch (t.get(id)) {
             .invalid => try w.writeAll("<error>"),
             .unit => try w.writeAll("nothing"),
@@ -118,34 +126,42 @@ pub const Table = struct {
             .err => try w.writeAll("Error"),
             .list => |e| {
                 try w.writeAll("List[");
-                try t.write(w, e);
+                try t.write(w, e, prefixes);
                 try w.writeAll("]");
             },
             .map => |m| {
                 try w.writeAll("Map[");
-                try t.write(w, m.k);
+                try t.write(w, m.k, prefixes);
                 try w.writeAll(", ");
-                try t.write(w, m.v);
+                try t.write(w, m.v, prefixes);
                 try w.writeAll("]");
             },
             .optional => |e| {
-                try t.write(w, e);
+                try t.write(w, e, prefixes);
                 try w.writeAll("?");
             },
             .fallible => |e| {
-                try t.write(w, e);
+                try t.write(w, e, prefixes);
                 try w.writeAll("!");
             },
-            .struct_ => |i| try w.writeAll(t.structs.items[i].name),
-            .enum_ => |i| try w.writeAll(t.enums.items[i].name),
+            .struct_ => |i| {
+                const f = t.structs.items[i].file;
+                if (f < prefixes.len) try w.writeAll(prefixes[f]);
+                try w.writeAll(t.structs.items[i].name);
+            },
+            .enum_ => |i| {
+                const f = t.enums.items[i].file;
+                if (f < prefixes.len) try w.writeAll(prefixes[f]);
+                try w.writeAll(t.enums.items[i].name);
+            },
             .closure => |c| {
                 try w.writeAll("|");
                 for (c.params, 0..) |p, i| {
                     if (i > 0) try w.writeAll(", ");
-                    try t.write(w, p);
+                    try t.write(w, p, prefixes);
                 }
                 try w.writeAll("| -> ");
-                try t.write(w, c.ret);
+                try t.write(w, c.ret, prefixes);
             },
         }
     }

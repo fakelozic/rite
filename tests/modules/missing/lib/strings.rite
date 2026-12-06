@@ -1,0 +1,3 @@
+pub fn upper(s: Str) -> Str {
+    return s.upper_ascii()
+}

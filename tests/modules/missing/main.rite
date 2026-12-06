@@ -1,0 +1,8 @@
+# expect-exit: 3
+# expect-code: E301
+# expect-err: did you mean `"./lib/strings.rite"`? (looked for tests/modules/missing/lib/strngs.rite)
+use "./lib/strngs.rite"
+
+fn main() {
+    print(strngs.upper("a"))
+}

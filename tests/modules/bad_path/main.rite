@@ -1,0 +1,7 @@
+# expect-exit: 3
+# expect-code: E300
+# expect-err: fix: write `"./helpers.rite"` (the path is relative to this file)
+use "helpers.rite"
+
+fn main() {
+}

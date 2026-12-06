@@ -26,6 +26,10 @@ running.
 | `raise ValueError("bad")` | `fail("bad")` in a function marked `-> T!` |
 | `try: ... except: ...` | `match f() { ok(v) => ... err(e) => ... }` |
 | `@dataclass class P: x: int` | `struct P { x: Int }` |
+| `import util` | `use "./util.rite"`, then `util.slug(x)` |
+| `from util import slug` | no bare imports: always `util.slug(x)` |
+| `import lib.log as applog` | `use "./lib/log.rite" as applog` |
+| `_helper` (private by convention) | `fn helper` (private unless marked `pub`) |
 
 ## A small program in both
 
@@ -54,6 +58,35 @@ fn main() {
 ```
 
 The empty map says its types, and a map keeps insertion order, so the output order is stable.
+
+## Imports
+
+A rite file uses another with `use "./util.rite"`; its names are then `util.slug`, `util.Point`
+and so on. Unlike Python's `import`:
+
+- **The path is relative to the file that has the `use` line.** Python looks modules up on
+  `sys.path`, which starts with the script's folder and depends on how you run it
+  (`python app/main.py` and `python -m app.main` see different modules). rite has no search path,
+  no `PYTHONPATH` and no config: the same program finds the same files from any folder.
+- **Every name says where it comes from.** There is no `from util import *` or
+  `from util import slug`, so a reader never wonders which file `slug` is in.
+- **Private is checked.** Only `pub` names can be used from another file. Python's leading `_` is a
+  convention that nothing enforces.
+- **Every file is checked before anything runs.** Python imports a file when the `import` line runs,
+  so a typo in a rarely used module shows up only when that line is reached. `rite run main.rite`
+  checks every file the program uses first.
+- **No circular imports.** In Python two modules that import each other can see each other half
+  set up (`AttributeError: partially initialized module`). In rite it is a check error that names
+  the files ([E302](errors/E302)).
+
+```rite-frag
+use "./util.rite"
+use "./lib/log.rite" as applog
+
+fn main() {
+    applog.info(util.slug("Hello World"))
+}
+```
 
 ## Python bugs rite refuses
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # Crash fuzzer for the parser and checker: runs `rite check` on every prefix, every deleted and
-# duplicated line of every example program (tests/cases and the docs). Any exit code other than 0
-# or 3 is a crash. `more` adds deleted characters and swapped names; `rand` inserts random tokens.
+# duplicated line of every example program (tests/cases, each file of tests/modules, the docs).
+# Any exit code other than 0 or 3 is a crash. `more` adds deleted characters and swapped names; `rand` inserts random tokens.
 # Usage: scripts/fuzz_check.py [more|rand]   (build first: zig build)
 import glob, os, re, subprocess, sys, concurrent.futures as cf
 repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 rite = os.path.join(repo, "zig-out/bin/rite")
 work = os.path.join(repo, ".zig-cache/fuzz"); os.makedirs(work, exist_ok=True)
 srcs = []
-for f in sorted(glob.glob(repo + "/tests/cases/*.rite")):
+for f in sorted(glob.glob(repo + "/tests/cases/*.rite") + glob.glob(repo + "/tests/modules/**/*.rite", recursive=True)):
     srcs.append(open(f).read())
 for md in sorted(glob.glob(repo + "/docs/*.md") + glob.glob(repo + "/docs/errors/*.md")):
     for m in re.finditer(r"^```rite[^\n]*\n(.*?)^```", open(md).read(), re.S | re.M):

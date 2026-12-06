@@ -1,0 +1,11 @@
+# The file name isn't a module name; the module is still bound as the fix suggests, so its use
+# below gives no second error.
+# expect-exit: 3
+# expect-code: E303
+# expect-err: fix: name it with `as`: `use "./date-utils.rite" as date_utils`
+# expect-err: 1 problem(s)
+use "./date-utils.rite"
+
+fn main() {
+    print(date_utils.today())
+}

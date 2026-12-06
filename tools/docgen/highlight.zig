@@ -8,7 +8,7 @@ const keywords = [_][]const u8{
     "fn",    "let",    "var",   "const", "if",    "else",  "while", "for",
     "in",    "break",  "continue", "return", "struct", "enum", "match", "and",
     "or",    "not",    "use",   "allow", "self",  "fail",  "some",  "ok",
-    "err",
+    "err",   "pub",
 };
 const literals = [_][]const u8{ "true", "false", "none" };
 

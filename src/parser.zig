@@ -185,15 +185,15 @@ pub const Parser = struct {
     }
 
     /// Editor mode: where to go on after a declaration starting at token `start` failed: the next
-    /// `fn`, `struct`, `enum`, `const`, `use` or `allow` at the very start of a line (top-level
-    /// code isn't indented, methods are), or the end of the file.
+    /// `fn`, `struct`, `enum`, `const`, `use`, `allow` or `pub` at the very start of a line
+    /// (top-level code isn't indented, methods are), or the end of the file.
     fn syncPoint(p: *Parser, start: u32) u32 {
         const last: u32 = @intCast(p.tokens.len - 1); // eof
         var i = start + 1;
         while (i < last) : (i += 1) {
             const t = p.tokens[i];
             switch (t.tag) {
-                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow => {
+                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow, .kw_pub => {
                     if (t.start == 0 or p.src[t.start - 1] == '\n') return i;
                 },
                 else => {},
@@ -210,17 +210,22 @@ pub const Parser = struct {
         var end = p.pos;
         while (end > start + 1 and p.tokens[end - 1].tag == .newline) end -= 1;
         const decl_span = span(first).to(span(p.tokens[end - 1]));
-        if (first.tag == .kw_fn) if (p.sig_fn) |f| {
+        // `pub fn ...`: the keyword after `pub` says what it is
+        const last: u32 = @intCast(p.tokens.len - 1);
+        const public = first.tag == .kw_pub;
+        const kind_tok = if (public) p.tokens[@min(start + 1, last)] else first;
+        if (kind_tok.tag == .kw_fn) if (p.sig_fn) |f| {
             f.decl_span = decl_span;
+            f.public = public;
             return .{ .func = f };
         };
-        const name_tok = p.tokens[start + 1];
-        const named = name_tok.tag == .ident and switch (first.tag) {
+        const name_tok = p.tokens[@min(start + @as(u32, if (public) 2 else 1), last)];
+        const named = name_tok.tag == .ident and switch (kind_tok.tag) {
             .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_let, .kw_var => true,
             else => false,
         };
         return .{ .broken = .{
-            .kind = switch (first.tag) {
+            .kind = switch (kind_tok.tag) {
                 .kw_fn => .func,
                 .kw_struct => .struct_,
                 .kw_enum => .enum_,
@@ -239,19 +244,55 @@ pub const Parser = struct {
             .kw_fn => return .{ .func = try p.parseFn(false) },
             .kw_struct => return .{ .struct_ = try p.parseStruct() },
             .kw_enum => return .{ .enum_ = try p.parseEnum() },
-            .kw_const => {
+            .kw_const => return p.parseConst(),
+            .kw_pub => {
                 _ = p.advance();
-                const name = try p.expectIdent("a constant name");
-                if (p.peek() == .colon) {
-                    return p.fail("E003", span(p.tok()), "write `const NAME = value`; the type comes from the value", "constants don't take a type annotation", .{});
+                const n = p.tok();
+                switch (n.tag) {
+                    .kw_fn => {
+                        const f = try p.parseFn(false);
+                        f.public = true;
+                        f.decl_span = span(t).to(f.decl_span);
+                        return .{ .func = f };
+                    },
+                    .kw_struct => {
+                        const sd = try p.parseStruct();
+                        sd.public = true;
+                        sd.decl_span = span(t).to(sd.decl_span);
+                        return .{ .struct_ = sd };
+                    },
+                    .kw_enum => {
+                        const ed = try p.parseEnum();
+                        ed.public = true;
+                        ed.decl_span = span(t).to(ed.decl_span);
+                        return .{ .enum_ = ed };
+                    },
+                    .kw_const => {
+                        var d = try p.parseConst();
+                        d.const_.public = true;
+                        d.const_.decl_span = span(t).to(d.const_.decl_span);
+                        return d;
+                    },
+                    .kw_use => return p.fail("E034", span(t), "remove `pub`; a file that needs this module `use`s it itself", "a `use` line can't be `pub`", .{}),
+                    else => return p.fail("E034", span(t), "put `pub` right before `fn`, `struct`, `enum` or `const`, or remove it", "`pub` must be followed by `fn`, `struct`, `enum` or `const`, not {s}", .{describe(n.tag)}),
                 }
-                _ = try p.expect(.eq, "after the constant's name");
-                const value = try p.parseExpr();
-                _ = try p.expect(.newline, "the constant");
-                return .{ .const_ = .{ .name = p.text(name), .span = span(name), .decl_span = span(t).to(value.span), .value = value } };
             },
             .kw_use => {
                 _ = p.advance();
+                if (p.peek() == .string) {
+                    // `use "./util.rite"` or `use "./util.rite" as name`: the loader checks the path
+                    const pt = p.advance();
+                    const raw = p.text(pt);
+                    var u: ast.Use = .{ .span = span(t), .path = raw[1 .. raw.len - 1], .path_span = span(pt) };
+                    if (p.peek() == .ident and std.mem.eql(u8, p.text(p.tok()), "as")) {
+                        _ = p.advance();
+                        const n = try p.expectIdent("the module's name after `as`");
+                        u.alias = p.text(n);
+                        u.alias_span = span(n);
+                    }
+                    _ = try p.expect(.newline, "the `use` line");
+                    return .{ .use = u };
+                }
                 var names: std.ArrayList([]const u8) = .empty;
                 while (true) {
                     const n = try p.expectIdent("a module name");
@@ -278,12 +319,34 @@ pub const Parser = struct {
         }
     }
 
+    fn parseConst(p: *Parser) ParseError!ast.Decl {
+        const t = p.advance();
+        const name = try p.expectIdent("a constant name");
+        if (p.peek() == .colon) {
+            return p.fail("E003", span(p.tok()), "write `const NAME = value`; the type comes from the value", "constants don't take a type annotation", .{});
+        }
+        _ = try p.expect(.eq, "after the constant's name");
+        const value = try p.parseExpr();
+        _ = try p.expect(.newline, "the constant");
+        return .{ .const_ = .{ .name = p.text(name), .span = span(name), .decl_span = span(t).to(value.span), .value = value } };
+    }
+
     fn parseType(p: *Parser) ParseError!*ast.TypeExpr {
         try p.enter();
         defer p.depth -= 1;
         const name_tok = try p.expectIdent("a type");
         var te = try p.create(ast.TypeExpr, .{ .span = span(name_tok), .kind = .{ .name = p.text(name_tok) } });
-        if (p.peek() == .l_bracket) {
+        if (p.peek() == .dot and p.peekAt(1) == .ident) {
+            // `util.Point`: a type from another file
+            _ = p.advance();
+            const tn = p.advance();
+            te.* = .{ .span = span(name_tok).to(span(tn)), .kind = .{ .qualified = .{
+                .module = p.text(name_tok),
+                .module_span = span(name_tok),
+                .name = p.text(tn),
+                .name_span = span(tn),
+            } } };
+        } else if (p.peek() == .l_bracket) {
             _ = p.advance();
             var args: std.ArrayList(*ast.TypeExpr) = .empty;
             while (true) {
@@ -386,6 +449,9 @@ pub const Parser = struct {
         var methods: std.ArrayList(*ast.FnDecl) = .empty;
         p.skipNewlines();
         while (p.peek() != .r_brace) {
+            if (p.peek() == .kw_pub) {
+                return p.fail("E034", span(p.tok()), p.diags.fmtHint("remove this `pub`; to show the struct to other files, write `pub struct {s}`", .{p.text(name)}), "the fields and methods of a `pub struct` are all visible, so they don't take `pub`", .{});
+            }
             if (p.peek() == .kw_fn) {
                 try methods.append(p.arena, try p.parseFn(true));
             } else {
@@ -992,7 +1058,15 @@ pub const Parser = struct {
                     return p.fail("E026", span(t), p.diags.fmtHint("write `{s}`", .{if (name[0] == 'T') "true" else "false"}), "booleans are lowercase", .{});
                 }
                 if (!p.no_struct_lit and p.peek() == .l_brace and std.ascii.isUpper(name[0])) {
-                    return p.parseStructLit(t);
+                    return p.parseStructLit(null, t);
+                }
+                if (!p.no_struct_lit and p.peek() == .dot and p.peekAt(1) == .ident and p.peekAt(2) == .l_brace and
+                    std.ascii.isUpper(p.text(p.tokens[p.pos + 1])[0]))
+                {
+                    // `util.Point { ... }`: a struct from another file
+                    _ = p.advance();
+                    const tn = p.advance();
+                    return p.parseStructLit(t, tn);
                 }
                 return p.newExpr(span(t), .{ .ident = name });
             },
@@ -1068,7 +1142,7 @@ pub const Parser = struct {
         return p.fail("E001", span(t), "put a value here: a number, a string, a name or a call", "expected a value, found {s}", .{describe(t.tag)});
     }
 
-    fn parseStructLit(p: *Parser, name: Token) ParseError!*Expr {
+    fn parseStructLit(p: *Parser, module: ?Token, name: Token) ParseError!*Expr {
         _ = p.advance(); // {
         var fields: std.ArrayList(ast.FieldInit) = .empty;
         p.skipNewlines();
@@ -1084,7 +1158,13 @@ pub const Parser = struct {
         }
         p.skipNewlines();
         const close = try p.expect(.r_brace, "to close the struct literal");
-        return p.newExpr(span(name).to(span(close)), .{ .struct_lit = .{ .name = p.text(name), .fields = try fields.toOwnedSlice(p.arena) } });
+        const first = module orelse name;
+        return p.newExpr(span(first).to(span(close)), .{ .struct_lit = .{
+            .name = p.text(name),
+            .fields = try fields.toOwnedSlice(p.arena),
+            .module = if (module) |m| p.text(m) else null,
+            .module_span = if (module) |m| span(m) else .{ .start = 0, .end = 0 },
+        } });
     }
 
     /// Split a string token into literal parts (unescaped) and `{expr}` parts (parsed).
@@ -1247,7 +1327,7 @@ pub fn parseRecover(arena: std.mem.Allocator, src: []const u8, diags: *diag.List
 
 /// The start of the first line after `pos` that begins with a top-level keyword, if any.
 fn nextDeclLine(src: []const u8, pos: u32) ?u32 {
-    const starts = [_][]const u8{ "fn", "struct", "enum", "const", "use", "allow" };
+    const starts = [_][]const u8{ "fn", "struct", "enum", "const", "use", "allow", "pub" };
     var i: usize = pos;
     while (std.mem.findScalarPos(u8, src, i, '\n')) |nl| {
         i = nl + 1;

@@ -326,7 +326,7 @@
         },
         {
           "name": "keyword.other.rite",
-          "match": "\\b(?:use|allow)\\b"
+          "match": "\\b(?:use|allow|pub)\\b"
         },
         {
           "name": "keyword.operator.logical.rite",

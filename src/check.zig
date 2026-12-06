@@ -6,6 +6,8 @@ const std = @import("std");
 const ast = @import("ast.zig");
 const T = @import("types.zig");
 const diag = @import("diag.zig");
+const loader = @import("loader.zig");
+const lexer = @import("lexer.zig");
 
 const Id = T.Id;
 const Expr = ast.Expr;
@@ -19,19 +21,34 @@ pub const FnInfo = struct {
     fallible: bool,
     /// set for methods: the struct they belong to
     owner: ?u32,
+    /// the file that declares it (`loader.Graph.files` index)
+    file: u32 = 0,
 };
 
-pub const ConstInfo = struct { name: []const u8, ty: Id, value: *Expr, span: Span };
+pub const ConstInfo = struct {
+    name: []const u8,
+    ty: Id,
+    value: *Expr,
+    span: Span,
+    /// the file that declares it (`loader.Graph.files` index)
+    file: u32 = 0,
+    /// `pub const`
+    public: bool = false,
+};
 
 /// How a local came to exist; decides whether it can change and what to say when it can't.
 const LocalKind = enum { let_, var_, param, self_, self_mut, loop, bind };
 
 const Local = struct { name: []const u8, ty: Id, kind: LocalKind, span: Span, slot: u32 };
 
+/// A checked program, ready to run. Functions and constants of every file are in one table each;
+/// `FnInfo.file` and `ConstInfo.file` say where each came from. Constants are in the order they
+/// must be computed (a file's constants after those of the files it uses).
 pub const Checked = struct {
     types: T.Table,
     funcs: []FnInfo,
     consts: []ConstInfo,
+    /// the entry file's `main`
     main: u32,
 };
 
@@ -49,19 +66,61 @@ pub const Analysis = struct {
     diags: []const diag.Diag,
 };
 
+/// `analyzeGraph`'s result: like `Analysis`, for every file of a loaded program (the typed
+/// programs are the graph's own `files[i].prog`).
+pub const GraphAnalysis = struct {
+    types: T.Table,
+    funcs: []FnInfo,
+    consts: []ConstInfo,
+    /// the entry file's `main`, if there is one
+    main: ?u32,
+    /// every diagnostic, loader and parser ones included; `Diag.file` says whose
+    diags: []const diag.Diag,
+};
+
 const MethodSig = struct { builtin: ast.Builtin, params: []const Id, ret: Id, closure: bool = false };
 
+/// A file `use`d by the file being checked, under the name it was given.
+const Module = struct {
+    /// index in the graph; null when it wasn't loaded (that was reported): its names are
+    /// unknown and give no further errors
+    file: ?u32,
+    /// where the name comes from: the path, or the name after `as`
+    span: Span,
+    path: []const u8,
+};
+
+/// What a name inside a module turned out to be.
+const Member = union(enum) {
+    func: u32,
+    const_: u32,
+    type_: Id,
+    /// not found, or not known (already reported): no further errors
+    none,
+};
+
+/// The tables every file of a program shares, so a type, function or constant has one id.
+const Shared = struct {
+    types: T.Table,
+    funcs: std.ArrayList(FnInfo) = .empty,
+    consts: std.ArrayList(ConstInfo) = .empty,
+};
+
+/// One checker per file. Names (functions, constants, types, modules) are per file; the type,
+/// function and constant tables are shared by all files of the program.
 pub const Checker = struct {
     arena: std.mem.Allocator,
     diags: *diag.List,
-    types: T.Table,
-    funcs: std.ArrayList(FnInfo) = .empty,
+    types: *T.Table,
+    funcs: *std.ArrayList(FnInfo),
+    consts: *std.ArrayList(ConstInfo),
     func_by_name: std.StringHashMapUnmanaged(u32) = .empty,
-    consts: std.ArrayList(ConstInfo) = .empty,
     const_by_name: std.StringHashMapUnmanaged(u32) = .empty,
     type_by_name: std.StringHashMapUnmanaged(Id) = .empty,
     /// where each struct or enum name was declared
     type_span: std.StringHashMapUnmanaged(Span) = .empty,
+    /// whether each struct or enum of this file is `pub`
+    type_pub: std.StringHashMapUnmanaged(bool) = .empty,
     // per-function state
     locals: std.ArrayList(Local) = .empty,
     scope_marks: std.ArrayList(usize) = .empty,
@@ -76,7 +135,29 @@ pub const Checker = struct {
     /// of one has an unknown type and gives no error, since the syntax error already said why
     broken: std.StringHashMapUnmanaged(void) = .empty,
 
+    // ---------- files and modules ----------
+    /// this file's index in the graph
+    file: u32 = 0,
+    /// false when the file has a syntax error: other files can't see into it
+    parsed: bool = true,
+    prog: ast.Program = .{ .decls = &.{} },
+    /// every file's checker, by file index
+    peers: []const *Checker = &.{},
+    /// every file's path, by file index (for messages)
+    paths: []const []const u8 = &.{},
+    /// module name -> file, from this file's `use "..."` lines
+    modules: std.StringHashMapUnmanaged(Module) = .empty,
+    /// how this file writes other files' types in messages (`util.`), by file index
+    prefixes: []const []const u8 = &.{},
+    /// struct or enum declarations whose name was taken (set by `declareTypes`)
+    dup_type: []bool = &.{},
+    /// this file's constants are declared (`declareConsts` ran)
+    consts_done: bool = false,
+    /// private types already reported in a `pub` declaration (E305): each is reported once
+    leaked: std.StringHashMapUnmanaged(void) = .empty,
+
     fn err(c: *Checker, code: []const u8, s: Span, fix: ?[]const u8, comptime fmt: []const u8, args: anytype) void {
+        c.diags.file = c.file;
         c.diags.addHint(code, s, fix, fmt, args);
     }
 
@@ -85,60 +166,110 @@ pub const Checker = struct {
     }
 
     fn tname(c: *Checker, id: Id) []const u8 {
-        return c.types.name(c.arena, id);
+        return c.types.nameIn(c.arena, id, c.prefixes);
     }
 
     // ---------- declarations ----------
+    // A program is checked in phases, each over every file before the next starts: modules,
+    // type names, members (fields, variants, signatures), constants (each file after the files
+    // it uses), bodies. So a file can name another file's types in its signatures, and its
+    // constants can use another file's constants.
 
-    /// Check the program; `null` when there is any diagnostic (see `analyze` for the rest).
-    pub fn checkProgram(c: *Checker, prog: ast.Program) !?Checked {
-        const main_id = try c.run(prog);
-        if (c.diags.items.items.len > 0) return null;
-        return .{ .types = c.types, .funcs = c.funcs.items, .consts = c.consts.items, .main = main_id.? };
+    /// Phase 0: the modules this file `use`s. `imports` are the loader's results for its `use`
+    /// lines; `loaded` is false when nothing was loaded (one file on its own), and `strict` then
+    /// reports each `use` (a check that would run the program must see every file).
+    fn declareModules(c: *Checker, imports: []const loader.Import, loaded: bool, strict: bool) !void {
+        for (c.prog.decls, 0..) |d, di| {
+            if (d != .use) continue;
+            const u = d.use;
+            const path = u.path orelse continue;
+            var file: ?u32 = null;
+            for (imports) |im| if (im.decl == di) {
+                file = im.file;
+            };
+            if (!loaded and strict) {
+                c.err("E301", u.path_span, "check the whole program with `rite check FILE`, which loads every file it uses", "`{s}` isn't loaded: this check sees only one file", .{path});
+            }
+            const name = u.alias orelse moduleStem(path);
+            const nspan = if (u.alias != null) u.alias_span else u.path_span;
+            if (loaded and file == null) {
+                // the loader already said why this file isn't there: one mistake, one error, so
+                // the name only quiets later uses of it
+                if (validModuleName(name) and !c.modules.contains(name)) try c.modules.put(c.arena, name, .{ .file = null, .span = nspan, .path = path });
+                continue;
+            }
+            if (!validModuleName(name)) {
+                const better = try suggestModuleName(c.arena, name);
+                if (u.alias != null) {
+                    c.err("E303", nspan, c.hint("write `as {s}`", .{better}), "`{s}` can't name a module: a module name is lowercase letters, digits and `_`, like `util` or `log_file`", .{name});
+                } else {
+                    c.err("E303", nspan, c.hint("name it with `as`: `use \"{s}\" as {s}`", .{ path, better }), "the file name `{s}` can't be used as a module name (lowercase letters, digits and `_` only)", .{name});
+                }
+                // still bound, under the name as written if code can say it (`Report.x`), else
+                // under the suggested one, so its uses give no second error
+                const bound = if (isIdentText(name) and !lexer.isKeyword(name)) name else better;
+                if (!c.modules.contains(bound)) try c.modules.put(c.arena, bound, .{ .file = file, .span = nspan, .path = path });
+                continue;
+            }
+            if (c.modules.get(name)) |prev| {
+                c.err("E101", nspan, c.hint("give one of them another name with `as`: `use \"{s}\" as {s}2`", .{ path, name }), "the module name `{s}` is already used on line {d}", .{ name, diag.position(c.diags_src, prev.span.start).line });
+                continue;
+            }
+            if (builtinName(name)) {
+                c.err("E101", nspan, c.hint("name it with `as`: `use \"{s}\" as {s}_mod`", .{ path, name }), "`{s}` is already a built-in function", .{name});
+                continue;
+            }
+            try c.modules.put(c.arena, name, .{ .file = file, .span = nspan, .path = path });
+        }
     }
 
-    /// Run every check and report into `c.diags`; returns `main`'s function index, if declared.
-    fn run(c: *Checker, prog: ast.Program) !?u32 {
+    /// Phase 1: struct and enum names.
+    fn declareTypes(c: *Checker) !void {
+        const prog = c.prog;
         // a struct or enum whose name was taken: reported once here, then skipped, so the later
         // passes never mistake it for the type that owns the name
-        const dup_type = try c.arena.alloc(bool, prog.decls.len);
-        @memset(dup_type, false);
+        c.dup_type = try c.arena.alloc(bool, prog.decls.len);
+        @memset(c.dup_type, false);
         for (prog.decls) |d| switch (d) {
             .broken => |b| if (b.name) |n| try c.broken.put(c.arena, n, {}),
             else => {},
         };
-        // 1. type names
         for (prog.decls, 0..) |d, di| switch (d) {
             .struct_ => |s| {
                 if (c.declaredAnywhere(s.name)) |prev| {
                     c.err("E101", s.span, "give each one its own name; rite has no overloading", "`{s}` is already declared on line {d}", .{ s.name, diag.position(c.diags_src, prev.start).line });
-                    dup_type[di] = true;
+                    c.dup_type[di] = true;
                     continue;
                 }
                 c.refuseBuiltinName(s.name, s.span);
                 const idx: u32 = @intCast(c.types.structs.items.len);
-                try c.types.structs.append(c.arena, .{ .name = s.name, .field_names = &.{}, .field_types = &.{} });
+                try c.types.structs.append(c.arena, .{ .name = s.name, .field_names = &.{}, .field_types = &.{}, .file = c.file });
                 try c.type_by_name.put(c.arena, s.name, try c.types.structType(idx));
                 try c.type_span.put(c.arena, s.name, s.span);
+                try c.type_pub.put(c.arena, s.name, s.public);
             },
             .enum_ => |e| {
                 if (c.declaredAnywhere(e.name)) |_| {
                     c.err("E101", e.span, "give each one its own name; rite has no overloading", "`{s}` is already declared", .{e.name});
-                    dup_type[di] = true;
+                    c.dup_type[di] = true;
                     continue;
                 }
                 c.refuseBuiltinName(e.name, e.span);
                 const idx: u32 = @intCast(c.types.enums.items.len);
-                try c.types.enums.append(c.arena, .{ .name = e.name, .variants = &.{} });
+                try c.types.enums.append(c.arena, .{ .name = e.name, .variants = &.{}, .file = c.file });
                 try c.type_by_name.put(c.arena, e.name, try c.types.enumType(idx));
                 try c.type_span.put(c.arena, e.name, e.span);
+                try c.type_pub.put(c.arena, e.name, e.public);
             },
             else => {},
         };
-        // 2. fields, variants, function signatures
-        for (prog.decls, 0..) |d, di| switch (d) {
+    }
+
+    /// Phase 2: fields, variants, function signatures.
+    fn declareMembers(c: *Checker) !void {
+        for (c.prog.decls, 0..) |d, di| switch (d) {
             .struct_ => |s| {
-                if (dup_type[di]) continue;
+                if (c.dup_type[di]) continue;
                 const sid = c.type_by_name.get(s.name) orelse continue;
                 const idx = c.types.get(sid).struct_;
                 const names = try c.arena.alloc([]const u8, s.fields.len);
@@ -147,6 +278,7 @@ pub const Checker = struct {
                     for (s.fields[0..i]) |g| if (std.mem.eql(u8, g.name, f.name)) c.err("E102", f.span, "remove the duplicate, or rename it", "field `{s}` is declared twice", .{f.name});
                     names[i] = f.name;
                     tys[i] = c.resolveType(f.ty);
+                    if (s.public) c.exposes(f.ty, "pub struct", s.name);
                 }
                 c.types.structs.items[idx].field_names = names;
                 c.types.structs.items[idx].field_types = tys;
@@ -158,10 +290,11 @@ pub const Checker = struct {
                     }
                     const fid = try c.addFn(m, idx);
                     try c.types.structs.items[idx].methods.put(c.arena, m.name, fid);
+                    if (s.public) c.exposesFn(m, "pub struct", s.name);
                 }
             },
             .enum_ => |e| {
-                if (dup_type[di]) continue;
+                if (c.dup_type[di]) continue;
                 const eid = c.type_by_name.get(e.name) orelse continue;
                 const idx = c.types.get(eid).enum_;
                 const vs = try c.arena.alloc(T.VariantInfo, e.variants.len);
@@ -172,6 +305,7 @@ pub const Checker = struct {
                     for (v.fields, 0..) |f, j| {
                         names[j] = f.name;
                         tys[j] = c.resolveType(f.ty);
+                        if (e.public) c.exposes(f.ty, "pub enum", e.name);
                     }
                     vs[i] = .{ .name = v.name, .field_names = names, .field_types = tys };
                 }
@@ -186,11 +320,17 @@ pub const Checker = struct {
                 c.refuseBuiltinName(f.name, f.span);
                 const fid = try c.addFn(f, null);
                 try c.func_by_name.put(c.arena, f.name, fid);
+                if (f.public) c.exposesFn(f, "pub fn", f.name);
             },
             else => {},
         };
-        // 3. constants (in order; a constant may use earlier ones)
-        for (prog.decls) |d| switch (d) {
+    }
+
+    /// Phase 3: constants, in order (a constant may use earlier ones, and those of the files
+    /// this one uses, which are declared before it).
+    fn declareConsts(c: *Checker) !void {
+        defer c.consts_done = true;
+        for (c.prog.decls) |d| switch (d) {
             .const_ => |k| {
                 if (c.declaredAnywhere(k.name)) |_| {
                     c.err("E101", k.span, "give each one its own name; rite has no overloading", "`{s}` is already declared", .{k.name});
@@ -204,7 +344,7 @@ pub const Checker = struct {
                     c.err("E103", k.value.span, "compute it inside `main`, or use a `let` there", "a constant must be a literal or arithmetic on literals and other constants", .{});
                 }
                 const id: u32 = @intCast(c.consts.items.len);
-                try c.consts.append(c.arena, .{ .name = k.name, .ty = ty, .value = k.value, .span = k.span });
+                try c.consts.append(c.arena, .{ .name = k.name, .ty = ty, .value = k.value, .span = k.span, .file = c.file, .public = k.public });
                 try c.const_by_name.put(c.arena, k.name, id);
             },
             .use => |u| for (u.names) |n| {
@@ -215,18 +355,44 @@ pub const Checker = struct {
             },
             else => {},
         };
-        // 4. bodies
-        for (c.funcs.items) |*f| c.checkFn(f);
+    }
 
+    /// Phase 4: function bodies, then `main`. Only the entry file needs a `main`; another file
+    /// may have one (so it can also run on its own), and it must be a valid `main` too.
+    fn checkBodies(c: *Checker) ?u32 {
+        for (c.funcs.items) |*f| if (f.file == c.file) c.checkFn(f);
         const main_id = c.func_by_name.get("main");
         if (main_id) |m| {
             const f = c.funcs.items[m];
             if (f.params.len != 0) c.err("E106", f.decl.span, "write `fn main()` (read arguments with the `env` module, coming later)", "`main` takes no parameters", .{});
             if (f.ret != T.unit) c.err("E106", f.decl.span, "remove the return type; exit codes come from errors (1) and crashes (2)", "`main` returns nothing", .{});
-        } else if (c.diags.items.items.len == 0) {
+        } else if (c.file == 0 and c.diags.items.items.len == 0) {
             c.err("E107", .{ .start = 0, .end = 0 }, "add `fn main() { ... }`", "the program has no `main` function", .{});
         }
         return main_id;
+    }
+
+    /// A `pub` declaration that names a private type of this file would hand other files a type
+    /// they can't name (E305); each private type is reported once.
+    fn exposes(c: *Checker, te: *ast.TypeExpr, what: []const u8, name: []const u8) void {
+        switch (te.kind) {
+            .name => |n| {
+                const public = c.type_pub.get(n) orelse return;
+                if (public) return;
+                const seen = c.leaked.getOrPut(c.arena, n) catch return;
+                if (seen.found_existing) return;
+                const kind = if (c.types.get(c.type_by_name.get(n).?) == .struct_) "struct" else "enum";
+                c.err("E305", te.span, c.hint("make the type visible too: `pub {s} {s}` (or remove `pub` from `{s}`)", .{ kind, n, name }), "`{s} {s}` can be used by other files, but it uses `{s}`, which is private to this file", .{ what, name, n });
+            },
+            .generic => |g| for (g.args) |a| c.exposes(a, what, name),
+            .optional => |inner| c.exposes(inner, what, name),
+            .qualified => {},
+        }
+    }
+
+    fn exposesFn(c: *Checker, f: *ast.FnDecl, what: []const u8, name: []const u8) void {
+        for (f.params) |p| if (p.ty) |te| c.exposes(te, what, name);
+        if (f.ret) |r| c.exposes(r, what, name);
     }
 
     fn addFn(c: *Checker, f: *ast.FnDecl, owner: ?u32) !u32 {
@@ -238,30 +404,152 @@ pub const Checker = struct {
         const ret = if (f.ret) |r| c.resolveType(r) else T.unit;
         const id: u32 = @intCast(c.funcs.items.len);
         f.id = id;
-        try c.funcs.append(c.arena, .{ .decl = f, .params = params, .ret = ret, .fallible = f.fallible, .owner = owner });
+        try c.funcs.append(c.arena, .{ .decl = f, .params = params, .ret = ret, .fallible = f.fallible, .owner = owner, .file = c.file });
         return id;
     }
 
     /// `fn print`, `struct Str`, `enum List`, ...: the name is taken by a built-in function or type,
     /// and one of the two would silently win.
     fn refuseBuiltinName(c: *Checker, name: []const u8, s: Span) void {
-        const builtins = [_][]const u8{ "print", "fail", "Int", "Float", "Str", "Bool", "List", "Map" };
-        for (builtins) |b| if (std.mem.eql(u8, name, b)) {
-            const kind = if (std.ascii.isUpper(b[0])) "type" else "function";
-            c.err("E101", s, c.hint("pick another name; `{s}` is built in", .{name}), "`{s}` is already a built-in {s}", .{ name, kind });
-            return;
-        };
+        if (!builtinName(name)) return;
+        const kind = if (std.ascii.isUpper(name[0])) "type" else "function";
+        c.err("E101", s, c.hint("pick another name; `{s}` is built in", .{name}), "`{s}` is already a built-in {s}", .{ name, kind });
     }
 
     fn declaredAnywhere(c: *Checker, name: []const u8) ?Span {
+        if (c.modules.get(name)) |m| return m.span;
         if (c.func_by_name.get(name)) |f| return c.funcs.items[f].decl.span;
         if (c.const_by_name.get(name)) |k| return c.consts.items[k].span;
         if (c.type_span.get(name)) |s| return s;
         return null;
     }
 
+    // ---------- modules ----------
+
+    /// The module `name` names in this file, unless a local of that name hides it (which is an
+    /// error of its own, E120).
+    fn moduleNamed(c: *Checker, e: *Expr) ?Module {
+        if (e.kind != .ident) return null;
+        if (c.lookupLocal(e.kind.ident) != null) return null;
+        return c.modules.get(e.kind.ident);
+    }
+
+    /// The checker of a module's file, or null when its names can't be known (it wasn't loaded,
+    /// or it has a syntax error; both were reported).
+    fn peerOf(c: *Checker, m: Module) ?*Checker {
+        const f = m.file orelse return null;
+        const p = c.peers[f];
+        return if (p.parsed) p else null;
+    }
+
+    const MemberKind = enum { func, const_, type_ };
+
+    /// What `name` is in `p`'s file, without reporting anything.
+    fn memberKind(p: *Checker, name: []const u8) ?MemberKind {
+        if (p.func_by_name.contains(name)) return .func;
+        if (p.const_by_name.contains(name)) return .const_;
+        if (p.type_by_name.contains(name)) return .type_;
+        return null;
+    }
+
+    /// `mod.name`: the declaration `name` in the file `mod` names. A private one is reported
+    /// (E304) and still returned, so the rest checks as usual; a missing one is reported (E290).
+    fn member(c: *Checker, mod: []const u8, m: Module, name: []const u8, s: Span) Member {
+        return c.memberOf(mod, m, name, s, false);
+    }
+
+    /// `member`, where a type is expected (`types_only`: suggest only types).
+    fn memberOf(c: *Checker, mod: []const u8, m: Module, name: []const u8, s: Span, types_only: bool) Member {
+        const p = c.peerOf(m) orelse return .none;
+        if (p.broken.contains(name)) return .none;
+        if (p.func_by_name.get(name)) |fid| {
+            const d = c.funcs.items[fid].decl;
+            if (!d.public) c.private(p, "fn", name, d.span, s);
+            return .{ .func = fid };
+        }
+        if (p.const_by_name.get(name)) |k| {
+            const info = c.consts.items[k];
+            if (!info.public) c.private(p, "const", name, info.span, s);
+            return .{ .const_ = k };
+        }
+        if (p.type_by_name.get(name)) |tid| {
+            if (!(p.type_pub.get(name) orelse true)) {
+                const kind = if (c.types.get(tid) == .struct_) "struct" else "enum";
+                c.private(p, kind, name, p.type_span.get(name).?, s);
+            }
+            return .{ .type_ = tid };
+        }
+        if (!p.consts_done) {
+            // files that use each other in a circle (E302, reported): its constants come later
+            for (p.prog.decls) |d| if (d == .const_ and std.mem.eql(u8, d.const_.name, name)) return .none;
+        }
+        const key = std.fmt.allocPrint(c.arena, "{s}.{s}", .{ mod, name }) catch return .none;
+        const seen = c.unknown_seen.getOrPut(c.arena, key) catch return .none;
+        if (seen.found_existing) return .none;
+        var cands: std.ArrayList([]const u8) = .empty;
+        if (!types_only) {
+            var it = p.func_by_name.iterator();
+            while (it.next()) |e| if (c.funcs.items[e.value_ptr.*].decl.public) cands.append(c.arena, e.key_ptr.*) catch {};
+            var it2 = p.const_by_name.iterator();
+            while (it2.next()) |e| if (c.consts.items[e.value_ptr.*].public) cands.append(c.arena, e.key_ptr.*) catch {};
+        }
+        var it3 = p.type_pub.iterator();
+        while (it3.next()) |e| if (e.value_ptr.*) cands.append(c.arena, e.key_ptr.*) catch {};
+        const fix = if (diag.closest(name, cands.items)) |b|
+            c.hint("did you mean `{s}.{s}`?", .{ mod, b })
+        else if (cands.items.len == 0)
+            c.hint("{s} has no `pub` {s}; mark what other files may use with `pub`", .{ c.paths[p.file], if (types_only) "types" else "names" })
+        else
+            c.oneOf(if (types_only) "`pub` types" else "`pub` names", cands.items);
+        c.err("E290", s, fix, "module `{s}` ({s}) has no `{s}`", .{ mod, c.paths[p.file], name });
+        return .none;
+    }
+
+    /// E304: `name` is declared in `p`'s file without `pub`.
+    fn private(c: *Checker, p: *Checker, kind: []const u8, name: []const u8, decl: Span, s: Span) void {
+        const line = diag.position(p.diags_src, decl.start).line;
+        c.err("E304", s, c.hint("add `pub` to it in {s} on line {d}: `pub {s} {s}`", .{ c.paths[p.file], line, kind, name }), "`{s}` is private to {s}", .{ name, c.paths[p.file] });
+    }
+
+    /// The type an expression names: `Shape` (a type of this file) or `util.Shape` (one of a
+    /// module). `T.invalid` for a module member that can't be known or isn't a type, after
+    /// reporting it; null when the expression doesn't name a type (it's a value).
+    fn namedType(c: *Checker, e: *Expr) ?Id {
+        switch (e.kind) {
+            .ident => |n| {
+                if (c.lookupLocal(n) != null) return null;
+                return c.type_by_name.get(n);
+            },
+            .field => |f| {
+                const m = c.moduleNamed(f.obj) orelse return null;
+                const p = c.peerOf(m) orelse return T.invalid;
+                if (memberKind(p, f.name) != .type_) return null;
+                return switch (c.member(f.obj.kind.ident, m, f.name, e.span)) {
+                    .type_ => |t| t,
+                    else => T.invalid,
+                };
+            },
+            else => return null,
+        }
+    }
+
     fn resolveType(c: *Checker, te: *ast.TypeExpr) Id {
         switch (te.kind) {
+            .qualified => |q| {
+                const m = c.modules.get(q.module) orelse {
+                    c.err("E110", q.module_span, c.moduleFix(q.module), "`{s}` isn't a module", .{q.module});
+                    return T.invalid;
+                };
+                const p = c.peerOf(m) orelse return T.invalid;
+                if (memberKind(p, q.name)) |k| if (k != .type_) {
+                    c.err("E110", te.span, c.hint("`{s}.{s}` is a {s}; a type name starts with a capital letter", .{ q.module, q.name, if (k == .func) "function" else "constant" }), "`{s}.{s}` isn't a type", .{ q.module, q.name });
+                    return T.invalid;
+                };
+                return switch (c.memberOf(q.module, m, q.name, te.span, true)) {
+                    .type_ => |t| t,
+                    else => T.invalid,
+                };
+            },
             .name => |n| {
                 if (std.mem.eql(u8, n, "Int")) return T.int;
                 if (std.mem.eql(u8, n, "Float")) return T.float;
@@ -574,6 +862,10 @@ pub const Checker = struct {
             },
             .field => {
                 tt = c.checkExpr(target, null);
+                if (target.res == .global_const) {
+                    c.err("E160", target.span, "use a `var` inside the function", "this is a constant of another file and can't be changed", .{});
+                    return;
+                }
                 if (target.res != .field) {
                     if (tt != T.invalid) c.err("E162", target.span, "assign to a field of a struct value, e.g. `p.x = 1`", "only struct fields can be assigned", .{});
                 } else c.requireMutable(target, "assigning");
@@ -904,6 +1196,10 @@ pub const Checker = struct {
                     c.err("E212", e.span, "build a value of it: `Name { field: ... }` for a struct, `Name.variant` for an enum", "`{s}` is a type, not a value", .{name});
                     return T.invalid;
                 }
+                if (c.modules.get(name)) |_| {
+                    c.err("E212", e.span, c.hint("use a name from it: `{s}.name`", .{name}), "`{s}` is a module, not a value", .{name});
+                    return T.invalid;
+                }
                 if (c.broken.contains(name)) return T.invalid;
                 c.unknownName(name, e.span);
                 return T.invalid;
@@ -1120,33 +1416,28 @@ pub const Checker = struct {
                 return inner;
             },
             .struct_lit => |sl| {
+                if (sl.module) |mod| {
+                    const m = c.modules.get(mod) orelse {
+                        c.err("E240", sl.module_span, c.moduleFix(mod), "`{s}` isn't a module", .{mod});
+                        for (sl.fields) |f| _ = c.checkExpr(f.value, null);
+                        return T.invalid;
+                    };
+                    const tid: Id = switch (c.memberOf(mod, m, sl.name, e.span, true)) {
+                        .type_ => |t| t,
+                        .none => T.invalid,
+                        else => blk: {
+                            c.err("E240", e.span, c.hint("`{s}.{s}` isn't a type; build a struct with `{s}.Name {{ ... }}`", .{ mod, sl.name, mod }), "`{s}.{s}` isn't a struct", .{ mod, sl.name });
+                            break :blk T.invalid;
+                        },
+                    };
+                    return c.structLit(e, sl.fields, tid, sl.name);
+                }
                 const sid = c.type_by_name.get(sl.name) orelse {
                     if (!c.broken.contains(sl.name)) c.err("E240", e.span, c.suggest(sl.name, typeCandidates(c)) orelse c.typeFix(), "unknown struct `{s}`", .{sl.name});
                     for (sl.fields) |f| _ = c.checkExpr(f.value, null);
                     return T.invalid;
                 };
-                if (c.types.get(sid) != .struct_) {
-                    c.err("E240", e.span, c.hint("build an enum value with `{s}.variant(...)`", .{sl.name}), "`{s}` is an enum, not a struct", .{sl.name});
-                    return T.invalid;
-                }
-                const info = c.types.structs.items[c.types.get(sid).struct_];
-                const seen = c.arena.alloc(bool, info.field_names.len) catch return T.invalid;
-                @memset(seen, false);
-                for (sl.fields) |f| {
-                    const idx = indexOf(info.field_names, f.name) orelse {
-                        c.err("E241", f.name_span, c.suggest(f.name, info.field_names) orelse c.oneOf("fields", info.field_names), "`{s}` has no field `{s}`", .{ sl.name, f.name });
-                        _ = c.checkExpr(f.value, null);
-                        continue;
-                    };
-                    if (seen[idx]) c.err("E241", f.name_span, "remove one of them", "field `{s}` is given twice", .{f.name});
-                    seen[idx] = true;
-                    const vt = c.checkExpr(f.value, info.field_types[idx]);
-                    c.expectType(f.value, vt, info.field_types[idx], "this field");
-                }
-                for (seen, 0..) |ok, i| if (!ok) {
-                    c.err("E242", e.span, c.hint("add `{s}: ...`", .{info.field_names[i]}), "field `{s}` is missing", .{info.field_names[i]});
-                };
-                return sid;
+                return c.structLit(e, sl.fields, sid, sl.name);
             },
             .closure => {
                 c.err("E250", e.span, "a closure is only allowed as the argument of `sort_by_key`, e.g. `xs.sort_by_key(|x| x.size)`", "a closure can't be used here", .{});
@@ -1163,6 +1454,36 @@ pub const Checker = struct {
                 return T.never;
             },
         }
+    }
+
+    /// `Name { ... }` once `Name` is known to be the type `sid` (`T.invalid`: unknown, reported).
+    fn structLit(c: *Checker, e: *Expr, fields: []ast.FieldInit, sid: Id, name: []const u8) Id {
+        if (sid == T.invalid) {
+            for (fields) |f| _ = c.checkExpr(f.value, null);
+            return T.invalid;
+        }
+        if (c.types.get(sid) != .struct_) {
+            c.err("E240", e.span, c.hint("build an enum value with `{s}.variant(...)`", .{name}), "`{s}` is an enum, not a struct", .{name});
+            return T.invalid;
+        }
+        const info = c.types.structs.items[c.types.get(sid).struct_];
+        const seen = c.arena.alloc(bool, info.field_names.len) catch return T.invalid;
+        @memset(seen, false);
+        for (fields) |f| {
+            const idx = indexOf(info.field_names, f.name) orelse {
+                c.err("E241", f.name_span, c.suggest(f.name, info.field_names) orelse c.oneOf("fields", info.field_names), "`{s}` has no field `{s}`", .{ name, f.name });
+                _ = c.checkExpr(f.value, null);
+                continue;
+            };
+            if (seen[idx]) c.err("E241", f.name_span, "remove one of them", "field `{s}` is given twice", .{f.name});
+            seen[idx] = true;
+            const vt = c.checkExpr(f.value, info.field_types[idx]);
+            c.expectType(f.value, vt, info.field_types[idx], "this field");
+        }
+        for (seen, 0..) |ok, i| if (!ok) {
+            c.err("E242", e.span, c.hint("add `{s}: ...`", .{info.field_names[i]}), "field `{s}` is missing", .{info.field_names[i]});
+        };
+        return sid;
     }
 
     fn compareHint(c: *Checker, a: Id, b: Id) ?[]const u8 {
@@ -1203,28 +1524,42 @@ pub const Checker = struct {
     }
 
     fn checkField(c: *Checker, e: *Expr, obj: *Expr, name: []const u8, name_span: Span) Id {
-        // `Shape.empty`: a variant with no fields
-        if (obj.kind == .ident) {
-            if (c.lookupLocal(obj.kind.ident) == null) if (c.type_by_name.get(obj.kind.ident)) |tid| {
-                switch (c.types.get(tid)) {
-                    .enum_ => |ei| {
-                        const info = c.types.enums.items[ei];
-                        const vi = variantIndex(info, name) orelse {
-                            c.err("E182", name_span, c.suggest(name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, name });
-                            return T.invalid;
-                        };
-                        if (info.variants[vi].field_types.len > 0) {
-                            c.err("E243", e.span, c.hint("build it with its fields: `{s}.{s}`", .{ info.name, c.variantShape(info.variants[vi]) }), "variant `{s}` needs its fields", .{name});
-                        }
-                        e.res = .{ .variant = .{ .enum_ty = tid, .index = vi } };
-                        return tid;
-                    },
-                    else => {
-                        c.err("E244", e.span, "build a value first, then read the field from it", "`{s}` is a type; build a value with `{s} {{ ... }}`", .{ obj.kind.ident, obj.kind.ident });
+        // `util.MAX`: a constant of another file
+        if (c.moduleNamed(obj)) |m| {
+            const mod = obj.kind.ident;
+            switch (c.member(mod, m, name, e.span)) {
+                .const_ => |k| {
+                    e.res = .{ .global_const = k };
+                    return c.consts.items[k].ty;
+                },
+                .func => c.err("E212", e.span, c.hint("call it: `{s}.{s}(...)`", .{ mod, name }), "`{s}.{s}` is a function, not a value", .{ mod, name }),
+                .type_ => c.err("E212", e.span, c.hint("build a value of it: `{s}.{s} {{ field: ... }}` for a struct, `{s}.{s}.variant` for an enum", .{ mod, name, mod, name }), "`{s}.{s}` is a type, not a value", .{ mod, name }),
+                .none => {},
+            }
+            return T.invalid;
+        }
+        // `Shape.empty` or `util.Shape.empty`: a variant with no fields
+        if (c.namedType(obj)) |tid| {
+            if (tid == T.invalid) return T.invalid;
+            const tn = c.tname(tid);
+            switch (c.types.get(tid)) {
+                .enum_ => |ei| {
+                    const info = c.types.enums.items[ei];
+                    const vi = variantIndex(info, name) orelse {
+                        c.err("E182", name_span, c.suggest(name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ tn, name });
                         return T.invalid;
-                    },
-                }
-            };
+                    };
+                    if (info.variants[vi].field_types.len > 0) {
+                        c.err("E243", e.span, c.hint("build it with its fields: `{s}.{s}`", .{ tn, c.variantShape(info.variants[vi]) }), "variant `{s}` needs its fields", .{name});
+                    }
+                    e.res = .{ .variant = .{ .enum_ty = tid, .index = vi } };
+                    return tid;
+                },
+                else => {
+                    c.err("E244", e.span, "build a value first, then read the field from it", "`{s}` is a type; build a value with `{s} {{ ... }}`", .{ tn, tn });
+                    return T.invalid;
+                },
+            }
         }
         const ot = c.checkExpr(obj, null);
         switch (c.types.get(ot)) {
@@ -1330,6 +1665,11 @@ pub const Checker = struct {
                     if (t == T.unit or c.isFallible(t) or c.types.get(t) == .closure) c.err("E272", e.span, "handle the error first (`?` or `?? default`), or call it on its own line", "`Str(...)` can't take this", .{});
                     return T.str;
                 }
+                if (c.modules.get(name)) |_| {
+                    c.err("E279", callee.span, c.hint("call a function in it: `{s}.name(...)`", .{name}), "`{s}` is a module, not a function", .{name});
+                    for (args) |a| _ = c.checkExpr(a, null);
+                    return T.invalid;
+                }
                 if (c.type_by_name.get(name)) |tid| {
                     const h = switch (c.types.get(tid)) {
                         .struct_ => c.hint("build it with `{s} {{ field: value, ... }}`", .{name}),
@@ -1350,25 +1690,52 @@ pub const Checker = struct {
                 return T.invalid;
             },
             .field => |f| {
-                // enum constructor: `Shape.circle(1.0)`
-                if (f.obj.kind == .ident and c.lookupLocal(f.obj.kind.ident) == null) {
-                    if (c.type_by_name.get(f.obj.kind.ident)) |tid| {
-                        if (c.types.get(tid) == .enum_) {
-                            const info = c.types.enums.items[c.types.get(tid).enum_];
-                            const vi = variantIndex(info, f.name) orelse {
-                                c.err("E182", f.name_span, c.suggest(f.name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ info.name, f.name });
-                                for (args) |a| _ = c.checkExpr(a, null);
-                                return T.invalid;
-                            };
-                            callee.res = .{ .variant = .{ .enum_ty = tid, .index = vi } };
-                            const v = info.variants[vi];
-                            if (v.field_types.len == 0) {
-                                c.err("E243", e.span, c.hint("write `{s}.{s}` without `()`", .{ info.name, v.name }), "variant `{s}` has no fields", .{v.name});
-                                return tid;
-                            }
-                            c.checkArgs(e.span, f.name, args, v.field_types);
+                // `util.slug(x)`: a function of another file
+                if (c.moduleNamed(f.obj)) |m| {
+                    const mod = f.obj.kind.ident;
+                    switch (c.member(mod, m, f.name, callee.span)) {
+                        .func => |fid| {
+                            const fi = c.funcs.items[fid];
+                            callee.res = .{ .func = fid };
+                            c.checkArgs(e.span, c.hint("{s}.{s}", .{ mod, f.name }) orelse f.name, args, fi.params);
+                            return if (fi.fallible) c.types.fallible(fi.ret) catch T.invalid else fi.ret;
+                        },
+                        .const_ => c.err("E279", callee.span, c.hint("use it without `()`: `{s}.{s}`", .{ mod, f.name }), "`{s}.{s}` is a constant, not a function", .{ mod, f.name }),
+                        .type_ => |tid| c.err("E273", callee.span, if (c.types.get(tid) == .struct_) c.hint("build it with `{s}.{s} {{ field: value, ... }}`", .{ mod, f.name }) else c.hint("build it with `{s}.{s}.variant(...)`", .{ mod, f.name }), "`{s}.{s}` is a type, not a function", .{ mod, f.name }),
+                        .none => {},
+                    }
+                    for (args) |a| _ = c.checkExpr(a, null);
+                    return T.invalid;
+                }
+                // enum constructor: `Shape.circle(1.0)` or `util.Shape.circle(1.0)`
+                if (c.namedType(f.obj)) |tid| {
+                    if (tid == T.invalid) {
+                        for (args) |a| _ = c.checkExpr(a, null);
+                        return T.invalid;
+                    }
+                    if (c.types.get(tid) == .enum_) {
+                        const info = c.types.enums.items[c.types.get(tid).enum_];
+                        const tn = c.tname(tid);
+                        const vi = variantIndex(info, f.name) orelse {
+                            c.err("E182", f.name_span, c.suggest(f.name, variantNames(c, info)) orelse c.oneOf("variants", variantNames(c, info)), "`{s}` has no variant `{s}`", .{ tn, f.name });
+                            for (args) |a| _ = c.checkExpr(a, null);
+                            return T.invalid;
+                        };
+                        callee.res = .{ .variant = .{ .enum_ty = tid, .index = vi } };
+                        const v = info.variants[vi];
+                        if (v.field_types.len == 0) {
+                            c.err("E243", e.span, c.hint("write `{s}.{s}` without `()`", .{ tn, v.name }), "variant `{s}` has no fields", .{v.name});
                             return tid;
                         }
+                        c.checkArgs(e.span, f.name, args, v.field_types);
+                        return tid;
+                    }
+                    if (f.obj.kind != .ident) {
+                        // `util.Point.make()`: a struct has no functions of its own
+                        const tn = c.tname(tid);
+                        c.err("E212", f.obj.span, c.hint("build a value first: `{s} {{ ... }}`, then call its methods", .{tn}), "`{s}` is a type, not a value", .{tn});
+                        for (args) |a| _ = c.checkExpr(a, null);
+                        return T.invalid;
                     }
                 }
                 const ot = c.checkExpr(f.obj, null);
@@ -1563,6 +1930,15 @@ pub const Checker = struct {
         return c.hint("use one of `Int`, `Float`, `Bool`, `Str`, `List[T]`, `Map[K, V]`{s}, or declare it with `struct` or `enum`", .{names.items});
     }
 
+    /// The fix for `x.Name` in a type when `x` isn't a module of this file.
+    fn moduleFix(c: *Checker, name: []const u8) ?[]const u8 {
+        var names: std.ArrayList([]const u8) = .empty;
+        var it = c.modules.keyIterator();
+        while (it.next()) |k| names.append(c.arena, k.*) catch {};
+        if (diag.closest(name, names.items)) |b| return c.hint("did you mean `{s}`?", .{b});
+        return c.hint("load the file first: `use \"./{s}.rite\"`", .{name});
+    }
+
     /// "its fields are: `a`, `b`" (or "it has no fields"), for a fix when nothing is close
     fn oneOf(c: *Checker, what: []const u8, names: []const []const u8) ?[]const u8 {
         if (names.len == 0) return c.hint("it has no {s}", .{what});
@@ -1587,24 +1963,15 @@ pub const Checker = struct {
         while (it.next()) |k| cands.append(c.arena, k.*) catch {};
         var it2 = c.const_by_name.keyIterator();
         while (it2.next()) |k| cands.append(c.arena, k.*) catch {};
+        var it3 = c.modules.keyIterator();
+        while (it3.next()) |k| cands.append(c.arena, k.*) catch {};
         c.err("E290", s, c.suggest(name, cands.items) orelse c.hint("declare it first: `let {s} = ...`", .{name}), "`{s}` isn't declared", .{name});
     }
 
     /// "did you mean `x`?" using edit distance.
     fn suggest(c: *Checker, name: []const u8, cands: []const []const u8) ?[]const u8 {
-        var best: ?[]const u8 = null;
-        var best_d: usize = std.math.maxInt(usize);
-        for (cands) |cand| {
-            if (std.mem.eql(u8, cand, name) or std.mem.eql(u8, cand, "_")) continue;
-            const d = editDistance(name, cand);
-            if (d < best_d) {
-                best_d = d;
-                best = cand;
-            }
-        }
-        const limit = @max(1, name.len / 3);
-        if (best) |b| if (best_d <= limit or (best_d <= 2 and name.len >= 4)) return c.hint("did you mean `{s}`?", .{b});
-        return null;
+        const b = diag.closest(name, cands) orelse return null;
+        return c.hint("did you mean `{s}`?", .{b});
     }
 };
 
@@ -1676,7 +2043,7 @@ fn isConstExpr(e: *Expr) bool {
             for (parts) |p| if (p == .expr and !isConstExpr(p.expr)) break :blk false;
             break :blk true;
         },
-        .ident => e.res == .global_const,
+        .ident, .field => e.res == .global_const,
         .unary => |u| isConstExpr(u.operand),
         .binary => |b| isConstExpr(b.lhs) and isConstExpr(b.rhs),
         else => false,
@@ -1718,39 +2085,123 @@ fn containsBreak(b: ast.Block) bool {
     return false;
 }
 
-fn editDistance(a: []const u8, b: []const u8) usize {
-    if (a.len > 64 or b.len > 64) return 99;
-    var prev: [65]usize = undefined;
-    var cur: [65]usize = undefined;
-    for (0..b.len + 1) |j| prev[j] = j;
-    for (a, 0..) |ca, i| {
-        cur[0] = i + 1;
-        for (b, 0..) |cb, j| {
-            const cost: usize = if (std.ascii.toLower(ca) == std.ascii.toLower(cb)) 0 else 1;
-            cur[j + 1] = @min(@min(prev[j + 1] + 1, cur[j] + 1), prev[j] + cost);
-        }
-        @memcpy(prev[0 .. b.len + 1], cur[0 .. b.len + 1]);
-    }
-    return prev[b.len];
+fn builtinName(name: []const u8) bool {
+    const builtins = [_][]const u8{ "print", "fail", "Int", "Float", "Str", "Bool", "List", "Map" };
+    for (builtins) |b| if (std.mem.eql(u8, name, b)) return true;
+    return false;
 }
 
-/// Check a parsed program. `null` when there is any diagnostic (they are in `diags`).
+/// `./lib/log.rite` -> `log`
+fn moduleStem(path: []const u8) []const u8 {
+    const base = std.fs.path.basename(path);
+    return if (std.mem.endsWith(u8, base, ".rite")) base[0 .. base.len - ".rite".len] else base;
+}
+
+/// A module name is a lowercase name that isn't a keyword: `util`, `log_file`, `v2`.
+fn validModuleName(name: []const u8) bool {
+    if (name.len == 0 or std.ascii.isDigit(name[0])) return false;
+    for (name) |ch| if (!(std.ascii.isLower(ch) or std.ascii.isDigit(ch) or ch == '_')) return false;
+    return !lexer.isKeyword(name) and !std.mem.eql(u8, name, "_");
+}
+
+fn isIdentText(name: []const u8) bool {
+    if (name.len == 0 or std.ascii.isDigit(name[0])) return false;
+    for (name) |ch| if (!(std.ascii.isAlphanumeric(ch) or ch == '_')) return false;
+    return true;
+}
+
+/// A valid module name close to `name`: `My-Util` -> `my_util`, `match` -> `match_mod`.
+fn suggestModuleName(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
+    var b: std.ArrayList(u8) = .empty;
+    if (name.len == 0 or std.ascii.isDigit(name[0])) try b.appendSlice(arena, "m_");
+    for (name) |ch| try b.append(arena, if (std.ascii.isAlphanumeric(ch)) std.ascii.toLower(ch) else '_');
+    if (!validModuleName(b.items)) try b.appendSlice(arena, "_mod");
+    return b.items;
+}
+
+/// Check a whole loaded program (`loader.load`): every file, all together. `null` when there is
+/// any diagnostic (loader and parser ones included), so nothing runs if any file has a problem.
+pub fn checkGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List) !?Checked {
+    const r = try runGraph(arena, g, diags, true);
+    if (diags.items.items.len > 0) return null;
+    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main.? };
+}
+
+/// The same checking as `checkGraph`, for editors: everything is returned even with errors.
+pub fn analyzeGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List) !GraphAnalysis {
+    const r = try runGraph(arena, g, diags, false);
+    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main, .diags = diags.items.items };
+}
+
+const GraphRun = struct { sh: *Shared, main: ?u32 };
+
+fn runGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List, strict: bool) !GraphRun {
+    const prev_file = diags.file;
+    defer diags.file = prev_file;
+    const sh = try arena.create(Shared);
+    sh.* = .{ .types = try T.Table.init(arena) };
+    const n = g.files.len;
+    const cs = try arena.alloc(*Checker, n);
+    const paths = try arena.alloc([]const u8, n);
+    for (g.files, 0..) |f, i| paths[i] = f.path;
+    for (g.files, 0..) |f, i| {
+        cs[i] = try arena.create(Checker);
+        cs[i].* = .{
+            .arena = arena,
+            .diags = diags,
+            .types = &sh.types,
+            .funcs = &sh.funcs,
+            .consts = &sh.consts,
+            .diags_src = f.src,
+            .file = @intCast(i),
+            .parsed = f.prog != null,
+            .prog = f.prog orelse .{ .decls = &.{} },
+            .peers = cs,
+            .paths = paths,
+        };
+    }
+    for (g.order) |i| try cs[i].declareModules(g.files[i].imports, g.complete, strict);
+    for (cs) |c| {
+        // `util.Point` in this file's messages, for a file it uses as `util`
+        const pre = try arena.alloc([]const u8, n);
+        @memset(pre, "");
+        var it = c.modules.iterator();
+        while (it.next()) |e| if (e.value_ptr.file) |f| {
+            if (f != c.file) pre[f] = try std.fmt.allocPrint(arena, "{s}.", .{e.key_ptr.*});
+        };
+        c.prefixes = pre;
+    }
+    for (g.order) |i| try cs[i].declareTypes();
+    for (g.order) |i| try cs[i].declareMembers();
+    for (g.order) |i| try cs[i].declareConsts();
+    var main: ?u32 = null;
+    for (g.order) |i| {
+        const m = cs[i].checkBodies();
+        if (i == 0) main = m;
+    }
+    return .{ .sh = sh, .main = main };
+}
+
+/// Check one parsed file on its own. `null` when there is any diagnostic (they are in `diags`).
+/// Its `use "..."` lines aren't loaded, which is an error here (E301): use `checkGraph` for a
+/// program of several files.
 pub fn check(arena: std.mem.Allocator, src: []const u8, prog: ast.Program, diags: *diag.List) !?Checked {
-    var c: Checker = .{ .arena = arena, .diags = diags, .types = try T.Table.init(arena), .diags_src = src };
-    return c.checkProgram(prog);
+    const g = try loader.single(arena, "", src, prog);
+    return checkGraph(arena, &g, diags);
 }
 
 /// The same checking as `check`, for editors: the types, functions, constants and the typed
-/// program are returned even when there are diagnostics.
+/// program are returned even when there are diagnostics. Modules from `use "..."` lines aren't
+/// loaded; their names are unknown and give no errors (`analyzeGraph` sees every file).
 pub fn analyze(arena: std.mem.Allocator, src: []const u8, prog: ast.Program, diags: *diag.List) !Analysis {
-    var c: Checker = .{ .arena = arena, .diags = diags, .types = try T.Table.init(arena), .diags_src = src };
-    const main_id = try c.run(prog);
+    const g = try loader.single(arena, "", src, prog);
+    const r = try analyzeGraph(arena, &g, diags);
     return .{
         .prog = prog,
-        .types = c.types,
-        .funcs = c.funcs.items,
-        .consts = c.consts.items,
-        .main = main_id,
-        .diags = diags.items.items,
+        .types = r.types,
+        .funcs = r.funcs,
+        .consts = r.consts,
+        .main = r.main,
+        .diags = r.diags,
     };
 }

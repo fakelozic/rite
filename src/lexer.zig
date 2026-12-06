@@ -32,6 +32,7 @@ pub const Tag = enum {
     kw_or,
     kw_not,
     kw_use,
+    kw_pub,
     kw_allow,
     kw_self,
     // punctuation
@@ -92,8 +93,13 @@ const keywords = std.StaticStringMap(Tag).initComptime(.{
     .{ "true", .kw_true },     .{ "false", .kw_false },     .{ "none", .kw_none },
     .{ "and", .kw_and },       .{ "or", .kw_or },           .{ "not", .kw_not },
     .{ "use", .kw_use },       .{ "allow", .kw_allow },     .{ "self", .kw_self },
-    .{ "_", .underscore },
+    .{ "pub", .kw_pub },       .{ "_", .underscore },
 });
+
+/// Is `name` a keyword (so it can't name a module, a variable, ...)?
+pub fn isKeyword(name: []const u8) bool {
+    return keywords.get(name) != null;
+}
 
 /// Can a statement end right after this token? Decides whether a newline is significant.
 fn endsStatement(tag: Tag) bool {
@@ -122,7 +128,7 @@ pub fn tokenize(gpa: std.mem.Allocator, src: []const u8) !Result {
 }
 
 pub const Options = struct {
-    /// Editor mode (`parser.parseRecover`): `fn`, `struct`, `enum`, `const`, `use` or `allow` at
+    /// Editor mode (`parser.parseRecover`): `fn`, `struct`, `enum`, `const`, `use`, `allow` or `pub` at
     /// the start of a line closes every open `(` and `[`, so a `(` left open while typing doesn't
     /// swallow the newlines of the rest of the file. None of these keywords can appear inside
     /// `(`/`[` in a valid program, and the parser fails at or before such a keyword anyway, so
@@ -169,7 +175,7 @@ pub fn tokenizeOpts(gpa: std.mem.Allocator, src: []const u8, opts: Options) !Res
             while (i < n and isIdentChar(src[i])) i += 1;
             tag = keywords.get(src[start..i]) orelse .ident;
             if (opts.editor and (start == 0 or src[start - 1] == '\n')) switch (tag) {
-                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow => depth = 0,
+                .kw_fn, .kw_struct, .kw_enum, .kw_const, .kw_use, .kw_allow, .kw_pub => depth = 0,
                 else => {},
             };
         } else if (std.ascii.isDigit(c)) {

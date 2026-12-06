@@ -62,7 +62,7 @@ them and runs on none of their runtimes. Implemented in Zig 0.17.1 (assembly onl
 | Exit codes | 0 ok, 1 error reached main, 2 panic, 3 check/syntax error, 64 usage; v0.1 adds `exit(n)` and revisits these numbers so they don't collide with user codes |
 | Config files | **decided when the first one exists (user decision)**; machine output is JSON |
 | Not in v0/v0.1 | user generics, interfaces, `match` as expression |
-| Your own modules | next chunk after the LSP (see §10, 2026-12-06): a file is a module |
+| Your own modules | built (2026-12-06, §10): a file is a module; `use "./x.rite"` (`as` to rename), qualified names, `pub`, paths relative to the file, cycles refused (SPEC "Modules") |
 
 ## 4. Status
 

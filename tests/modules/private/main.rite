@@ -1,0 +1,8 @@
+# expect-exit: 3
+# expect-code: E304
+# expect-err: fix: add `pub` to it in tests/modules/private/lib/util.rite on line 1: `pub fn helper`
+use "./lib/util.rite"
+
+fn main() {
+    print(util.helper(2))
+}

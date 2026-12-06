@@ -1,0 +1,9 @@
+# expect-exit: 1
+# expect-err: error: not a port: x
+# expect-err: at tests/modules/error_in_module/ports.rite:2:27 in `parse_port`
+use "./ports.rite"
+
+fn main()! {
+    print(ports.parse_port("80")?)
+    print(ports.parse_port("x")?)
+}

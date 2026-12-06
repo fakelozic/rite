@@ -11,6 +11,10 @@
 `FILE` is a path. A path ending in `.rite` or containing a `/` runs directly, so `rite x.rite` and
 `./script` (with a `#!/usr/bin/env rite` line) both work.
 
+`check` and `run` also load every file that `FILE` uses (`use "./util.rite"`, see Modules in the
+[language reference](reference)) and check them all; if any file has a problem, nothing runs. Each
+message names its own file: `lib/util.rite:3:5: error[E201]: ...`.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -36,6 +40,9 @@ An error that reached `main` (exit 1), and a panic with the calls that led to it
 {"kind":"error","file":"x.rite","line":2,"col":5,"message":"boom","function":"f","trace":[]}
 {"kind":"panic","file":"x.rite","line":3,"col":14,"message":"index 3 is out of range for a list of length 1 (valid: 0 to 0)","trace":[{"function":"main","times":1}]}
 ```
+
+In a program of several files, each problem has its own `file`, and each call in a `trace` has the
+file of the place it was called from: `{"function":"nth","file":"main.rite","line":9,"col":11,"times":1}`.
 
 Every check problem has a `code`; [Error codes](errors/index) lists them all, each with a fixed
 example.

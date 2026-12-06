@@ -1,0 +1,8 @@
+# expect-exit: 3
+# expect-code: E101
+# expect-err: fix: give one of them another name with `as`: `use "./other/util.rite" as util2`
+use "./util.rite"
+use "./other/util.rite"
+
+fn main() {
+}

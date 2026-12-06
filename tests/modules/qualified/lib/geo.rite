@@ -1,0 +1,33 @@
+pub const MAX = 10
+pub const LABEL = "max is {MAX}"
+
+pub struct Point {
+    x: Int
+    y: Int
+    fn len2(self) -> Int {
+        return self.x * self.x + self.y * self.y
+    }
+}
+
+pub enum Shape {
+    circle(r: Float)
+    rect(w: Float, h: Float)
+    empty
+}
+
+pub fn area(s: Shape) -> Float {
+    match s {
+        circle(r) => return 3.0 * r * r
+        rect(w, h) => return w * h
+        empty => return 0.0
+    }
+}
+
+pub fn origin() -> Point {
+    return Point { x: 0, y: 0 }
+}
+
+# a file can be a script and a library: this runs only with `rite run lib/geo.rite`
+fn main() {
+    print("geo's own main")
+}

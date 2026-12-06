@@ -1,0 +1,12 @@
+# Every file is checked before anything runs: a mistake in lib/calc.rite stops the program, and
+# the message names that file.
+# expect-exit: 3
+# expect-code: E201
+# expect-err: tests/modules/check_error_in_module/lib/calc.rite:2:12: error[E201]
+# expect-json: {"file":"tests/modules/check_error_in_module/lib/calc.rite","line":2,"col":12,
+use "./lib/calc.rite"
+
+fn main() {
+    print("never printed")
+    print(calc.half(4))
+}

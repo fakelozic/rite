@@ -2,6 +2,8 @@
 # Check every example in the docs.
 #   ```rite              must pass `rite check` and `rite run` must exit 0
 #   ```rite error=E123   `rite check` must report E123 and no other code (exit 3)
+#   ```rite-frag         not run: one file of a program of several (tests/modules runs those); on an
+#                        error page it counts as the right example, `rite-frag error=E123` as the wrong one
 # Also checks that every error code the compiler can emit has a page in docs/errors/, that every
 # page belongs to a real code, and that each page has a wrong and a right example.
 set -u
@@ -15,7 +17,7 @@ fail=0
 bad() { echo "FAIL $*"; fail=$((fail + 1)); }
 
 # 1. every emitted code has a page, every page is a real code
-emitted=$(grep -ohE '"E[0-9]{3}"' src/lexer.zig src/parser.zig src/check.zig src/main.zig | tr -d '"' | sort -u)
+emitted=$(grep -ohE '"E[0-9]{3}"' src/lexer.zig src/parser.zig src/loader.zig src/check.zig src/main.zig | tr -d '"' | sort -u)
 pages=$(ls docs/errors/ | sed -n 's/^\(E[0-9]\{3\}\)\.md$/\1/p' | sort -u)
 for c in $(comm -23 <(echo "$emitted") <(echo "$pages")); do bad "$c has no page docs/errors/$c.md"; done
 for c in $(comm -13 <(echo "$emitted") <(echo "$pages")); do bad "docs/errors/$c.md: the compiler never emits $c"; done
@@ -29,16 +31,17 @@ for md in docs/*.md docs/errors/*.md; do
   base=$(basename "$md" .md)
   [[ $md == docs/errors/* ]] || base="page-$base"
   awk -v dir="$out" -v base="$base" '
-    /^```rite/ { n++; want = ($2 ~ /^error=/) ? substr($2, 7) : "ok"; f = dir "/" base "." n "." want ".rite"; blk = 1; printf "" > f; next }
+    /^```rite-frag/ { n++; want = ($2 ~ /^error=/) ? "frag-" substr($2, 7) : "frag"; f = dir "/" base "." n "." want ".txt"; blk = 1; printf "" > f; next }
+    /^```rite( |$)/ { n++; want = ($2 ~ /^error=/) ? substr($2, 7) : "ok"; f = dir "/" base "." n "." want ".rite"; blk = 1; printf "" > f; next }
     /^```/ && blk { blk = 0; close(f); next }
     blk { print > f }
   ' "$md"
   [[ $md == docs/errors/* ]] || continue # guide pages may have any mix of examples
-  ls "$out/$base".*.ok.rite >/dev/null 2>&1 || bad "$md has no right example (\`\`\`rite)"
-  ls "$out/$base".*.E*.rite >/dev/null 2>&1 || bad "$md has no wrong example (\`\`\`rite error=...)"
-  for f in "$out/$base".*.E*.rite; do
+  compgen -G "$out/$base.*.ok.rite" >/dev/null || compgen -G "$out/$base.*.frag.txt" >/dev/null || bad "$md has no right example (\`\`\`rite)"
+  compgen -G "$out/$base.*.E*.rite" >/dev/null || compgen -G "$out/$base.*.frag-E*.txt" >/dev/null || bad "$md has no wrong example (\`\`\`rite error=...)"
+  for f in "$out/$base".*.E*.rite "$out/$base".*.frag-E*.txt; do
     [[ -e $f ]] || continue
-    want=${f%.rite}; want=${want##*.}
+    want=${f%.*}; want=${want##*.}; want=${want#frag-}
     [[ $want == "$base" ]] || bad "$md: a wrong example expects $want, not $base"
   done
 done

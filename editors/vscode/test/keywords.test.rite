@@ -87,3 +87,10 @@ use fs
 # <--- keyword.other.rite
 allow read
 # <----- keyword.other.rite
+pub fn shown() {
+# <--- keyword.other.rite
+#      ^^^^^ entity.name.function.rite
+}
+use "./util.rite" as u
+# <--- keyword.other.rite
+#   ^^^^^^^^^^^^^ string.quoted.double.rite

@@ -1,0 +1,10 @@
+# expect-exit: 2
+# expect-err: tests/modules/panic_in_module/lib/lists.rite:2:15: panic: index 5 is out of range
+# expect-err: in `nth`, called at tests/modules/panic_in_module/main.rite:9:11
+# expect-json: {"kind":"panic","file":"tests/modules/panic_in_module/lib/lists.rite","line":2,"col":15,
+# expect-json: {"function":"nth","file":"tests/modules/panic_in_module/main.rite","line":9,"col":11,"times":1}
+use "./lib/lists.rite"
+
+fn main() {
+    print(lists.nth([1, 2], 5))
+}

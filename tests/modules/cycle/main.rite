@@ -1,0 +1,8 @@
+# expect-exit: 3
+# expect-code: E302
+# expect-err: tests/modules/cycle/a.rite -> tests/modules/cycle/b.rite -> tests/modules/cycle/a.rite
+use "./a.rite"
+
+fn main() {
+    print(a.one())
+}

@@ -1,0 +1,5 @@
+use "./b.rite"
+
+pub fn one() -> Int {
+    return b.two() - 1
+}
