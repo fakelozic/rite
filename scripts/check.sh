@@ -7,17 +7,27 @@
 #   - `# expect-code: E123` lines: `rite check --json` must report each code
 #   - `# expect-err: TEXT` lines: stderr of `rite run` must contain TEXT
 #   - `# expect-json: TEXT` lines: stderr of `rite run --json` must contain TEXT
+#   - `# args: A B` passes A and B to the program (`env.args()`; split on spaces)
+#   - `# setup: CMD` lines run in bash from the repo root before each run (files the program
+#     can't make itself, e.g. a file with mode 000); `# needs-nonroot` skips the case for root
 set -u
 cd "$(dirname "$0")/.."
 zig build test || { echo "unit tests FAILED"; exit 1; }
 zig build -Doptimize=ReleaseSafe || exit 1
 rite=./zig-out/bin/rite
 pass=0; fail=0
+setup() { # FILE.rite
+  local t
+  while IFS= read -r t; do bash -c "$t" || echo "setup failed in $1: $t"; done < <(grep -oP '^# setup: \K.*' "$1")
+}
 one() { # FILE.rite OUT
-  local f=$1 outf=$2 ok=1 want_exit codes out got_exit json t
+  local f=$1 outf=$2 ok=1 want_exit codes out got_exit json t args=()
+  if grep -q '^# needs-nonroot' "$f" && [[ $(id -u) == 0 ]]; then echo "skip $f (root)"; return; fi
   want_exit=$(grep -m1 -oP '^# expect-exit: \K\d+' "$f" || echo 0)
   codes=$(grep -oP '^# expect-code: \K\S+' "$f" || true)
-  out=$($rite run "$f" 2>.zig-cache/rite-err); got_exit=$?
+  read -ra args <<<"$(grep -m1 -oP '^# args: \K.*' "$f" || true)"
+  setup "$f"
+  out=$($rite run "$f" "${args[@]}" 2>.zig-cache/rite-err); got_exit=$?
   if [[ $got_exit != "$want_exit" ]]; then echo "FAIL $f: exit $got_exit, want $want_exit"; cat .zig-cache/rite-err; ok=0; fi
   if [[ -f $outf ]] && [[ "$(cat "$outf")" != "$out" ]]; then
     echo "FAIL $f: stdout differs"; diff -u "$outf" <(printf '%s\n' "$out") | head -20; ok=0
@@ -32,7 +42,8 @@ one() { # FILE.rite OUT
     grep -qF -- "$t" .zig-cache/rite-err || { echo "FAIL $f: stderr lacks: $t"; cat .zig-cache/rite-err; ok=0; }
   done < <(grep -oP '^# expect-err: \K.*' "$f")
   if grep -q '^# expect-json: ' "$f"; then
-    json=$($rite run --json "$f" 2>&1 >/dev/null)
+    setup "$f"
+    json=$($rite run --json "$f" "${args[@]}" 2>&1 >/dev/null)
     while IFS= read -r t; do
       grep -qF -- "$t" <<<"$json" || { echo "FAIL $f: --json lacks: $t"; echo "$json"; ok=0; }
     done < <(grep -oP '^# expect-json: \K.*' "$f")
@@ -41,6 +52,13 @@ one() { # FILE.rite OUT
 }
 for f in tests/cases/*.rite; do one "$f" "${f%.rite}.out"; done
 for d in tests/modules/*/; do one "${d}main.rite" "${d}main.out"; done
+# arguments after the script reach `env.args()` however it is started, a shebang script included
+args_ok() { if [[ $1 == '["a", "b c", "--json"]' ]]; then pass=$((pass+1)); else echo "FAIL args via $2: $1"; fail=$((fail+1)); fi; }
+args_ok "$($rite run tests/cases/lib_args.rite a 'b c' --json)" "rite run FILE"
+args_ok "$($rite tests/cases/lib_args.rite a 'b c' --json)" "rite FILE"
+cp tests/cases/lib_args.rite .zig-cache/args-shebang && chmod +x .zig-cache/args-shebang
+args_ok "$(PATH="$PWD/zig-out/bin:$PATH" .zig-cache/args-shebang a 'b c' --json)" "a shebang"
+rm -f .zig-cache/args-shebang
 rm -f .zig-cache/rite-err
 echo "cases: $pass passed, $fail failed"
 ((fail == 0)) || exit 1

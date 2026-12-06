@@ -2,14 +2,18 @@
 
 | Command | What it does |
 | --- | --- |
-| `rite FILE` | Check, then run. Same as `rite run FILE`; this is what `#!/usr/bin/env rite` runs. |
-| `rite run [--json] FILE` | Check the program; if it has no problems, run it. |
+| `rite FILE [ARGS...]` | Check, then run. Same as `rite run FILE`; this is what `#!/usr/bin/env rite` runs. |
+| `rite run [--json] FILE [ARGS...]` | Check the program; if it has no problems, run it. |
 | `rite check [--json] FILE` | Only check. Nothing runs. |
 | `rite spec` | Print the language spec (the [language reference](reference)) as text. |
 | `rite --docs [PAGE]` | Open these docs in your browser, offline. Also `rite docs`. |
 
 `FILE` is a path. A path ending in `.rite` or containing a `/` runs directly, so `rite x.rite` and
 `./script` (with a `#!/usr/bin/env rite` line) both work.
+
+Options such as `--json` come before `FILE`. Everything after `FILE` belongs to the program:
+`rite run x.rite a b --json` and `./script a b --json` both give `["a", "b", "--json"]` to
+`env.args()`.
 
 `check` and `run` also load every file that `FILE` uses (`use "./util.rite"`, see Modules in the
 [language reference](reference)) and check them all; if any file has a problem, nothing runs. Each
@@ -25,6 +29,8 @@ message names its own file: `lib/util.rite:3:5: error[E201]: ...`.
 | `3` | The checker found problems, so the program did not run. |
 | `64` | The command line was wrong. |
 
+A program can also end with a code of its own: `exit(code)`, 0 to 255.
+
 ## Problems as JSON
 
 With `--json`, problems are printed as one JSON object per line on stderr, so tools and agents
@@ -37,9 +43,12 @@ can read them without parsing text. A check problem:
 An error that reached `main` (exit 1), and a panic with the calls that led to it (exit 2):
 
 ```json
-{"kind":"error","file":"x.rite","line":2,"col":5,"message":"boom","function":"f","trace":[]}
+{"kind":"error","file":"x.rite","line":2,"col":5,"message":"boom","error_kind":"other","function":"f","trace":[]}
 {"kind":"panic","file":"x.rite","line":3,"col":14,"message":"index 3 is out of range for a list of length 1 (valid: 0 to 0)","trace":[{"function":"main","times":1}]}
 ```
+
+`error_kind` is the error's `e.kind`: `not_found` for `fs.read("x.txt"): no such file or
+directory`, `other` for a `fail(...)`.
 
 In a program of several files, each problem has its own `file`, and each call in a `trace` has the
 file of the place it was called from: `{"function":"nth","file":"main.rite","line":9,"col":11,"times":1}`.

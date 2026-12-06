@@ -1,0 +1,11 @@
+# A library error handed up to the top of `main`: exit 1, the message names the path, and
+# `--json` says what kind it is.
+# expect-exit: 1
+# expect-err: error: fs.read(".zig-cache/rite-test/lib_error_top/missing.txt"): no such file or directory
+# expect-json: "error_kind":"not_found"
+use fs
+
+fn main()! {
+    print("before")
+    print(fs.read(".zig-cache/rite-test/lib_error_top/missing.txt")?)
+}

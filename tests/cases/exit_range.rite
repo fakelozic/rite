@@ -1,0 +1,7 @@
+# An exit code is 0 to 255; anything else is a bug that stops the program.
+# expect-exit: 2
+# expect-err: exit code 256 is out of range
+fn main() {
+    let n = 255
+    exit(n + 1)
+}

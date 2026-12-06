@@ -169,6 +169,32 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
 - Modules: `fs`, `proc`, `json` (decode into declared types), `env` (args, vars), `csv`, `regex`,
   `hash`, `time`; `Bytes` for non-UTF-8 data; streaming line reads for large files;
   `fs.write_atomic` (write temp + rename) instead of a general `atomic { }`.
+- **First library (2026-12-06, user: real tasks vs Python and JS soon):** built in three pieces,
+  L1 `fs` `env` `hash` + error kinds + `eprint`/`exit`; L2 `proc` `time`; L3 `json`. Effects (`allow`)
+  come after the real-task test. API (every call that can fail returns `T!`):
+  - **Error kinds:** `e.kind` is the built-in enum `ErrorKind { not_found  permission  exists
+    not_dir  is_dir  invalid  failed  timeout  io  other }`; `match e.kind { not_found => ... }`.
+    `fail(msg)` makes kind `other`. Messages name the path or command.
+  - **fs:** `read(p) -> Str!` (UTF-8 checked, kind `invalid` otherwise), `lines(p) -> List[Str]!`,
+    `write(p, s)` (atomic: temp file + rename, keeps the mode), `append(p, s)`, `exists(p) -> Bool`,
+    `info(p) -> fs.Info!` {path name kind size mtime mode}, `list(dir) -> List[fs.Info]!` (sorted by
+    name), `walk(dir) -> List[fs.Info]!` (recursive, sorted, never follows symlinks),
+    `mkdir(p)` (with parents, ok if it exists), `remove(p)` (file or empty dir), `rename(a, b)`,
+    `copy(a, b)`; paths: `join(a, b)`, `base(p)`, `dir(p)`, `ext(p)`, `cwd()`. `fs.Kind` is
+    `file dir link other`. Paths are Str.
+  - **env:** `args() -> List[Str]` (after the script), `get(name) -> Str?`, `home() -> Str`.
+  - **hash:** `sha256(s) -> Str` (hex), `sha256_file(p) -> Str!` (streamed).
+  - **Built-ins:** `eprint(x)` (stderr), `exit(code)` (0-255; ends the program, deferred output flushed).
+  - **proc (L2):** argv lists only, never a shell. `run(argv) -> Str!` gives stdout and FAILS on a
+    non-zero exit (kind `failed`, message has the command, code and stderr's last lines);
+    `exec(argv) -> proc.Result!` {code out err} never fails on a non-zero exit, only when it can't
+    start (kind `not_found`); `run_in(dir, argv)`; a timeout form `run_for(argv, ms)` (kind `timeout`).
+  - **time (L2):** `now() -> Int` (Unix seconds), `now_ms() -> Int`, `iso(t) -> Str` (UTC),
+    `local(t) -> Str` ("2026-12-06 14:03:00", local zone), `sleep(ms)`, `parse_iso(s) -> Int!`.
+  - **json (L3):** `json.decode(text)` returns the type the context asks for (`let c: Config =
+    json.decode(s)?`): structs by field name, `T?` fields may be missing or null, extra keys ignored,
+    List/Map/Int/Float/Bool/Str; a mismatch fails with kind `invalid` and the JSON path (`.items[3].size`).
+    No annotation is a check error with the fix. `json.encode(v) -> Str` and `json.pretty(v) -> Str`.
 - **Effects, honest model:** `allow read|write|run|net` lines. Literal paths are checked statically;
   computed paths are checked at run time (`openat2` with `RESOLVE_BENEATH`). Landlock + seccomp are
   installed at start-up, before any thread exists, as the backstop. `allow run` implies the system
@@ -259,6 +285,14 @@ source → lexer → parser → AST → checker → reference interpreter (oracl
   (`use fs`). Rejected: Go-style folder = package (unrelated scripts in one folder would join one
   package; you can't tell which file a name is in) and JS-style named imports (bare names hide where
   they come from; renaming syntax). Packages from other people (fetching, versions) stay a non-goal.
+- Built (2026-12-06): library piece L1 (§7): `use fs`/`use env`/`use hash`, `ErrorKind` and
+  `e.kind`, `eprint`, `exit`. The checker types module calls from a data table (`src/stdlib.zig`);
+  `src/stdlib_run.zig` runs them with raw Linux syscalls, so each errno becomes a kind. Choices the
+  API left open: `exists`/`info`/`walk` never follow symlinks (top folder of `list`/`walk` may be
+  one), `write` follows a symlink to its target, `walk` is pre-order with names sorted per folder
+  and excludes the root, `list(".")` paths are bare names, a non-empty folder is kind `exists`,
+  `cwd()` and `home()` panic when the system can't answer, `exit` has type `Never` (code after it
+  is E131). Arguments after FILE go to `env.args()`; options only before FILE.
 - **Open, for the next text review** (SPEC v0 vs this plan, found by a consistency check):
   `s.take(n)` as the safe twin of `s[a..b]` (not built; SPEC says "check `len()` first"); `assert`
   (listed as a panic, not built); error kinds (§3 says v0, SPEC lists them as coming next);

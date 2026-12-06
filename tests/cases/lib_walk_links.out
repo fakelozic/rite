@@ -1,0 +1,9 @@
+dir  .zig-cache/rite-test/lib_walk_links/top/a
+link .zig-cache/rite-test/lib_walk_links/top/a/up
+file .zig-cache/rite-test/lib_walk_links/top/a/z.txt
+dir  .zig-cache/rite-test/lib_walk_links/top/b
+file .zig-cache/rite-test/lib_walk_links/top/b/y.txt
+link .zig-cache/rite-test/lib_walk_links/top/loop
+link .zig-cache/rite-test/lib_walk_links/top/zlink
+7
+link .zig-cache/rite-test/lib_walk_links/via

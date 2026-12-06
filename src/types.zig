@@ -15,7 +15,7 @@ pub const Type = union(enum) {
     str,
     /// the type of a bare `none` before context gives it an optional type
     none_lit,
-    /// the `e` in `err(e)`: has `.message`
+    /// the `e` in `err(e)`: has `.message` and `.kind`
     err,
     list: Id,
     map: struct { k: Id, v: Id },
@@ -37,6 +37,10 @@ pub const bool_: Id = 6;
 pub const str: Id = 7;
 pub const none_lit: Id = 8;
 pub const err: Id = 9;
+
+/// The `file` of a type that no file declares: the built-in module types (`fs.Info`,
+/// `ErrorKind`). Their names already say where they come from, so they get no prefix.
+pub const builtin_file: u32 = std.math.maxInt(u32);
 
 pub const StructInfo = struct {
     name: []const u8,

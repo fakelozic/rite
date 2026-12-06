@@ -1,0 +1,62 @@
+# Every function of fs, env and hash, on files under .zig-cache/rite-test/lib_fs (made and
+# removed here).
+use fs
+use env
+use hash
+
+fn kinds(xs: List[fs.Info]) -> List[Str] {
+    var out: List[Str] = []
+    for x in xs {
+        match x.kind {
+            file => out.push("{x.path} file {x.size}")
+            dir => out.push("{x.path} dir")
+            link => out.push("{x.path} link")
+            other => out.push("{x.path} other")
+        }
+    }
+    return out
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_fs"
+    if fs.exists(d) {
+        for x in fs.walk(d)? {
+            print("left over: {x.path}")
+        }
+    }
+    fs.mkdir(fs.join(d, "b/deep"))?
+    fs.mkdir(fs.join(d, "b/deep"))?             # already there: fine
+    let a = fs.join(d, "a.txt")
+    fs.write(a, "one\ntwo\r\n")?
+    fs.append(a, "three\n")?
+    fs.append(fs.join(d, "b/new.log"), "x")?    # append makes the file
+    print(fs.read(a)?.len())
+    print(fs.lines(a)?)
+    print(fs.exists(a))
+    print(fs.exists(fs.join(d, "nope")))
+    let i = fs.info(a)?
+    print("{i.path} {i.name} {i.size} {i.kind == fs.Kind.file} {i.mtime > 0}")
+    fs.write(fs.join(d, "C.txt"), "")?
+    fs.copy(a, fs.join(d, "b/copy.txt"))?
+    print(fs.read(fs.join(d, "b/copy.txt"))? == fs.read(a)?)
+    fs.rename(fs.join(d, "b/copy.txt"), fs.join(d, "b/deep/moved.txt"))?
+    print(kinds(fs.list(d)?))                  # sorted by name: "C.txt" < "a.txt" < "b"
+    print(kinds(fs.walk(d)?))
+    print(hash.sha256(""))
+    print(hash.sha256_file(a)? == hash.sha256(fs.read(a)?))
+    print("{fs.join("a", "b")} {fs.join("a/", "b")} {fs.join("a", "/b")} {fs.join("", "b")}")
+    print("{fs.base("x/y.tar.gz")} {fs.dir("x/y.tar.gz")} {fs.ext("x/y.tar.gz")} {fs.dir("y")} {fs.dir("/y")} [{fs.ext(".bashrc")}]")
+    print(fs.cwd().ends_with("/rite") or fs.cwd().len() > 1)
+    print(env.get("RITE_SURELY_UNSET_VAR") ?? "unset")
+    print(env.get("PATH") != none)
+    print(env.home().starts_with("/"))
+    # clean up: deepest first
+    let all = fs.walk(d)?
+    var i2 = all.len() - 1
+    for i2 >= 0 {
+        fs.remove(all[i2].path)?
+        i2 -= 1
+    }
+    fs.remove(d)?
+    print(fs.exists(d))
+}

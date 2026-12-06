@@ -1,0 +1,82 @@
+# Error kinds from the file system, and from `fail`.
+# needs-nonroot
+# setup: mkdir -p .zig-cache/rite-test/lib_errors && cd .zig-cache/rite-test/lib_errors && printf 'secret' > locked.txt && chmod 000 locked.txt && printf 'ab\377c' > bad.txt && mkdir -p full && touch full/x
+use fs
+
+fn show(path: Str) {
+    match fs.read(path) {
+        ok(s) => print("ok {s}")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+}
+
+fn mine()! {
+    fail("my own")
+}
+
+fn passes_up()! {
+    fs.read(".zig-cache/rite-test/lib_errors/missing.txt")?
+}
+
+fn tag(k: ErrorKind) -> Str {
+    match k {
+        not_found => return "not_found"
+        permission => return "permission"
+        _ => return "something else"
+    }
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_errors"
+    show(fs.join(d, "missing.txt"))
+    show(d)
+    show(fs.join(d, "locked.txt"))
+    show(fs.join(d, "bad.txt"))
+    show(fs.join(d, "bad.txt/x"))
+    match fs.write(fs.join(d, "no/such/dir/x.txt"), "x") {
+        ok(_) => print("wrote?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.write(d, "x") {
+        ok(_) => print("wrote?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.mkdir(fs.join(d, "bad.txt")) {
+        ok(_) => print("made?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.remove(fs.join(d, "full")) {
+        ok(_) => print("removed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.list(fs.join(d, "bad.txt")) {
+        ok(_) => print("listed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.rename(fs.join(d, "missing.txt"), fs.join(d, "y.txt")) {
+        ok(_) => print("renamed?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match fs.copy(d, fs.join(d, "y.txt")) {
+        ok(_) => print("copied?")
+        err(e) => print("{e.kind} | {e.message}")
+    }
+    match mine() {
+        ok(_) => print("?")
+        err(e) => print("{e.kind} | {e.message} | {tag(e.kind)}")
+    }
+    match passes_up() {
+        ok(_) => print("?")
+        err(e) => print("{tag(e.kind)} | {e.message}")
+    }
+    show("bad\0name")                          # a path can't hold a NUL byte: kind invalid
+    print(fs.exists("bad\0name"))
+    let fallback = fs.read(fs.join(d, "missing.txt")) ?? "default"
+    print(fallback)
+    # clean up (a 000 file can still be removed: that needs the folder's permission)
+    fs.remove(fs.join(d, "full/x"))?
+    fs.remove(fs.join(d, "full"))?
+    fs.remove(fs.join(d, "locked.txt"))?
+    fs.remove(fs.join(d, "bad.txt"))?
+    fs.remove(d)?
+}

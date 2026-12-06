@@ -189,6 +189,7 @@ fn example(g: *Gen, w: *std.Io.Writer, src: []const u8, wrong: bool) !void {
     }
     const prog = checked.?;
     var out: std.Io.Writer.Allocating = .init(g.a);
+    // `eprint` shows in the same output; `env.args()` is empty and there are no variables
     var it: rite.interp.Interp = .{ .a = g.a, .heap = g.a, .prog = &prog, .out = &out.writer };
     var result: rite.interp.Error!void = {};
     const th = try std.Thread.spawn(.{ .stack_size = 256 << 20 }, runInterp, .{ &it, &result });
@@ -196,6 +197,7 @@ fn example(g: *Gen, w: *std.Io.Writer, src: []const u8, wrong: bool) !void {
     result catch |e| switch (e) {
         error.Fail => try out.writer.print("error: {s}\n", .{it.fail_msg}),
         error.Panic => try out.writer.print("panic: {s}\n", .{it.panic_msg}),
+        error.Exit => {},
         else => return e,
     };
     const text = std.mem.trimEnd(u8, out.written(), "\n");

@@ -1,0 +1,14 @@
+# exit(code) ends the program with that code; what was printed before still comes out, on stdout
+# and on stderr.
+# expect-exit: 7
+# expect-err: warning: about to stop
+fn finish(code: Int) {
+    exit(code)
+}
+
+fn main() {
+    print("one")
+    eprint("warning: about to stop")
+    finish(7)
+    print("never")
+}

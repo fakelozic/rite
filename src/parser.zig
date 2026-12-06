@@ -294,13 +294,15 @@ pub const Parser = struct {
                     return .{ .use = u };
                 }
                 var names: std.ArrayList([]const u8) = .empty;
+                var spans: std.ArrayList(Span) = .empty;
                 while (true) {
                     const n = try p.expectIdent("a module name");
                     try names.append(p.arena, p.text(n));
+                    try spans.append(p.arena, span(n));
                     if (!p.eat(.comma)) break;
                 }
                 _ = try p.expect(.newline, "the `use` line");
-                return .{ .use = .{ .names = try names.toOwnedSlice(p.arena), .span = span(t) } };
+                return .{ .use = .{ .names = try names.toOwnedSlice(p.arena), .name_spans = try spans.toOwnedSlice(p.arena), .span = span(t) } };
             },
             .kw_allow => {
                 _ = p.advance();

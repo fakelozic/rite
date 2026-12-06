@@ -1,12 +1,14 @@
 //! rite: a strictly checked scripting language for operating Linux.
 //!
-//!   rite run [--json] file.rite     check, then run (also: `rite file.rite`, for `#!/usr/bin/env rite`)
+//!   rite run [--json] file.rite [ARGS...]   check, then run (also: `rite file.rite`, for
+//!                                           `#!/usr/bin/env rite`); ARGS go to `env.args()`
 //!   rite check [--json] file.rite   check only
 //!   rite spec                     print the language spec
 //!   rite --docs [PAGE]            serve the docs on 127.0.0.1 and open a browser (also `rite docs`)
 //!
 //! Exit codes: 0 ok, 1 an error reached `main`, 2 a bug stopped the program (panic),
-//! 3 the program has check or syntax errors and did not run, 64 bad usage.
+//! 3 the program has check or syntax errors and did not run, 64 bad usage; `exit(code)` in the
+//! program gives its own.
 
 const std = @import("std");
 const loader = @import("loader.zig");
@@ -19,7 +21,7 @@ const docs = @import("docs.zig");
 const spec_text = @embedFile("spec");
 
 const usage =
-    \\usage: rite run [--json] FILE.rite     check, then run
+    \\usage: rite run [--json] FILE.rite [ARGS...]   check, then run (ARGS go to `env.args()`)
     \\       rite check [--json] FILE.rite   check only
     \\       rite spec                     print the language spec
     \\       rite --docs [PAGE]            open the docs in your browser (`--no-open`, `--print-path`)
@@ -65,17 +67,22 @@ pub fn main(init: std.process.Init) !u8 {
         try errw.print("rite: unknown command `{s}`\n{s}", .{ cmd, usage });
         return 64;
     }
+    // options come before FILE; everything after it belongs to the program (`env.args()`)
     var json = false;
     var path: ?[]const u8 = null;
-    for (rest) |a| {
+    var script_args: []const []const u8 = &.{};
+    for (rest, 0..) |a, i| {
         if (std.mem.eql(u8, a, "--json")) {
             json = true;
-        } else if (path == null) {
-            path = a;
         } else {
-            try errw.print("rite: unexpected argument `{s}`\n{s}", .{ a, usage });
-            return 64;
+            path = a;
+            script_args = rest[i + 1 ..];
+            break;
         }
+    }
+    if (std.mem.eql(u8, cmd, "check") and script_args.len > 0) {
+        try errw.print("rite: unexpected argument `{s}` (`rite check` takes one FILE; arguments for the program go after `rite run FILE`)\n{s}", .{ script_args[0], usage });
+        return 64;
     }
     const file = path orelse {
         try errw.writeAll(usage);
@@ -108,7 +115,15 @@ pub fn main(init: std.process.Init) !u8 {
     if (std.mem.eql(u8, cmd, "check")) return 0;
 
     const prog = checked.?;
-    var it: interp.Interp = .{ .a = arena, .heap = std.heap.smp_allocator, .prog = &prog, .out = out };
+    var it: interp.Interp = .{
+        .a = arena,
+        .heap = std.heap.smp_allocator,
+        .prog = &prog,
+        .out = out,
+        .err_out = errw,
+        .args = script_args,
+        .environ = init.environ_map,
+    };
     // A big stack (reserved, only touched pages cost memory) so the interpreter's own call-depth
     // limit always fires before the real stack runs out.
     var result: interp.Error!void = {};
@@ -118,13 +133,15 @@ pub fn main(init: std.process.Init) !u8 {
         out.flush() catch {};
         switch (e) {
             error.Fail => {
-                try report(errw, json, graph.files, "error", it.fail_msg, it.fail_file, it.fail_span, it.fail_fn, &.{});
+                try report(errw, json, graph.files, "error", it.fail_msg, it.fail_file, it.fail_span, it.fail_fn, &.{}, @tagName(it.fail_kind));
                 return 1;
             },
             error.Panic => {
-                try report(errw, json, graph.files, "panic", it.panic_msg, it.panic_file, it.panic_span, "", it.panic_trace);
+                try report(errw, json, graph.files, "panic", it.panic_msg, it.panic_file, it.panic_span, "", it.panic_trace, null);
                 return 2;
             },
+            // `exit(code)`: what was printed is flushed above
+            error.Exit => return it.exit_code,
             else => return e,
         }
     };
@@ -138,7 +155,8 @@ fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
 /// `error: msg` (exit 1) or `file:line:col: panic: msg` with the calls that led there (exit 2).
 /// Runs of the same call (deep recursion) are folded into one line with a count.
 /// Each place is in its own file: `at` for the error itself, `Frame.file` for each call site.
-fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []const u8, msg: []const u8, at: u32, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame) !void {
+/// `error_kind` (an error's `e.kind`) goes into the JSON form only.
+fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []const u8, msg: []const u8, at: u32, span: diag.Span, in_fn: []const u8, trace: []const interp.Frame, error_kind: ?[]const u8) !void {
     const file = files[at].path;
     const p = diag.position(files[at].src, span.start);
     if (json) {
@@ -146,6 +164,7 @@ fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []con
         try std.json.Stringify.value(file, .{}, w);
         try w.print(",\"line\":{d},\"col\":{d},\"message\":", .{ p.line, p.col });
         try std.json.Stringify.value(msg, .{}, w);
+        if (error_kind) |ek| try w.print(",\"error_kind\":\"{s}\"", .{ek});
         if (in_fn.len > 0) {
             try w.writeAll(",\"function\":");
             try std.json.Stringify.value(in_fn, .{}, w);
@@ -204,4 +223,5 @@ test {
     _ = @import("interp_test.zig");
     _ = @import("value.zig");
     _ = @import("docs.zig");
+    _ = @import("stdlib_run.zig");
 }

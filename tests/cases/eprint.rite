@@ -1,0 +1,8 @@
+# eprint writes to stderr, so stdout keeps only the program's output.
+# expect-err: progress: 1 of 2
+# expect-err: ["a", "b"]
+fn main() {
+    eprint("progress: 1 of 2")
+    print("result")
+    eprint(["a", "b"])
+}

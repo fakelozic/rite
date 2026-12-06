@@ -1,0 +1,6 @@
+# A built-in module must be brought in with `use`: the fix says which line to add.
+# expect-exit: 3
+# expect-code: E290
+fn main() {
+    print(fs.exists("x"))
+}

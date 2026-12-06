@@ -89,6 +89,8 @@ pub const Expr = struct {
         variant: struct { enum_ty: u32, index: u32 },
         field: u32,
         conversion: enum { to_int, to_float, to_str },
+        /// a function of a built-in module (`fs.read`): an index into `stdlib.fns`
+        lib: u16,
     };
 
     pub const Kind = union(enum) {
@@ -122,6 +124,8 @@ pub const Expr = struct {
 /// Built-in functions and methods, resolved by the checker.
 pub const Builtin = enum {
     print,
+    eprint,
+    exit,
     str_len,
     str_upper,
     str_lower,
@@ -240,6 +244,8 @@ pub const EnumDecl = struct { name: []const u8, span: Span, decl_span: Span, var
 /// (a file: `path` is the text between the quotes, never unescaped). `span` is the `use` keyword.
 pub const Use = struct {
     names: [][]const u8 = &.{},
+    /// where each of `names` is written
+    name_spans: []Span = &.{},
     span: Span,
     path: ?[]const u8 = null,
     path_span: Span = .{ .start = 0, .end = 0 },

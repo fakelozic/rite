@@ -291,7 +291,8 @@ test "collections" {
 
 test "constants and declarations" {
     try expectErr("fn two() -> Int {\n    return 2\n}\nconst K = two()\nfn main() {\n}\n", "E103", null);
-    try expectErr("use fs\nfn main() {\n}\n", "E105", null);
+    try expectErr("use os\nfn main() {\n}\n", "E105", "use fs");
+    try expectErr("use proc\nfn main() {\n}\n", "E105", "later");
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    print(f(1, 2))\n}\n", "E270", null);
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    let g = f\n}\n", "E212", "f(...)");
     try expectErr("fn f(x: Int) -> Int {\n    return x\n}\nfn main() {\n    print(f(\"a\"))\n}\n", "E201", null);
@@ -658,7 +659,11 @@ test "modules: one file reached by three paths loads once; its constants are com
         return error.CheckFailed;
     };
     try t.expectEqual(@as(usize, 1), prog.consts.len);
-    try t.expectEqual(@as(usize, 1), prog.types.structs.items.len);
+    var user_structs: usize = 0; // the built-in `fs.Info` is in the table too
+    for (prog.types.structs.items) |st| if (st.file != @import("types.zig").builtin_file) {
+        user_structs += 1;
+    };
+    try t.expectEqual(@as(usize, 1), user_structs);
     var out: std.Io.Writer.Allocating = .init(arena);
     var it: interp.Interp = .{ .a = arena, .heap = arena, .prog = &prog, .out = &out.writer };
     try it.run();
@@ -739,4 +744,33 @@ test "modules: names of used files" {
     try T.one("pub use \"./lib.rite\"\nfn main() {\n}\n", "E034", null);
     try T.one("use \"./lib.rite\"\nuse \"./main.rite\" as me\nfn main() {\n}\n", "E302", "main.rite -> main.rite");
     try T.one("use \"./lib.rite\"\nconst K2 = lib.K * 2\nfn main() {\n    print(K2)\n}\n", null, null);
+}
+
+test "built-in modules: use, calls, types, error kinds" {
+    // calls are typed from the table; results that can fail must be handled
+    try expectOk("use fs\nfn main()! {\n    let s: Str = fs.read(\"/proc/self/status\")?\n    let b: Bool = fs.exists(s)\n    let xs: List[fs.Info] = fs.list(\".\")?\n    print(\"{b} {xs.len()}\")\n}\n");
+    try expectErr("use fs\nfn main() {\n    let s = fs.read(\"x\")\n}\n", "E142", null);
+    try expectErr("fn main() {\n    print(fs.exists(\"x\"))\n}\n", "E290", "use fs");
+    try expectErr("fn main() {\n    let i: fs.Info? = none\n}\n", "E110", "use fs");
+    try expectErr("use fs\nfn main() {\n    print(fs.exist(\"x\"))\n}\n", "E290", "fs.exists");
+    try expectErr("use fs\nfn main() {\n    print(fs.listdir(\".\"))\n}\n", "E290", "fs.list");
+    try expectErr("use fs\nfn main() {\n    print(fs.exists(1))\n}\n", "E201", null);
+    try expectErr("use fs\nfn main() {\n    print(fs.exists())\n}\n", "E270", "fs.exists(path: Str) -> Bool");
+    try expectErr("use fs\nfn main() {\n    let f = fs.read\n}\n", "E212", null);
+    try expectErr("use fs\nuse fs\nfn main() {\n}\n", "E101", null);
+    try expectErr("use fs\nfn main() {\n    let fs = 1\n}\n", "E120", null);
+    try expectErr("use fs\nfn main() {\n    let x: fs.read = 1\n}\n", "E110", null);
+    // module types are real types: named, matched, compared
+    try expectOk("use fs\nfn kind_name(k: fs.Kind) -> Str {\n    match k {\n        file => return \"file\"\n        dir => return \"dir\"\n        link => return \"link\"\n        other => return \"other\"\n    }\n}\nfn main()! {\n    let i = fs.info(\".\")?\n    print(kind_name(i.kind))\n    print(i.kind == fs.Kind.dir)\n}\n");
+    // error kinds
+    try expectOk("fn f()! {\n    fail(\"x\")\n}\nfn main() {\n    match f() {\n        ok(_) => print(\"ok\")\n        err(e) => {\n            let k: ErrorKind = e.kind\n            print(k == ErrorKind.other)\n        }\n    }\n}\n");
+    try expectErr("fn f()! {\n    fail(\"x\")\n}\nfn main() {\n    match f() {\n        ok(_) => print(\"ok\")\n        err(e) => print(e.kidn)\n    }\n}\n", "E245", "kind");
+    try expectErr("enum ErrorKind {\n    a\n}\nfn main() {\n}\n", "E101", null);
+    // eprint, exit
+    try expectOk("fn main() {\n    eprint(\"warn\")\n    exit(3)\n}\n");
+    try expectOk("fn pick(n: Int) -> Int {\n    if n > 0 {\n        return n\n    }\n    exit(1)\n}\nfn main() {\n    print(pick(2))\n}\n");
+    try expectErr("fn main() {\n    exit(\"1\")\n}\n", "E201", null);
+    try expectErr("fn main() {\n    exit(1)\n    print(2)\n}\n", "E131", null);
+    try expectErr("fn main() {\n    eprint(1, 2)\n}\n", "E270", null);
+    try expectErr("fn main(args: List[Str]) {\n}\n", "E106", "env.args()");
 }

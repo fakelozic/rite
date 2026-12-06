@@ -366,7 +366,7 @@
       }
     },
     "builtin-function": {
-      "match": "\\b(print|fail|Int|Float|Str)\\s*(?=\\()",
+      "match": "\\b(print|eprint|exit|fail|Int|Float|Str)\\s*(?=\\()",
       "captures": {
         "1": {
           "name": "support.function.builtin.rite"

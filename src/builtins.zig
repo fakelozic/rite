@@ -14,10 +14,31 @@ const Expr = ast.Expr;
 const ws = " \t\r\n\x0b\x0c";
 
 pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr) Error!Value {
-    if (b == .print) {
-        try V.write(it.out, &it.prog.types, try it.eval(args[0]), true);
-        try it.out.writeByte('\n');
-        return .unit;
+    switch (b) {
+        .print => {
+            try V.write(it.out, &it.prog.types, try it.eval(args[0]), true);
+            try it.out.writeByte('\n');
+            return .unit;
+        },
+        .eprint => {
+            const v = try it.eval(args[0]);
+            const w = it.err_out orelse it.out;
+            // what was printed before comes first, also when both go to one terminal or file
+            if (w != it.out) try it.out.flush();
+            try V.write(w, &it.prog.types, v, true);
+            try w.writeByte('\n');
+            if (w != it.out) try w.flush();
+            return .unit;
+        },
+        .exit => {
+            const code = (try it.eval(args[0])).int;
+            if (code < 0 or code > 255) {
+                return it.panicAt(e.span, "exit code {d} is out of range: an exit code is 0 to 255", .{code});
+            }
+            it.exit_code = @intCast(code);
+            return error.Exit;
+        },
+        else => {},
     }
     const recv_expr = callee.kind.field.obj;
     // methods that change their receiver work on the place itself
@@ -114,18 +135,7 @@ pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr)
             while (parts.next()) |part| try out.list.append(it.heap, .{ .str = part });
             return out;
         },
-        .str_lines => {
-            const out = try V.newList(it.heap);
-            var s = recv.str;
-            if (s.len > 0 and s[s.len - 1] == '\n') s = s[0 .. s.len - 1];
-            if (recv.str.len == 0) return out;
-            var parts = std.mem.splitScalar(u8, s, '\n');
-            while (parts.next()) |line| {
-                const l = if (line.len > 0 and line[line.len - 1] == '\r') line[0 .. line.len - 1] else line;
-                try out.list.append(it.heap, .{ .str = l });
-            }
-            return out;
-        },
+        .str_lines => return splitLines(it.heap, recv.str),
         .str_replace => {
             const from = (try it.eval(args[0])).str;
             const to = (try it.eval(args[1])).str;
@@ -180,6 +190,20 @@ pub fn call(it: *Interp, e: *Expr, b: ast.Builtin, callee: *Expr, args: []*Expr)
         },
         else => unreachable,
     }
+}
+
+/// `s.lines()` (and `fs.lines`): no final empty line; a `\r` before each `\n` is dropped.
+pub fn splitLines(heap: std.mem.Allocator, text: []const u8) std.mem.Allocator.Error!Value {
+    const out = try V.newList(heap);
+    var s = text;
+    if (s.len > 0 and s[s.len - 1] == '\n') s = s[0 .. s.len - 1];
+    if (text.len == 0) return out;
+    var parts = std.mem.splitScalar(u8, s, '\n');
+    while (parts.next()) |line| {
+        const l = if (line.len > 0 and line[line.len - 1] == '\r') line[0 .. line.len - 1] else line;
+        try out.list.append(heap, .{ .str = l });
+    }
+    return out;
 }
 
 /// `[+-]digits` only (after trimming spaces); anything else, or an overflow, is `none`.

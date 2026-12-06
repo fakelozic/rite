@@ -1,0 +1,31 @@
+# fs.walk never follows a symlink: a loop (`loop -> .`), a link up the tree and a link to a file
+# are listed as kind `link` and not entered. Each folder's entries are sorted by name.
+# setup: d=.zig-cache/rite-test/lib_walk_links && rm -rf $d && mkdir -p $d/top/b $d/top/a && touch $d/top/a/z.txt $d/top/b/y.txt && ln -s . $d/top/loop && ln -s .. $d/top/a/up && ln -s a/z.txt $d/top/zlink && ln -s top $d/via
+use fs
+
+fn line(x: fs.Info) -> Str {
+    match x.kind {
+        file => return "file {x.path}"
+        dir => return "dir  {x.path}"
+        link => return "link {x.path}"
+        other => return "other {x.path}"
+    }
+}
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_walk_links"
+    for x in fs.walk(fs.join(d, "top"))? {
+        print(line(x))
+    }
+    # the folder given to walk may itself be a link; links inside it are still not followed
+    print(fs.walk(fs.join(d, "via"))?.len())
+    print(line(fs.info(fs.join(d, "via"))?))
+    # clean up, deepest first
+    let all = fs.walk(d)?
+    var i = all.len() - 1
+    for i >= 0 {
+        fs.remove(all[i].path)?
+        i -= 1
+    }
+    fs.remove(d)?
+}

@@ -8,6 +8,7 @@ const T = @import("types.zig");
 const diag = @import("diag.zig");
 const loader = @import("loader.zig");
 const lexer = @import("lexer.zig");
+const stdlib = @import("stdlib.zig");
 
 const Id = T.Id;
 const Expr = ast.Expr;
@@ -50,6 +51,8 @@ pub const Checked = struct {
     consts: []ConstInfo,
     /// the entry file's `main`
     main: u32,
+    /// the built-in types (`fs.Info`, `ErrorKind`, ...)
+    lib: stdlib.TypeIds,
 };
 
 /// What `analyze` gives an editor: everything the checker learned, even when the program has
@@ -83,8 +86,10 @@ const MethodSig = struct { builtin: ast.Builtin, params: []const Id, ret: Id, cl
 /// A file `use`d by the file being checked, under the name it was given.
 const Module = struct {
     /// index in the graph; null when it wasn't loaded (that was reported): its names are
-    /// unknown and give no further errors
+    /// unknown and give no further errors. Also null for a built-in module (`builtin` set).
     file: ?u32,
+    /// `use fs`: a built-in module
+    builtin: ?stdlib.Module = null,
     /// where the name comes from: the path, or the name after `as`
     span: Span,
     path: []const u8,
@@ -95,6 +100,8 @@ const Member = union(enum) {
     func: u32,
     const_: u32,
     type_: Id,
+    /// a function of a built-in module (`fs.read`)
+    lib_func: *const stdlib.Fn,
     /// not found, or not known (already reported): no further errors
     none,
 };
@@ -102,6 +109,7 @@ const Member = union(enum) {
 /// The tables every file of a program shares, so a type, function or constant has one id.
 const Shared = struct {
     types: T.Table,
+    lib: stdlib.TypeIds = .{},
     funcs: std.ArrayList(FnInfo) = .empty,
     consts: std.ArrayList(ConstInfo) = .empty,
 };
@@ -114,6 +122,8 @@ pub const Checker = struct {
     types: *T.Table,
     funcs: *std.ArrayList(FnInfo),
     consts: *std.ArrayList(ConstInfo),
+    /// the built-in types (shared)
+    lib: *const stdlib.TypeIds,
     func_by_name: std.StringHashMapUnmanaged(u32) = .empty,
     const_by_name: std.StringHashMapUnmanaged(u32) = .empty,
     type_by_name: std.StringHashMapUnmanaged(Id) = .empty,
@@ -182,7 +192,10 @@ pub const Checker = struct {
         for (c.prog.decls, 0..) |d, di| {
             if (d != .use) continue;
             const u = d.use;
-            const path = u.path orelse continue;
+            const path = u.path orelse {
+                try c.declareBuiltinModules(u);
+                continue;
+            };
             var file: ?u32 = null;
             for (imports) |im| if (im.decl == di) {
                 file = im.file;
@@ -220,6 +233,29 @@ pub const Checker = struct {
                 continue;
             }
             try c.modules.put(c.arena, name, .{ .file = file, .span = nspan, .path = path });
+        }
+    }
+
+    /// `use fs, env`: built-in modules, by name.
+    fn declareBuiltinModules(c: *Checker, u: ast.Use) !void {
+        for (u.names, 0..) |n, ni| {
+            const ns = if (ni < u.name_spans.len) u.name_spans[ni] else u.span;
+            if (c.modules.get(n)) |prev| {
+                c.err("E101", ns, c.hint("remove this `use {s}`; one is enough", .{n}), "the module name `{s}` is already used on line {d}", .{ n, diag.position(c.diags_src, prev.span.start).line });
+                continue;
+            }
+            if (stdlib.moduleByName(n)) |bm| {
+                try c.modules.put(c.arena, n, .{ .file = null, .builtin = bm, .span = ns, .path = n });
+                continue;
+            }
+            if (stdlib.isLater(n)) {
+                c.err("E105", ns, "it comes in a later version; the built-in modules now are `fs`, `env` and `hash`", "module `{s}` isn't available yet", .{n});
+            } else {
+                const fix = if (pythonModule(n)) |h| h else if (diag.closest(n, &.{ "fs", "env", "hash" })) |b| c.hint("did you mean `use {s}`?", .{b}) else c.hint("the built-in modules are `fs`, `env` and `hash`; a file of your own is `use \"./{s}.rite\"`", .{n});
+                c.err("E105", ns, fix, "there is no built-in module `{s}`", .{n});
+            }
+            // the mistake is reported: later uses of the name give no more errors
+            if (validModuleName(n)) try c.modules.put(c.arena, n, .{ .file = null, .span = ns, .path = n });
         }
     }
 
@@ -347,9 +383,6 @@ pub const Checker = struct {
                 try c.consts.append(c.arena, .{ .name = k.name, .ty = ty, .value = k.value, .span = k.span, .file = c.file, .public = k.public });
                 try c.const_by_name.put(c.arena, k.name, id);
             },
-            .use => |u| for (u.names) |n| {
-                c.err("E105", u.span, "modules arrive in a later version; v0 has the built-ins listed in the spec", "module `{s}` isn't available yet", .{n});
-            },
             .allow => |a| {
                 c.err("E105", a.span, "remove this line for now", "`allow {s}` isn't enforced yet in v0, so it isn't accepted", .{a.kind});
             },
@@ -364,8 +397,8 @@ pub const Checker = struct {
         const main_id = c.func_by_name.get("main");
         if (main_id) |m| {
             const f = c.funcs.items[m];
-            if (f.params.len != 0) c.err("E106", f.decl.span, "write `fn main()` (read arguments with the `env` module, coming later)", "`main` takes no parameters", .{});
-            if (f.ret != T.unit) c.err("E106", f.decl.span, "remove the return type; exit codes come from errors (1) and crashes (2)", "`main` returns nothing", .{});
+            if (f.params.len != 0) c.err("E106", f.decl.span, "write `fn main()`, and read the command-line arguments with `env.args()` (after `use env`)", "`main` takes no parameters", .{});
+            if (f.ret != T.unit) c.err("E106", f.decl.span, "remove the return type; end with `exit(code)` for an exit code of your own", "`main` returns nothing", .{});
         } else if (c.file == 0 and c.diags.items.items.len == 0) {
             c.err("E107", .{ .start = 0, .end = 0 }, "add `fn main() { ... }`", "the program has no `main` function", .{});
         }
@@ -460,6 +493,7 @@ pub const Checker = struct {
 
     /// `member`, where a type is expected (`types_only`: suggest only types).
     fn memberOf(c: *Checker, mod: []const u8, m: Module, name: []const u8, s: Span, types_only: bool) Member {
+        if (m.builtin) |bm| return c.libMember(mod, bm, name, s, types_only);
         const p = c.peerOf(m) orelse return .none;
         if (p.broken.contains(name)) return .none;
         if (p.func_by_name.get(name)) |fid| {
@@ -505,6 +539,49 @@ pub const Checker = struct {
         return .none;
     }
 
+    /// `fs.name`: a function or type of a built-in module; a missing one is reported (E290).
+    fn libMember(c: *Checker, mod: []const u8, bm: stdlib.Module, name: []const u8, s: Span, types_only: bool) Member {
+        if (stdlib.findType(bm, name)) |mt| return .{ .type_ = c.lib.of(mt) };
+        if (stdlib.find(bm, name)) |f| return .{ .lib_func = f };
+        const key = std.fmt.allocPrint(c.arena, "{s}.{s}", .{ mod, name }) catch return .none;
+        const seen = c.unknown_seen.getOrPut(c.arena, key) catch return .none;
+        if (seen.found_existing) return .none;
+        const cands = stdlib.names(c.arena, bm, types_only);
+        const fix = if (libAlias(bm, name)) |h|
+            h
+        else if (diag.closest(name, cands)) |b|
+            c.hint("did you mean `{s}.{s}`?", .{ mod, b })
+        else
+            c.oneOf(if (types_only) "types" else "names", cands);
+        c.err("E290", s, fix, "the built-in module `{s}` has no `{s}`", .{ mod, name });
+        return .none;
+    }
+
+    /// The type `n` names in this file: one declared here, or the built-in `ErrorKind`.
+    fn typeNamed(c: *Checker, n: []const u8) ?Id {
+        if (c.type_by_name.get(n)) |t| return t;
+        if (std.mem.eql(u8, n, "ErrorKind")) return c.lib.error_kind;
+        return null;
+    }
+
+    /// `fs.read(...)`: a call of a built-in module's function, typed from `stdlib.fns`.
+    fn checkLibCall(c: *Checker, e: *Expr, callee: *Expr, f: *const stdlib.Fn, args: []*Expr) Id {
+        callee.res = .{ .lib = @intFromEnum(f.id) };
+        const ret = stdlib.typeId(c.types, c.lib.*, f.ret);
+        const result = if (f.fallible) c.types.fallible(ret) catch T.invalid else ret;
+        if (args.len != f.params.len) {
+            c.err("E270", e.span, c.hint("call it as `{s}`", .{stdlib.signature(c.arena, f)}), "`{s}.{s}` takes {d} argument(s), but {d} were given", .{ @tagName(f.module), f.name, f.params.len, args.len });
+            for (args) |a| _ = c.checkExpr(a, null);
+            return result;
+        }
+        for (args, f.params) |a, pa| {
+            const want = stdlib.typeId(c.types, c.lib.*, pa.ty);
+            const t = c.checkExpr(a, want);
+            c.expectType(a, t, want, c.hint("`{s}` of `{s}.{s}`", .{ pa.name, @tagName(f.module), f.name }) orelse "this argument");
+        }
+        return result;
+    }
+
     /// E304: `name` is declared in `p`'s file without `pub`.
     fn private(c: *Checker, p: *Checker, kind: []const u8, name: []const u8, decl: Span, s: Span) void {
         const line = diag.position(p.diags_src, decl.start).line;
@@ -518,10 +595,11 @@ pub const Checker = struct {
         switch (e.kind) {
             .ident => |n| {
                 if (c.lookupLocal(n) != null) return null;
-                return c.type_by_name.get(n);
+                return c.typeNamed(n);
             },
             .field => |f| {
                 const m = c.moduleNamed(f.obj) orelse return null;
+                if (m.builtin) |bm| return if (stdlib.findType(bm, f.name)) |mt| c.lib.of(mt) else null;
                 const p = c.peerOf(m) orelse return T.invalid;
                 if (memberKind(p, f.name) != .type_) return null;
                 return switch (c.member(f.obj.kind.ident, m, f.name, e.span)) {
@@ -540,6 +618,16 @@ pub const Checker = struct {
                     c.err("E110", q.module_span, c.moduleFix(q.module), "`{s}` isn't a module", .{q.module});
                     return T.invalid;
                 };
+                if (m.builtin) |bm| {
+                    if (stdlib.find(bm, q.name) != null) {
+                        c.err("E110", te.span, c.hint("`{s}.{s}` is a function; a type name starts with a capital letter", .{ q.module, q.name }), "`{s}.{s}` isn't a type", .{ q.module, q.name });
+                        return T.invalid;
+                    }
+                    return switch (c.memberOf(q.module, m, q.name, te.span, true)) {
+                        .type_ => |t| t,
+                        else => T.invalid,
+                    };
+                }
                 const p = c.peerOf(m) orelse return T.invalid;
                 if (memberKind(p, q.name)) |k| if (k != .type_) {
                     c.err("E110", te.span, c.hint("`{s}.{s}` is a {s}; a type name starts with a capital letter", .{ q.module, q.name, if (k == .func) "function" else "constant" }), "`{s}.{s}` isn't a type", .{ q.module, q.name });
@@ -555,7 +643,7 @@ pub const Checker = struct {
                 if (std.mem.eql(u8, n, "Float")) return T.float;
                 if (std.mem.eql(u8, n, "Bool")) return T.bool_;
                 if (std.mem.eql(u8, n, "Str")) return T.str;
-                if (c.type_by_name.get(n)) |id| return id;
+                if (c.typeNamed(n)) |id| return id;
                 if (c.broken.contains(n)) return T.invalid;
                 if (std.mem.eql(u8, n, "List") or std.mem.eql(u8, n, "Map")) {
                     c.err("E110", te.span, c.hint("write `{s}[...]` with the element type", .{n}), "`{s}` needs type parameters", .{n});
@@ -1192,7 +1280,7 @@ pub const Checker = struct {
                     c.err("E212", e.span, c.hint("call it: `{s}(...)`; to pass behaviour, use a closure `|x| {s}(x)`", .{ name, name }), "`{s}` is a function, not a value", .{name});
                     return T.invalid;
                 }
-                if (c.type_by_name.get(name)) |_| {
+                if (c.typeNamed(name)) |_| {
                     c.err("E212", e.span, "build a value of it: `Name { field: ... }` for a struct, `Name.variant` for an enum", "`{s}` is a type, not a value", .{name});
                     return T.invalid;
                 }
@@ -1432,7 +1520,7 @@ pub const Checker = struct {
                     };
                     return c.structLit(e, sl.fields, tid, sl.name);
                 }
-                const sid = c.type_by_name.get(sl.name) orelse {
+                const sid = c.typeNamed(sl.name) orelse {
                     if (!c.broken.contains(sl.name)) c.err("E240", e.span, c.suggest(sl.name, typeCandidates(c)) orelse c.typeFix(), "unknown struct `{s}`", .{sl.name});
                     for (sl.fields) |f| _ = c.checkExpr(f.value, null);
                     return T.invalid;
@@ -1534,6 +1622,7 @@ pub const Checker = struct {
                 },
                 .func => c.err("E212", e.span, c.hint("call it: `{s}.{s}(...)`", .{ mod, name }), "`{s}.{s}` is a function, not a value", .{ mod, name }),
                 .type_ => c.err("E212", e.span, c.hint("build a value of it: `{s}.{s} {{ field: ... }}` for a struct, `{s}.{s}.variant` for an enum", .{ mod, name, mod, name }), "`{s}.{s}` is a type, not a value", .{ mod, name }),
+                .lib_func => |f| c.err("E212", e.span, c.hint("call it: `{s}`", .{stdlib.signature(c.arena, f)}), "`{s}.{s}` is a function, not a value", .{ mod, name }),
                 .none => {},
             }
             return T.invalid;
@@ -1581,7 +1670,11 @@ pub const Checker = struct {
                     e.res = .{ .field = 0 };
                     return T.str;
                 }
-                c.err("E245", name_span, "use `e.message`", "an error has only `.message`", .{});
+                if (std.mem.eql(u8, name, "kind")) {
+                    e.res = .{ .field = 1 };
+                    return c.lib.error_kind;
+                }
+                c.err("E245", name_span, c.suggest(name, &.{ "message", "kind" }) orelse "use `e.message` (the text) or `e.kind` (an `ErrorKind`)", "an error has only `.message` and `.kind`", .{});
                 return T.invalid;
             },
             .invalid => return T.invalid,
@@ -1631,10 +1724,21 @@ pub const Checker = struct {
                     c.checkArgs(e.span, name, args, f.params);
                     return if (f.fallible) c.types.fallible(f.ret) catch T.invalid else f.ret;
                 }
-                if (std.mem.eql(u8, name, "print")) {
-                    callee.res = .{ .builtin = .print };
+                if (std.mem.eql(u8, name, "exit")) {
+                    callee.res = .{ .builtin = .exit };
                     if (args.len != 1) {
-                        c.err("E270", e.span, "print one value; join several with interpolation: `print(\"{a} {b}\")`", "`print` takes 1 argument, but {d} were given", .{args.len});
+                        c.err("E270", e.span, "pass the exit code, 0 to 255: `exit(1)`", "`exit` takes 1 argument, but {d} were given", .{args.len});
+                        for (args) |a| _ = c.checkExpr(a, null);
+                        return T.never;
+                    }
+                    const t = c.checkExpr(args[0], T.int);
+                    c.expectType(args[0], t, T.int, "the exit code");
+                    return T.never;
+                }
+                if (std.mem.eql(u8, name, "print") or std.mem.eql(u8, name, "eprint")) {
+                    callee.res = .{ .builtin = if (name[0] == 'p') .print else .eprint };
+                    if (args.len != 1) {
+                        c.err("E270", e.span, c.hint("{s} one value; join several with interpolation: `{s}(\"{{a}} {{b}}\")`", .{ name, name }), "`{s}` takes 1 argument, but {d} were given", .{ name, args.len });
                         for (args) |a| _ = c.checkExpr(a, null);
                         return T.unit;
                     }
@@ -1670,7 +1774,7 @@ pub const Checker = struct {
                     for (args) |a| _ = c.checkExpr(a, null);
                     return T.invalid;
                 }
-                if (c.type_by_name.get(name)) |tid| {
+                if (c.typeNamed(name)) |tid| {
                     const h = switch (c.types.get(tid)) {
                         .struct_ => c.hint("build it with `{s} {{ field: value, ... }}`", .{name}),
                         else => c.hint("build it with `{s}.variant(...)`", .{name}),
@@ -1700,6 +1804,7 @@ pub const Checker = struct {
                             c.checkArgs(e.span, c.hint("{s}.{s}", .{ mod, f.name }) orelse f.name, args, fi.params);
                             return if (fi.fallible) c.types.fallible(fi.ret) catch T.invalid else fi.ret;
                         },
+                        .lib_func => |lf| return c.checkLibCall(e, callee, lf, args),
                         .const_ => c.err("E279", callee.span, c.hint("use it without `()`: `{s}.{s}`", .{ mod, f.name }), "`{s}.{s}` is a constant, not a function", .{ mod, f.name }),
                         .type_ => |tid| c.err("E273", callee.span, if (c.types.get(tid) == .struct_) c.hint("build it with `{s}.{s} {{ field: value, ... }}`", .{ mod, f.name }) else c.hint("build it with `{s}.{s}.variant(...)`", .{ mod, f.name }), "`{s}.{s}` is a type, not a function", .{ mod, f.name }),
                         .none => {},
@@ -1932,6 +2037,7 @@ pub const Checker = struct {
 
     /// The fix for `x.Name` in a type when `x` isn't a module of this file.
     fn moduleFix(c: *Checker, name: []const u8) ?[]const u8 {
+        if (stdlib.moduleByName(name) != null) return c.hint("bring in the built-in module first: add `use {s}` at the top of the file", .{name});
         var names: std.ArrayList([]const u8) = .empty;
         var it = c.modules.keyIterator();
         while (it.next()) |k| names.append(c.arena, k.*) catch {};
@@ -1955,6 +2061,10 @@ pub const Checker = struct {
         if (seen.found_existing) return;
         if (builtinFreeHint(name)) |h| {
             c.err("E274", s, h, "rite has no `{s}`", .{name});
+            return;
+        }
+        if (stdlib.moduleByName(name) != null) {
+            c.err("E290", s, c.hint("add `use {s}` at the top of the file", .{name}), "`{s}` isn't declared: it's a built-in module, and a file must `use` it", .{name});
             return;
         }
         var cands: std.ArrayList([]const u8) = .empty;
@@ -2005,7 +2115,9 @@ fn builtinFreeHint(name: []const u8) ?[]const u8 {
     if (eq(u8, name, "enumerate")) return "loop over the index: `for i in 0..xs.len() { let x = xs[i] }`";
     if (eq(u8, name, "isinstance") or eq(u8, name, "type") or eq(u8, name, "typeof")) return "types are known before running; use `match` on an enum to tell cases apart";
     if (eq(u8, name, "println") or eq(u8, name, "printf") or eq(u8, name, "console")) return "use `print(x)`";
-    if (eq(u8, name, "input") or eq(u8, name, "open")) return "file and input access arrive with the `fs` module (not in v0)";
+    if (eq(u8, name, "open")) return "use the `fs` module: `use fs`, then `fs.read(path)?` or `fs.write(path, text)?`";
+    if (eq(u8, name, "input")) return "reading standard input isn't available yet; pass values as arguments and read them with `env.args()` (after `use env`)";
+    if (eq(u8, name, "sys") or eq(u8, name, "os")) return "use the built-in modules: `use fs` for files, `use env` for arguments and environment variables";
     if (eq(u8, name, "null") or eq(u8, name, "nil") or eq(u8, name, "None")) return "write `none`";
     if (eq(u8, name, "True")) return "write `true`";
     if (eq(u8, name, "False")) return "write `false`";
@@ -2014,7 +2126,7 @@ fn builtinFreeHint(name: []const u8) ?[]const u8 {
 
 fn typeCandidates(c: *Checker) []const []const u8 {
     var list: std.ArrayList([]const u8) = .empty;
-    list.appendSlice(c.arena, &.{ "Int", "Float", "Bool", "Str", "List", "Map" }) catch {};
+    list.appendSlice(c.arena, &.{ "Int", "Float", "Bool", "Str", "List", "Map", "ErrorKind" }) catch {};
     var it = c.type_by_name.keyIterator();
     while (it.next()) |k| list.append(c.arena, k.*) catch {};
     return list.items;
@@ -2054,7 +2166,7 @@ fn isConstExpr(e: *Expr) bool {
 fn stmtExits(s: *Stmt) bool {
     return switch (s.kind) {
         .return_, .break_, .continue_ => true,
-        .expr => |e| e.kind == .fail,
+        .expr => |e| e.kind == .fail or isExitCall(e),
         .if_ => |i| if (i.else_) |e| blockExits(i.then) and blockExits(e) else false,
         .if_let => |i| if (i.else_) |e| blockExits(i.then) and blockExits(e) else false,
         .match => |m| blk: {
@@ -2066,6 +2178,13 @@ fn stmtExits(s: *Stmt) bool {
         .for_cond => |w| w.cond.kind == .bool_ and w.cond.kind.bool_ and !containsBreak(w.body),
         else => false,
     };
+}
+
+/// `exit(code)`: ends the program, so nothing after it runs.
+fn isExitCall(e: *Expr) bool {
+    if (e.kind != .call) return false;
+    const r = e.kind.call.callee.res;
+    return r == .builtin and r.builtin == .exit;
 }
 
 fn blockExits(b: ast.Block) bool {
@@ -2086,9 +2205,49 @@ fn containsBreak(b: ast.Block) bool {
 }
 
 fn builtinName(name: []const u8) bool {
-    const builtins = [_][]const u8{ "print", "fail", "Int", "Float", "Str", "Bool", "List", "Map" };
+    const builtins = [_][]const u8{ "print", "eprint", "exit", "fail", "Int", "Float", "Str", "Bool", "List", "Map", "ErrorKind" };
     for (builtins) |b| if (std.mem.eql(u8, name, b)) return true;
     return false;
+}
+
+/// `use os`: Python's module names, with the rite way.
+fn pythonModule(name: []const u8) ?[]const u8 {
+    const eq = std.mem.eql;
+    if (eq(u8, name, "os") or eq(u8, name, "pathlib") or eq(u8, name, "shutil") or eq(u8, name, "io")) return "use `use fs` for files and paths (and `use env` for arguments and variables)";
+    if (eq(u8, name, "sys")) return "use `use env`: `env.args()` gives the arguments; `exit(code)` and `eprint(x)` are built in";
+    if (eq(u8, name, "hashlib")) return "use `use hash`: `hash.sha256(text)`";
+    if (eq(u8, name, "subprocess")) return "running commands (`proc`) comes in a later version";
+    return null;
+}
+
+/// `fs.listdir`: other languages' names for a built-in module's functions.
+fn libAlias(m: stdlib.Module, name: []const u8) ?[]const u8 {
+    const pairs = [_]struct { stdlib.Module, []const u8, []const u8 }{
+        .{ .fs, "open", "use `fs.read(path)?` or `fs.write(path, text)?`; there are no file handles" },
+        .{ .fs, "read_text", "use `fs.read(path)?`" },
+        .{ .fs, "readlines", "use `fs.lines(path)?`" },
+        .{ .fs, "write_text", "use `fs.write(path, text)?`" },
+        .{ .fs, "listdir", "use `fs.list(dir)?` (sorted, with each entry's kind and size)" },
+        .{ .fs, "scandir", "use `fs.list(dir)?`" },
+        .{ .fs, "iterdir", "use `fs.list(dir)?`" },
+        .{ .fs, "glob", "use `fs.walk(dir)?` and keep the entries you want, e.g. by `fs.ext(x.path)`" },
+        .{ .fs, "makedirs", "use `fs.mkdir(path)?` (it makes parents too, and is fine if the folder exists)" },
+        .{ .fs, "unlink", "use `fs.remove(path)?`" },
+        .{ .fs, "delete", "use `fs.remove(path)?`" },
+        .{ .fs, "rmdir", "use `fs.remove(path)?` (an empty folder)" },
+        .{ .fs, "stat", "use `fs.info(path)?`" },
+        .{ .fs, "basename", "use `fs.base(path)`" },
+        .{ .fs, "dirname", "use `fs.dir(path)`" },
+        .{ .fs, "getcwd", "use `fs.cwd()`" },
+        .{ .fs, "move", "use `fs.rename(from, to)?`" },
+        .{ .env, "argv", "use `env.args()` (the arguments after the script)" },
+        .{ .env, "getenv", "use `env.get(name)` (a `Str?`)" },
+        .{ .env, "environ", "use `env.get(name)` (a `Str?`)" },
+        .{ .hash, "md5", "only `hash.sha256(text)` and `hash.sha256_file(path)` exist" },
+        .{ .hash, "sha1", "only `hash.sha256(text)` and `hash.sha256_file(path)` exist" },
+    };
+    for (pairs) |pr| if (pr[0] == m and std.mem.eql(u8, pr[1], name)) return pr[2];
+    return null;
 }
 
 /// `./lib/log.rite` -> `log`
@@ -2124,7 +2283,7 @@ fn suggestModuleName(arena: std.mem.Allocator, name: []const u8) ![]const u8 {
 pub fn checkGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List) !?Checked {
     const r = try runGraph(arena, g, diags, true);
     if (diags.items.items.len > 0) return null;
-    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main.? };
+    return .{ .types = r.sh.types, .funcs = r.sh.funcs.items, .consts = r.sh.consts.items, .main = r.main.?, .lib = r.sh.lib };
 }
 
 /// The same checking as `checkGraph`, for editors: everything is returned even with errors.
@@ -2140,6 +2299,7 @@ fn runGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List,
     defer diags.file = prev_file;
     const sh = try arena.create(Shared);
     sh.* = .{ .types = try T.Table.init(arena) };
+    sh.lib = try stdlib.register(&sh.types, arena);
     const n = g.files.len;
     const cs = try arena.alloc(*Checker, n);
     const paths = try arena.alloc([]const u8, n);
@@ -2152,6 +2312,7 @@ fn runGraph(arena: std.mem.Allocator, g: *const loader.Graph, diags: *diag.List,
             .types = &sh.types,
             .funcs = &sh.funcs,
             .consts = &sh.consts,
+            .lib = &sh.lib,
             .diags_src = f.src,
             .file = @intCast(i),
             .parsed = f.prog != null,

@@ -1,0 +1,17 @@
+15
+["one", "two", "three"]
+true
+false
+.zig-cache/rite-test/lib_fs/a.txt a.txt 15 true true
+true
+[".zig-cache/rite-test/lib_fs/C.txt file 0", ".zig-cache/rite-test/lib_fs/a.txt file 15", ".zig-cache/rite-test/lib_fs/b dir"]
+[".zig-cache/rite-test/lib_fs/C.txt file 0", ".zig-cache/rite-test/lib_fs/a.txt file 15", ".zig-cache/rite-test/lib_fs/b dir", ".zig-cache/rite-test/lib_fs/b/deep dir", ".zig-cache/rite-test/lib_fs/b/deep/moved.txt file 15", ".zig-cache/rite-test/lib_fs/b/new.log file 1"]
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+true
+a/b a/b /b b
+y.tar.gz x .gz . / []
+true
+unset
+true
+true
+false

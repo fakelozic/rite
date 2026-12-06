@@ -6,6 +6,7 @@
 //!   returns. `??` and `match` catch only `Fail`, so they only ever catch the call they handle,
 //!   never an error that a `?` inside their operand is handing up.
 //! - Bugs (bad index, missing key, overflow, ...) are the Zig error `Panic` and are never caught.
+//! - `exit(code)` is the Zig error `Exit`, also never caught: it ends the program with `exit_code`.
 
 const std = @import("std");
 const ast = @import("ast.zig");
@@ -13,6 +14,8 @@ const T = @import("types.zig");
 const check = @import("check.zig");
 const V = @import("value.zig");
 const builtins = @import("builtins.zig");
+const stdlib = @import("stdlib.zig");
+const stdlib_run = @import("stdlib_run.zig");
 
 const Expr = ast.Expr;
 const Stmt = ast.Stmt;
@@ -20,7 +23,7 @@ const Span = ast.Span;
 const Value = V.Value;
 const Allocator = std.mem.Allocator;
 
-pub const Error = error{ Fail, Panic, OutOfMemory, WriteFailed };
+pub const Error = error{ Fail, Panic, Exit, OutOfMemory, WriteFailed };
 /// Inside the interpreter: `HandUp` is an error on its way out of the running function.
 pub const EvalError = Error || error{HandUp};
 const Flow = enum { normal, brk, cont, ret };
@@ -36,6 +39,12 @@ pub const Interp = struct {
     heap: Allocator,
     prog: *const check.Checked,
     out: *std.Io.Writer,
+    /// where `eprint` writes; null: into `out`
+    err_out: ?*std.Io.Writer = null,
+    /// what `env.args()` gives: the command-line arguments after the script
+    args: []const []const u8 = &.{},
+    /// what `env.get` reads; null: no variables
+    environ: ?*const std.process.Environ.Map = null,
     consts: []Value = &.{},
     slots: []Value = &.{},
     ret_val: Value = .unit,
@@ -49,6 +58,9 @@ pub const Interp = struct {
     fail_span: Span = .{ .start = 0, .end = 0 },
     fail_file: u32 = 0,
     fail_fn: []const u8 = "",
+    fail_kind: stdlib.ErrorKind = .other,
+    /// set with `error.Exit`: the code `exit(code)` asked for
+    exit_code: u8 = 0,
     panic_msg: []const u8 = "",
     panic_span: Span = .{ .start = 0, .end = 0 },
     panic_file: u32 = 0,
@@ -60,6 +72,17 @@ pub const Interp = struct {
         it.panic_file = it.file;
         it.panic_trace = it.a.dupe(Frame, it.stack.items) catch &.{};
         return error.Panic;
+    }
+
+    /// A failure of a built-in module's function (`fs.read`), at the call `s`: like `fail(...)`
+    /// in a function the program called. The caller sees an ordinary `Fail`.
+    pub fn failAt(it: *Interp, s: Span, kind: stdlib.ErrorKind, msg: []const u8) Error {
+        it.fail_msg = msg;
+        it.fail_kind = kind;
+        it.fail_span = s;
+        it.fail_file = it.file;
+        it.fail_fn = if (it.stack.items.len > 0) it.stack.items[it.stack.items.len - 1].name else "";
+        return error.Fail;
     }
 
     pub fn run(it: *Interp) Error!void {
@@ -198,7 +221,9 @@ pub const Interp = struct {
         if (sty == .fallible) {
             const v = it.eval(subject) catch |e| switch (e) {
                 error.Fail => {
-                    const msg: Value = .{ .err = it.fail_msg };
+                    const ev = try it.a.create(V.Err);
+                    ev.* = .{ .message = it.fail_msg, .kind = @intFromEnum(it.fail_kind) };
+                    const msg: Value = .{ .err = ev };
                     for (arms) |arm| switch (arm.pattern.kind) {
                         .wildcard => return it.execBlock(arm.body),
                         .variant => |pv| if (arm.pattern.index == 1) {
@@ -449,7 +474,7 @@ pub const Interp = struct {
                 const o = try it.eval(f.obj);
                 return switch (o) {
                     .struct_ => |obj| obj.fields[e.res.field],
-                    .err => |msg| .{ .str = msg },
+                    .err => |x| if (e.res.field == 0) .{ .str = x.message } else try it.makeVariant(it.prog.lib.error_kind, x.kind, &.{}),
                     else => unreachable,
                 };
             },
@@ -494,6 +519,7 @@ pub const Interp = struct {
             .closure => unreachable, // only inside sort_by_key, which evaluates the body itself
             .fail => |msg| {
                 it.fail_msg = (try it.eval(msg)).str;
+                it.fail_kind = .other;
                 it.fail_span = e.span;
                 it.fail_file = it.file;
                 it.fail_fn = if (it.stack.items.len > 0) it.stack.items[it.stack.items.len - 1].name else "";
@@ -560,6 +586,11 @@ pub const Interp = struct {
                 }
             },
             .builtin => |b| return builtins.call(it, e, b, callee, args),
+            .lib => |id| {
+                const vals = try it.a.alloc(Value, args.len);
+                for (args, vals) |a, *v| v.* = try it.evalStore(a);
+                return stdlib_run.call(it, e, @enumFromInt(id), vals);
+            },
             else => unreachable,
         }
     }

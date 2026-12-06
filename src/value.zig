@@ -37,6 +37,9 @@ pub const MapData = std.array_hash_map.Custom(Key, Value, KeyCtx, true);
 pub const ListData = std.ArrayList(Value);
 
 pub const Obj = struct { ty: u32, fields: []Value };
+/// An error: its text and what it is about (`e.message`, `e.kind`; `kind` is an
+/// `stdlib.ErrorKind` value).
+pub const Err = struct { message: []const u8, kind: u8 };
 pub const EnumVal = struct { ty: u32, tag: u32, fields: []Value };
 
 pub const Value = union(enum) {
@@ -50,8 +53,8 @@ pub const Value = union(enum) {
     map: *MapData,
     struct_: *Obj,
     enum_: *EnumVal,
-    /// the `e` in `err(e)`; `e.message` is this text
-    err: []const u8,
+    /// the `e` in `err(e)`
+    err: *const Err,
 
     pub fn toKey(v: Value) Key {
         return switch (v) {
@@ -116,7 +119,7 @@ pub fn eql(a: Value, b: Value) bool {
         .float => |x| return b == .float and b.float == x,
         .bool_ => |x| return b == .bool_ and b.bool_ == x,
         .str => |x| return b == .str and std.mem.eql(u8, x, b.str),
-        .err => |x| return b == .err and std.mem.eql(u8, x, b.err),
+        .err => |x| return b == .err and x.kind == b.err.kind and std.mem.eql(u8, x.message, b.err.message),
         .list => |x| {
             if (b != .list or b.list.items.len != x.items.len) return false;
             for (x.items, b.list.items) |p, q| if (!eql(p, q)) return false;
@@ -169,7 +172,7 @@ pub fn writeFloat(w: *std.Io.Writer, x: f64) !void {
     if (std.mem.indexOfScalar(u8, s, '.') == null) try w.writeAll(".0");
 }
 
-fn writeQuoted(w: *std.Io.Writer, s: []const u8) !void {
+pub fn writeQuoted(w: *std.Io.Writer, s: []const u8) !void {
     try w.writeByte('"');
     for (s) |c| switch (c) {
         '"' => try w.writeAll("\\\""),
@@ -192,7 +195,8 @@ pub fn write(w: *std.Io.Writer, types: *const T.Table, v: Value, top: bool) std.
         .int => |i| try w.print("{d}", .{i}),
         .float => |x| try writeFloat(w, x),
         .bool_ => |b| try w.writeAll(if (b) "true" else "false"),
-        .str, .err => |s| if (top) try w.writeAll(s) else try writeQuoted(w, s),
+        .str => |s| if (top) try w.writeAll(s) else try writeQuoted(w, s),
+        .err => |x| if (top) try w.writeAll(x.message) else try writeQuoted(w, x.message),
         .list => |l| {
             try w.writeByte('[');
             for (l.items, 0..) |item, i| {

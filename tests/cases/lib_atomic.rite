@@ -1,0 +1,27 @@
+# fs.write replaces a file in one step: it keeps the file's permission bits, writes through a
+# symlink to the file it points to, and leaves no temporary file behind.
+# setup: mkdir -p .zig-cache/rite-test/lib_atomic && cd .zig-cache/rite-test/lib_atomic && printf old > script.sh && chmod 751 script.sh && printf old > target.txt && ln -sf target.txt link.txt
+use fs
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_atomic"
+    let s = fs.join(d, "script.sh")
+    print(fs.info(s)?.mode == 7 * 64 + 5 * 8 + 1)   # 0o751
+    fs.write(s, "new\n")?
+    print(fs.read(s)?)
+    print(fs.info(s)?.mode == 7 * 64 + 5 * 8 + 1)
+    fs.copy(s, fs.join(d, "copy.sh"))?               # a copy has the mode of its source
+    print(fs.info(fs.join(d, "copy.sh"))?.mode == 7 * 64 + 5 * 8 + 1)
+    fs.write(fs.join(d, "link.txt"), "through the link")?
+    print(fs.info(fs.join(d, "link.txt"))?.kind == fs.Kind.link)
+    print(fs.read(fs.join(d, "target.txt"))?)
+    var names: List[Str] = []
+    for x in fs.list(d)? {
+        names.push(x.name)
+    }
+    print(names)
+    for n in names {
+        fs.remove(fs.join(d, n))?
+    }
+    fs.remove(d)?
+}

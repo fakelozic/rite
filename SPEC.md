@@ -9,7 +9,8 @@ Read this once and write rite.
 - Source files end in `.rite`, UTF-8. `rite run x.rite` checks and runs; `rite check x.rite` only checks;
   add `--json` for machine-readable output. `rite x.rite` also runs, so `#!/usr/bin/env rite` works.
 - A program starts at `fn main()`. The top level holds `use`, `const`, `fn`, `struct` and `enum`.
-- A program can be several files: see Modules.
+- A program can be several files: see Modules. Files, arguments and the environment come from the
+  built-in modules (`use fs`, `use env`): see Built-in modules.
 - Comments: `# to end of line` (`//` is not a comment). A newline ends a statement; inside `(`, `[`
   and a map literal's `{ }`, and after an operator or `,`, lines continue. No semicolons.
 
@@ -157,9 +158,36 @@ Handle each one:
   ```
 
 `fail(...)` can also stand where a value is expected, as in `?? fail(...)` above. In `err(e)`, `e`
-is the error; `e.message` is its text. `?` is only for calls that can fail; for an optional use `??`
-or `if let`.
+is the error; `e.message` is its text and `e.kind` says what it is about. `?` is only for calls
+that can fail; for an optional use `??` or `if let`.
 An error that reaches the top of `main` prints `error: <message>` and the place, and exits with 1.
+
+`e.kind` is an `ErrorKind`, a built-in enum. The built-in modules set it; `fail(...)` gives `other`.
+
+| Kind | The error is about |
+| --- | --- |
+| `not_found` | a file or folder that doesn't exist |
+| `permission` | something not allowed: file permissions, a read-only file system |
+| `exists` | something in the way: the path exists already, or a folder isn't empty |
+| `not_dir`, `is_dir` | a folder was expected, or a file was expected but it is a folder |
+| `invalid` | bad input: a file that isn't UTF-8 text, a path with a NUL byte |
+| `failed`, `timeout` | a command that failed or took too long (with `proc`, coming next) |
+| `io` | the system failed: no space left, an I/O error, ... |
+| `other` | anything else, and every `fail(...)` |
+
+```
+use fs
+
+fn main() {
+    match fs.read("settings.txt") {
+        ok(text) => print(text)
+        err(e) => match e.kind {
+            not_found => print("no settings yet; using the defaults")
+            _ => print("can't read the settings: {e.message}")
+        }
+    }
+}
+```
 
 **Bugs are not errors.** These stop the program at once with the file, line, column and the calls
 that led there (exit 2). Each has a safe form that never stops:
@@ -223,11 +251,83 @@ fn main() {
   first.
 - Only the `main` of the file you run is called. A file you `use` may have its own `main` (so it can
   also run as a script); it isn't called.
-- Built-in modules are written without quotes (`use fs`); they come in a later version.
+- Built-in modules are written without quotes (`use fs`): see Built-in modules.
+
+## Built-in modules
+
+`use fs` brings in the built-in module `fs`; its names are then written with the module's name, as
+in `fs.read(path)`. One line may bring in several: `use fs, env`. Calling `fs.read` without
+`use fs` is a check error, and its fix adds the line. Paths are `Str`. A relative path is relative
+to the working folder (unlike a `use` path, which is relative to its file). Functions that can fail
+give `T!`, and their messages start with the call: `fs.read("notes.txt"): no such file or directory`.
+
+### fs
+
+| Function | Gives | Notes |
+| --- | --- | --- |
+| `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text |
+| `lines(path)` | `List[Str]!` | the file's lines, like `s.lines()` |
+| `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, renamed over it), keeps its permissions, writes through a symlink |
+| `append(path, text)` | nothing, `!` | adds at the end; makes the file if needed |
+| `exists(path)` | `Bool` | true when anything is there, a broken symlink too |
+| `info(path)` | `fs.Info!` | a symlink is reported as kind `link`, not followed |
+| `list(dir)` | `List[fs.Info]!` | the folder's entries, sorted by name |
+| `walk(dir)` | `List[fs.Info]!` | every entry below `dir`: each folder, then its contents, sorted by name; never enters a symlink |
+| `mkdir(path)` | nothing, `!` | makes missing parents too; fine if the folder exists |
+| `remove(path)` | nothing, `!` | a file, a symlink or an empty folder |
+| `rename(from, to)` | nothing, `!` | replaces `to` if it is a file |
+| `copy(from, to)` | nothing, `!` | a file, with its permissions; replaces `to` in one step |
+| `join(a, b)` | `Str` | `a/b`; just `b` when it starts with `/` |
+| `base(p)`, `dir(p)`, `ext(p)` | `Str` | `"a/b.txt"` gives `"b.txt"`, `"a"`, `".txt"`; `dir("b.txt")` is `"."` |
+| `cwd()` | `Str` | the working folder |
+
+`fs.Info` is a struct: `path: Str` (as given; `list` and `walk` join it to the folder), `name: Str`,
+`kind: fs.Kind`, `size: Int` (bytes), `mtime: Int` (Unix seconds) and `mode: Int` (the permission
+bits: 420 is `0o644`). `fs.Kind` is an enum: `file`, `dir`, `link`, `other`.
+
+```
+use fs
+
+fn main()! {
+    fs.mkdir("demo/logs")?
+    fs.write("demo/logs/today.txt", "started\n")?
+    fs.append("demo/logs/today.txt", "done\n")?
+    for x in fs.walk("demo")? {
+        if x.kind == fs.Kind.file {
+            print("{x.path}: {x.size} bytes, {fs.lines(x.path)?.len()} lines")
+        }
+    }
+    fs.remove("demo/logs/today.txt")?
+    fs.remove("demo/logs")?
+    fs.remove("demo")?
+}
+```
+
+### env and hash
+
+| Function | Gives | Notes |
+| --- | --- | --- |
+| `env.args()` | `List[Str]` | the arguments after the script: `rite run x.rite a b` gives `["a", "b"]` |
+| `env.get(name)` | `Str?` | an environment variable |
+| `env.home()` | `Str` | `$HOME`, else the user's home folder from the system |
+| `hash.sha256(text)` | `Str` | 64 lowercase hex digits |
+| `hash.sha256_file(path)` | `Str!` | reads the file in pieces, so any size works |
+
+```
+use env
+use hash
+
+fn main() {
+    let name = env.args().first() ?? "world"
+    print("hello {name}: {hash.sha256(name)}")
+}
+```
 
 ## Printing
 
 `print(x)` prints one value and a newline; join several with interpolation: `print("{a} {b}")`.
+`eprint(x)` is the same on stderr, for progress and warnings; what `print` wrote before it comes
+first.
 A `Str` prints as is. Inside lists, maps and structs, values print the way you would write them:
 `["a", "b"]`, `{"k": 1}`, `Point { x: 1, y: 2 }`, `Shape.circle(1.0)`, `none`. Floats always show a
 `.` or an exponent: `3.0`, `0.1`, `1e+16`.
@@ -290,8 +390,11 @@ value and leave the original alone.
 `0` ok · `1` an error reached `main` · `2` a bug stopped the program · `3` check errors, did not run ·
 `64` wrong command-line usage.
 
+`exit(code)` ends the program at once with `code`, 0 to 255 (anything else stops the program as a
+bug). What was printed comes out first; nothing after the call runs.
+
 ## Coming next
 
-Built-in modules `fs`, `proc`, `json`, `env`, `csv`, `regex`, `hash`, `time`; error kinds; `Bytes`; raw and
-multi-line strings; `if` as a value; `allow read|write|run|net` lines enforced by the kernel; tasks
-with `scope { spawn ... }` and `parallel for`.
+Built-in modules `proc`, `time`, `json`, `csv`, `regex`; `Bytes`; raw and multi-line strings; `if`
+as a value; `allow read|write|run|net` lines enforced by the kernel; tasks with `scope { spawn ... }`
+and `parallel for`.

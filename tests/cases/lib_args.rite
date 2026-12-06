@@ -1,0 +1,9 @@
+#!/usr/bin/env rite
+# The arguments after the script: `rite run lib_args.rite one two` (check.sh also runs it with
+# `rite FILE ...` and as a shebang script).
+# args: one two
+use env
+
+fn main() {
+    print(env.args())
+}

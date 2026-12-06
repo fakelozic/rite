@@ -1,0 +1,226 @@
+//! The built-in modules (`use fs`, `use env`, `use hash`) as data: their functions with
+//! signatures, and their types (`fs.Info`, `fs.Kind`, and the global `ErrorKind`). The checker
+//! types a call from this table; `stdlib_run.zig` runs it. A new module (L2 `proc`, `time`; L3
+//! `json`) adds a `Module` value, its rows in `fns` and its cases in `stdlib_run.call`.
+
+const std = @import("std");
+const T = @import("types.zig");
+
+pub const Module = enum { fs, env, hash };
+
+/// Module names that come in a later version: `use proc` says so instead of "no such module".
+pub const later = [_][]const u8{ "proc", "time", "json", "csv", "regex" };
+
+/// What an error is about: `e.kind` in an `err(e)` arm. `fail(msg)` gives `other`.
+pub const ErrorKind = enum { not_found, permission, exists, not_dir, is_dir, invalid, failed, timeout, io, other };
+
+/// `fs.Kind`: what `fs.info` found at a path. Symlinks are never followed, so a link is `link`.
+pub const FsKind = enum { file, dir, link, other };
+
+/// The fields of `fs.Info`, in order.
+pub const InfoField = enum { path, name, kind, size, mtime, mode };
+
+/// A parameter or result type, before the checker turns it into a type id.
+pub const Ty = enum { str, int, bool_, unit, list_str, opt_str, fs_info, list_fs_info };
+
+pub const Id = enum(u16) {
+    fs_read,
+    fs_lines,
+    fs_write,
+    fs_append,
+    fs_exists,
+    fs_info,
+    fs_list,
+    fs_walk,
+    fs_mkdir,
+    fs_remove,
+    fs_rename,
+    fs_copy,
+    fs_join,
+    fs_base,
+    fs_dir,
+    fs_ext,
+    fs_cwd,
+    env_args,
+    env_get,
+    env_home,
+    hash_sha256,
+    hash_sha256_file,
+};
+
+pub const Param = struct {
+    name: []const u8,
+    ty: Ty,
+    /// a path the call hands to the system (so it can't contain a NUL byte)
+    path: bool = false,
+};
+
+pub const Fn = struct {
+    id: Id,
+    module: Module,
+    name: []const u8,
+    params: []const Param,
+    ret: Ty,
+    /// `-> T!`: the call must be handled (`?`, `??`, `match`)
+    fallible: bool = false,
+};
+
+fn p(name: []const u8, ty: Ty) Param {
+    return .{ .name = name, .ty = ty, .path = ty == .str and isPathName(name) };
+}
+
+fn isPathName(name: []const u8) bool {
+    for ([_][]const u8{ "path", "dir", "from", "to" }) |n| if (std.mem.eql(u8, n, name)) return true;
+    return false;
+}
+
+/// Every function, indexed by `Id`.
+pub const fns = [_]Fn{
+    .{ .id = .fs_read, .module = .fs, .name = "read", .params = &.{p("path", .str)}, .ret = .str, .fallible = true },
+    .{ .id = .fs_lines, .module = .fs, .name = "lines", .params = &.{p("path", .str)}, .ret = .list_str, .fallible = true },
+    .{ .id = .fs_write, .module = .fs, .name = "write", .params = &.{ p("path", .str), p("text", .str) }, .ret = .unit, .fallible = true },
+    .{ .id = .fs_append, .module = .fs, .name = "append", .params = &.{ p("path", .str), p("text", .str) }, .ret = .unit, .fallible = true },
+    .{ .id = .fs_exists, .module = .fs, .name = "exists", .params = &.{p("path", .str)}, .ret = .bool_ },
+    .{ .id = .fs_info, .module = .fs, .name = "info", .params = &.{p("path", .str)}, .ret = .fs_info, .fallible = true },
+    .{ .id = .fs_list, .module = .fs, .name = "list", .params = &.{p("dir", .str)}, .ret = .list_fs_info, .fallible = true },
+    .{ .id = .fs_walk, .module = .fs, .name = "walk", .params = &.{p("dir", .str)}, .ret = .list_fs_info, .fallible = true },
+    .{ .id = .fs_mkdir, .module = .fs, .name = "mkdir", .params = &.{p("path", .str)}, .ret = .unit, .fallible = true },
+    .{ .id = .fs_remove, .module = .fs, .name = "remove", .params = &.{p("path", .str)}, .ret = .unit, .fallible = true },
+    .{ .id = .fs_rename, .module = .fs, .name = "rename", .params = &.{ p("from", .str), p("to", .str) }, .ret = .unit, .fallible = true },
+    .{ .id = .fs_copy, .module = .fs, .name = "copy", .params = &.{ p("from", .str), p("to", .str) }, .ret = .unit, .fallible = true },
+    .{ .id = .fs_join, .module = .fs, .name = "join", .params = &.{ p("a", .str), p("b", .str) }, .ret = .str },
+    .{ .id = .fs_base, .module = .fs, .name = "base", .params = &.{p("path", .str)}, .ret = .str },
+    .{ .id = .fs_dir, .module = .fs, .name = "dir", .params = &.{p("path", .str)}, .ret = .str },
+    .{ .id = .fs_ext, .module = .fs, .name = "ext", .params = &.{p("path", .str)}, .ret = .str },
+    .{ .id = .fs_cwd, .module = .fs, .name = "cwd", .params = &.{}, .ret = .str },
+    .{ .id = .env_args, .module = .env, .name = "args", .params = &.{}, .ret = .list_str },
+    .{ .id = .env_get, .module = .env, .name = "get", .params = &.{p("name", .str)}, .ret = .opt_str },
+    .{ .id = .env_home, .module = .env, .name = "home", .params = &.{}, .ret = .str },
+    .{ .id = .hash_sha256, .module = .hash, .name = "sha256", .params = &.{p("text", .str)}, .ret = .str },
+    .{ .id = .hash_sha256_file, .module = .hash, .name = "sha256_file", .params = &.{p("path", .str)}, .ret = .str, .fallible = true },
+};
+
+comptime {
+    for (fns, 0..) |f, i| std.debug.assert(@intFromEnum(f.id) == i);
+}
+
+/// A type a module declares (`fs.Info`): its name inside the module.
+pub const ModType = struct { module: Module, name: []const u8, which: enum { fs_info, fs_kind } };
+
+pub const types = [_]ModType{
+    .{ .module = .fs, .name = "Info", .which = .fs_info },
+    .{ .module = .fs, .name = "Kind", .which = .fs_kind },
+};
+
+/// The built-in types, registered once in a program's type table (`register`).
+pub const TypeIds = struct {
+    fs_info: T.Id = T.invalid,
+    fs_kind: T.Id = T.invalid,
+    error_kind: T.Id = T.invalid,
+    /// indexes into `Table.structs` / `Table.enums`, for building values
+    fs_info_struct: u32 = 0,
+    fs_kind_enum: u32 = 0,
+    error_kind_enum: u32 = 0,
+
+    pub fn of(ids: TypeIds, mt: ModType) T.Id {
+        return switch (mt.which) {
+            .fs_info => ids.fs_info,
+            .fs_kind => ids.fs_kind,
+        };
+    }
+};
+
+pub fn moduleByName(name: []const u8) ?Module {
+    return std.meta.stringToEnum(Module, name);
+}
+
+pub fn isLater(name: []const u8) bool {
+    for (later) |l| if (std.mem.eql(u8, l, name)) return true;
+    return false;
+}
+
+pub fn find(m: Module, name: []const u8) ?*const Fn {
+    for (&fns) |*f| if (f.module == m and std.mem.eql(u8, f.name, name)) return f;
+    return null;
+}
+
+pub fn findType(m: Module, name: []const u8) ?ModType {
+    for (types) |t| if (t.module == m and std.mem.eql(u8, t.name, name)) return t;
+    return null;
+}
+
+/// The names in module `m`: functions, then types (for "did you mean" fixes).
+pub fn names(arena: std.mem.Allocator, m: Module, types_only: bool) []const []const u8 {
+    var out: std.ArrayList([]const u8) = .empty;
+    if (!types_only) for (fns) |f| if (f.module == m) out.append(arena, f.name) catch {};
+    for (types) |t| if (t.module == m) out.append(arena, t.name) catch {};
+    return out.items;
+}
+
+fn variantsOf(arena: std.mem.Allocator, comptime E: type) ![]T.VariantInfo {
+    const field_names = @typeInfo(E).@"enum".field_names;
+    const vs = try arena.alloc(T.VariantInfo, field_names.len);
+    inline for (field_names, 0..) |n, i| vs[i] = .{ .name = n, .field_names = &.{}, .field_types = &.{} };
+    return vs;
+}
+
+/// Add the built-in types to a program's type table. Their `file` is `T.builtin_file`, and their
+/// names carry the module (`fs.Info`), so they read the same in messages and in printed values.
+pub fn register(t: *T.Table, arena: std.mem.Allocator) !TypeIds {
+    var ids: TypeIds = .{};
+    ids.fs_kind_enum = @intCast(t.enums.items.len);
+    try t.enums.append(arena, .{ .name = "fs.Kind", .variants = try variantsOf(arena, FsKind), .file = T.builtin_file });
+    ids.fs_kind = try t.enumType(ids.fs_kind_enum);
+    ids.error_kind_enum = @intCast(t.enums.items.len);
+    try t.enums.append(arena, .{ .name = "ErrorKind", .variants = try variantsOf(arena, ErrorKind), .file = T.builtin_file });
+    ids.error_kind = try t.enumType(ids.error_kind_enum);
+    const field_names = @typeInfo(InfoField).@"enum".field_names;
+    const fnames = try arena.alloc([]const u8, field_names.len);
+    inline for (field_names, 0..) |n, i| fnames[i] = n;
+    const ftypes = try arena.dupe(T.Id, &.{ T.str, T.str, ids.fs_kind, T.int, T.int, T.int });
+    ids.fs_info_struct = @intCast(t.structs.items.len);
+    try t.structs.append(arena, .{ .name = "fs.Info", .field_names = fnames, .field_types = ftypes, .file = T.builtin_file });
+    ids.fs_info = try t.structType(ids.fs_info_struct);
+    return ids;
+}
+
+/// The type id of a table type.
+pub fn typeId(t: *T.Table, ids: TypeIds, ty: Ty) T.Id {
+    return switch (ty) {
+        .str => T.str,
+        .int => T.int,
+        .bool_ => T.bool_,
+        .unit => T.unit,
+        .list_str => t.list(T.str) catch T.invalid,
+        .opt_str => t.optional(T.str) catch T.invalid,
+        .fs_info => ids.fs_info,
+        .list_fs_info => t.list(ids.fs_info) catch T.invalid,
+    };
+}
+
+/// `fs.read(path: Str) -> Str!` or `fs.write(path: Str, text: Str)!`, for messages.
+pub fn signature(arena: std.mem.Allocator, f: *const Fn) []const u8 {
+    var b: std.ArrayList(u8) = .empty;
+    b.print(arena, "{s}.{s}(", .{ @tagName(f.module), f.name }) catch return f.name;
+    for (f.params, 0..) |pa, i| {
+        if (i > 0) b.appendSlice(arena, ", ") catch {};
+        b.print(arena, "{s}: {s}", .{ pa.name, tyText(pa.ty) }) catch {};
+    }
+    b.append(arena, ')') catch {};
+    if (f.ret != .unit) b.print(arena, " -> {s}", .{tyText(f.ret)}) catch {};
+    if (f.fallible) b.append(arena, '!') catch {};
+    return b.items;
+}
+
+fn tyText(ty: Ty) []const u8 {
+    return switch (ty) {
+        .str => "Str",
+        .int => "Int",
+        .bool_ => "Bool",
+        .unit => "nothing",
+        .list_str => "List[Str]",
+        .opt_str => "Str?",
+        .fs_info => "fs.Info",
+        .list_fs_info => "List[fs.Info]",
+    };
+}

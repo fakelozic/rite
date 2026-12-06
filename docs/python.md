@@ -30,6 +30,12 @@ running.
 | `from util import slug` | no bare imports: always `util.slug(x)` |
 | `import lib.log as applog` | `use "./lib/log.rite" as applog` |
 | `_helper` (private by convention) | `fn helper` (private unless marked `pub`) |
+| `print(x, file=sys.stderr)` | `eprint(x)` |
+| `sys.exit(3)` | `exit(3)` |
+| `sys.argv[1:]` | `env.args()` (after `use env`) |
+| `os.environ.get("K")` | `env.get("K")` (a `Str?`) |
+| `Path.home()` | `env.home()` |
+| `except FileNotFoundError:` | `err(e) => if e.kind == ErrorKind.not_found { ... }` |
 
 ## A small program in both
 
@@ -87,6 +93,68 @@ fn main() {
     applog.info(util.slug("Hello World"))
 }
 ```
+
+## Files, arguments, hashes
+
+`use fs`, `use env` and `use hash` bring in the built-in modules. Every call that can fail gives a
+`T!`, so it is handled like any other error; `e.kind` says what went wrong, so there is no
+exception class to remember.
+
+| Python | rite |
+| --- | --- |
+| `open(p).read()`, `Path(p).read_text()` | `fs.read(p)?` |
+| `open(p).read().splitlines()` | `fs.lines(p)?` |
+| `open(p, "w").write(s)` | `fs.write(p, s)?` |
+| `open(p, "a").write(s)` | `fs.append(p, s)?` |
+| `os.path.exists(p)` | `fs.exists(p)` |
+| `os.stat(p)` | `fs.info(p)?` (`size`, `mtime`, `mode`, `kind`) |
+| `os.listdir(d)`, `Path(d).iterdir()` | `fs.list(d)?` |
+| `os.walk(d)`, `Path(d).rglob("*")` | `fs.walk(d)?` |
+| `os.makedirs(p, exist_ok=True)` | `fs.mkdir(p)?` |
+| `os.remove(p)`, `os.rmdir(p)` | `fs.remove(p)?` |
+| `os.replace(a, b)` | `fs.rename(a, b)?` |
+| `shutil.copy(a, b)` | `fs.copy(a, b)?` |
+| `os.path.join(a, b)` | `fs.join(a, b)` |
+| `Path(p).name`, `Path(p).parent`, `Path(p).suffix` | `fs.base(p)`, `fs.dir(p)`, `fs.ext(p)` |
+| `os.getcwd()` | `fs.cwd()` |
+| `hashlib.sha256(s.encode()).hexdigest()` | `hash.sha256(s)` |
+
+```rite
+use fs
+
+fn main()! {
+    fs.mkdir("rite-demo")?
+    fs.write("rite-demo/list.txt", "milk\neggs\n")?
+    for line in fs.lines("rite-demo/list.txt")? {
+        print("- {line}")
+    }
+    match fs.read("rite-demo/missing.txt") {
+        ok(text) => print(text)
+        err(e) => match e.kind {
+            not_found => print("no such file, as expected")
+            _ => print("can't read it: {e.message}")
+        }
+    }
+    fs.remove("rite-demo/list.txt")?
+    fs.remove("rite-demo")?
+}
+```
+
+Where Python surprises, rite doesn't:
+
+- **Half-written files.** `open(p, "w")` empties the file first, so a crash or a full disk leaves it
+  cut short. `fs.write` writes a new file next to it and renames it over the old one: a reader sees
+  the old file or the new one. It also keeps the old file's permissions.
+- **Random order.** `os.listdir` and `os.walk` give entries in whatever order the disk has.
+  `fs.list` and `fs.walk` sort by name, so the same folder always gives the same output.
+- **Swallowed errors.** `os.walk` skips folders it can't read unless you pass `onerror`. `fs.walk`
+  fails and names the folder.
+- **Symlink loops.** `os.walk(d, followlinks=True)` can go round a loop. `fs.walk` never enters a
+  symlink; it lists it as kind `link`.
+- **Edge cases of paths.** `os.path.basename("a/b/")` is `""` and `os.path.dirname("x")` is `""`.
+  In rite `fs.base("a/b/")` is `"b"` and `fs.dir("x")` is `"."`.
+- **Text that isn't text.** `open(p).read()` decodes with the locale's encoding. `fs.read` reads
+  UTF-8 and fails with kind `invalid` (and the byte offset) when the file isn't.
 
 ## Python bugs rite refuses
 
