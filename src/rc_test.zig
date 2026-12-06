@@ -80,3 +80,22 @@ test "rc: no leak when an allocation fails" {
     try std.testing.checkAllAllocationFailures(gpa, noLiveBoxes(errVal), .{});
     try std.testing.checkAllAllocationFailures(gpa, noLiveBoxes(uniques), .{});
 }
+
+test "a struct's fields share its box's block only when that takes no more room" {
+    const t = std.testing;
+    // (box 32 bytes, a field 24; slots are powers of two)
+    for ([_]usize{ 0, 1, 3, 4, 6, 7, 8, 9, 11, 20 }) |n| try t.expect(rc.fieldsInBox(n));
+    for ([_]usize{ 2, 5, 10, 21 }) |n| try t.expect(!rc.fieldsInBox(n));
+    // either way a struct is made, changed, shared and freed without a leak
+    for (0..24) |n| {
+        const o = try rc.newObj(t.allocator, 0, n);
+        var v: V.Value = .{ .struct_ = o };
+        for (o.fields, 0..) |*f, i| f.* = .{ .int = @intCast(i) };
+        const copy = rc.retain(v);
+        const u = try rc.uniqueObj(t.allocator, &v);
+        if (n > 0) u.fields[0] = .{ .int = -1 };
+        try t.expectEqual(n, copy.struct_.fields.len);
+        rc.release(t.allocator, copy);
+        rc.release(t.allocator, v);
+    }
+}

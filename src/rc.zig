@@ -18,6 +18,7 @@
 
 const std = @import("std");
 const V = @import("value.zig");
+const cow = @import("rc_cow.zig");
 const Allocator = std.mem.Allocator;
 const Value = V.Value;
 
@@ -80,13 +81,19 @@ pub fn allocStr(heap: Allocator, len: usize, cap: usize) Allocator.Error![]u8 {
 /// text follows. The Str takes `buf` over.
 pub fn adoptStr(heap: Allocator, buf: []align(@alignOf(StrHdr)) u8) []const u8 {
     std.debug.assert(buf.len >= @sizeOf(StrHdr));
-    const len = buf.len - @sizeOf(StrHdr);
+    return adoptStrLen(heap, buf, buf.len - @sizeOf(StrHdr));
+}
+
+/// `adoptStr` for a buffer whose text is shorter than its room: the text is the first `len`
+/// bytes after the header, the rest is the Str's spare room (`concat` may use it).
+pub fn adoptStrLen(heap: Allocator, buf: []align(@alignOf(StrHdr)) u8, len: usize) []const u8 {
+    std.debug.assert(buf.len >= @sizeOf(StrHdr) + len);
     if (len == 0) {
         heap.free(buf);
         return emptyStr();
     }
     const h: *StrHdr = @ptrCast(buf.ptr);
-    h.* = .{ .rc = 1, .tag = .str, .cap = len };
+    h.* = .{ .rc = 1, .tag = .str, .cap = buf.len - @sizeOf(StrHdr) };
     live += 1;
     return (buf.ptr + @sizeOf(StrHdr))[0..len];
 }
@@ -170,12 +177,44 @@ pub fn newMap(heap: Allocator) Allocator.Error!Value {
     return .{ .map = try newBox(V.MapData, heap, .map, .empty) };
 }
 
-/// A struct value of type `ty` with `n` fields, all `.unit` until the caller sets them.
+/// A struct value of type `ty` with `n` fields, all `.unit` until the caller sets them. The
+/// fields live right after the box, in one allocation, when that takes no more room
+/// (`fieldsInBox`): a 4-field struct takes 128 bytes, where a box and a separate field array
+/// took 32 + 128.
 pub fn newObj(heap: Allocator, ty: u32, n: usize) Allocator.Error!*V.Obj {
-    const fields = try heap.alloc(Value, n);
-    errdefer heap.free(fields);
-    @memset(fields, .unit);
-    return newBox(V.Obj, heap, .obj, .{ .ty = ty, .visible = @intCast(n), .fields = fields });
+    if (!fieldsInBox(n)) {
+        const fields = try heap.alloc(Value, n);
+        errdefer heap.free(fields);
+        @memset(fields, .unit);
+        return newBox(V.Obj, heap, .obj, .{ .ty = ty, .visible = @intCast(n), .fields = fields });
+    }
+    const B = Box(V.Obj);
+    const mem = try heap.alignedAlloc(u8, .of(B), objBytes(n));
+    const b: *B = @ptrCast(mem.ptr);
+    const fields: [*]Value = @ptrCast(@alignCast(mem.ptr + @sizeOf(B)));
+    @memset(fields[0..n], .unit);
+    b.* = .{ .rc = 1, .tag = .obj, .val = .{ .ty = ty, .visible = @intCast(n), .fields = fields[0..n] } };
+    live += 1;
+    return &b.val;
+}
+
+fn objBytes(n: usize) usize {
+    comptime std.debug.assert(@sizeOf(Box(V.Obj)) % @alignOf(Value) == 0);
+    return @sizeOf(Box(V.Obj)) + n * @sizeOf(Value);
+}
+
+/// Whether a struct of `n` fields keeps them in its box's block: when that block's slot is no
+/// bigger than the box's and the fields' apart. The heap (std's SmpAllocator) rounds a block up
+/// to a power of two up to 64 KiB and maps bigger ones by the page, so it depends on `n`: 4
+/// fields fit in 128 bytes together (32 + 128 apart), 5 fit better apart (32 + 128, not 256).
+pub fn fieldsInBox(n: usize) bool {
+    return slotSize(objBytes(n)) <= slotSize(@sizeOf(Box(V.Obj))) + slotSize(n * @sizeOf(Value));
+}
+
+fn slotSize(len: usize) usize {
+    if (len == 0) return 0;
+    if (len > 64 * 1024) return std.mem.alignForward(usize, len, 4096);
+    return @max(8, std.math.ceilPowerOfTwoAssert(usize, len));
 }
 
 /// An enum value; it takes over `fields` (allocated from `heap`, or empty), also when it fails.
@@ -300,8 +339,15 @@ fn freeOne(heap: Allocator, v: Value, todo: *std.ArrayList(Value)) void {
         },
         .struct_ => |o| {
             for (o.fields) |c| dropChild(heap, c, todo);
-            heap.free(o.fields);
-            destroy(V.Obj, heap, o);
+            if (!fieldsInBox(o.fields.len)) {
+                heap.free(o.fields);
+                return destroy(V.Obj, heap, o);
+            }
+            const b = boxOf(V.Obj, o);
+            b.tag = .dead;
+            const mem: [*]align(@alignOf(Box(V.Obj))) u8 = @ptrCast(b);
+            heap.free(mem[0..objBytes(o.fields.len)]);
+            live -= 1;
         },
         .enum_ => |e| {
             for (e.fields) |c| dropChild(heap, c, todo);
@@ -356,54 +402,7 @@ pub fn unwatch(heap: Allocator, base: usize) bool {
     return hit;
 }
 
-fn noteChange(box: *const anyopaque) void {
-    for (watched[0..watched_len], watched_hit[0..watched_len]) |w, *hit| {
-        const b: ?*const anyopaque = switch (w) {
-            .list => |x| x,
-            .map => |x| x,
-            .struct_ => |x| x,
-            else => null,
-        };
-        if (b == box) hit.* = true;
-    }
-}
-
-/// The list in place `p`, made its own first (copied if anything else holds it).
-pub fn uniqueList(heap: Allocator, p: *Value) Allocator.Error!*V.ListData {
-    if (watched_len > 0) noteChange(p.list);
-    if (unique(p.*)) return p.list;
-    const old = p.list;
-    const n = try newListCap(heap, old.items.len);
-    for (old.items) |x| n.list.appendAssumeCapacity(retain(x));
-    release(heap, p.*);
-    p.* = n;
-    return n.list;
-}
-
-pub fn uniqueMap(heap: Allocator, p: *Value) Allocator.Error!*V.MapData {
-    if (watched_len > 0) noteChange(p.map);
-    if (unique(p.*)) return p.map;
-    const old = p.map;
-    const n = try newMap(heap);
-    errdefer release(heap, n);
-    try n.map.ensureTotalCapacity(heap, old.count());
-    for (old.keys(), old.values()) |k, x| {
-        if (k == .str) _ = retain(.{ .str = k.str });
-        n.map.putAssumeCapacity(k, retain(x));
-    }
-    release(heap, p.*);
-    p.* = n;
-    return n.map;
-}
-
-pub fn uniqueObj(heap: Allocator, p: *Value) Allocator.Error!*V.Obj {
-    if (watched_len > 0) noteChange(p.struct_);
-    if (unique(p.*)) return p.struct_;
-    const old = p.struct_;
-    const o = try newObj(heap, old.ty, old.fields.len);
-    o.visible = old.visible;
-    for (old.fields, o.fields) |x, *d| d.* = retain(x);
-    release(heap, p.*);
-    p.* = .{ .struct_ = o };
-    return o;
-}
+// making a place's box its own before a change: rc_cow.zig
+pub const uniqueList = cow.uniqueList;
+pub const uniqueMap = cow.uniqueMap;
+pub const uniqueObj = cow.uniqueObj;

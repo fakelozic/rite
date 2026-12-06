@@ -1,0 +1,11 @@
+[Item { tags: ["new"], kids: [1], m: {"x": [2], "y": []}, s: "ok" }, Item { tags: ["ok?", "ok"], kids: [], m: {"x": []}, s: "ok!" }]
+[Item { tags: [], kids: [], m: {"x": [], "y": []}, s: "ok" }, Item { tags: ["ok", "ok"], kids: [], m: {"x": []}, s: "ok" }]
+json: duplicate key "a" (line 1, column 18)
+json: duplicate key "z" (line 1, column 26)
+json: .z.w: duplicate key "q" (line 1, column 51)
+json: duplicate key "kéy" (line 1, column 31)
+json: duplicate key "2" (line 1, column 26)
+json: ["é"]["a\"b"][2]: expected Int, got an object (line 1, column 28)
+json: [3][9]: expected Int, got string "x" (line 1, column 89); declare it Str and convert it with `to_int()`
+[[], [1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 8, 9]] [[0], [1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]
+[[],[1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8,9]] more | [[],[1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8,9]]

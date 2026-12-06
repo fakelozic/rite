@@ -1,0 +1,93 @@
+# What json.decode shares to save memory never shows (src/lib/json.zig): every `[]` of a call is
+# one list, short strings that repeat are one Str, and changing any of them changes only that
+# place. Repeated keys are refused in a struct (read or not), a map and a skipped object; escaped
+# keys keep their text at every depth (in messages too). json.encode's result grows like any Str.
+# setup: mkdir -p .zig-cache/rite-test/lib_json_memory
+# setup: printf '[{"tags": [], "kids": [], "m": {"x": [], "y": []}, "s": "ok"}, {"tags": ["ok", "ok"], "kids": [], "m": {"x": []}, "s": "ok"}]' > .zig-cache/rite-test/lib_json_memory/shared.json
+# setup: printf '{"a": 1, "b": 2, "a": 3}' > .zig-cache/rite-test/lib_json_memory/dup_field.json
+# setup: printf '{"a": 1, "b": 2, "z": 1, "\\u007a": 2}' > .zig-cache/rite-test/lib_json_memory/dup_unread.json
+# setup: printf '{"a": 1, "b": 2, "z": {"q": 1, "w": {"\\u0071": 2, "q": 3}}}' > .zig-cache/rite-test/lib_json_memory/dup_skipped.json
+# setup: printf '{"k\\u00e9y": [1, 2], "x": [], "k\\u00e9y": []}' > .zig-cache/rite-test/lib_json_memory/dup_map.json
+# setup: printf '{"1": [], "\\u0032": [1], "2": []}' > .zig-cache/rite-test/lib_json_memory/dup_int.json
+# setup: printf '{"\\u00e9": {"a\\"b": [1, 2, {"c\\u00e9": "x"}]}}' > .zig-cache/rite-test/lib_json_memory/deep_escape.json
+# setup: printf '[[], [1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 8, 9], [1, 2, 3, 4, 5, 6, 7, 8, 9, "x"]]' > .zig-cache/rite-test/lib_json_memory/lists.json
+use fs, json
+
+struct Item {
+    tags: List[Str]
+    kids: List[Int]
+    m: Map[Str, List[Int]]
+    s: Str
+}
+
+struct Ab {
+    a: Int
+    b: Int
+}
+
+fn path(name: Str) -> Str {
+    return ".zig-cache/rite-test/lib_json_memory/{name}.json"
+}
+
+fn ab(name: Str) -> Ab! {
+    return json.decode(fs.read(path(name))?)?
+}
+
+fn ints(name: Str) -> Map[Str, List[Int]]! {
+    return json.decode(fs.read(path(name))?)?
+}
+
+fn by_int(name: Str) -> Map[Int, List[Int]]! {
+    return json.decode(fs.read(path(name))?)?
+}
+
+fn deep(name: Str) -> Map[Str, Map[Str, List[Int]]]! {
+    return json.decode(fs.read(path(name))?)?
+}
+
+fn lists(name: Str) -> List[List[Int]]! {
+    return json.decode(fs.read(path(name))?)?
+}
+
+fn main()! {
+    var items: List[Item] = json.decode(fs.read(path("shared"))?)?
+    let before = items
+    items[0].tags.push("new")
+    items[0].kids.push(1)
+    items[0].m["x"].push(2)
+    items[1].s += "!"
+    items[1].tags[0] += "?"
+    print(items)
+    print(before)
+    for name in ["dup_field", "dup_unread", "dup_skipped"] {
+        match ab(name) {
+            ok(v) => print("accepted {name}: {v}")
+            err(e) => print(e.message)
+        }
+    }
+    match ints("dup_map") {
+        ok(v) => print("accepted dup_map: {v}")
+        err(e) => print(e.message)
+    }
+    match by_int("dup_int") {
+        ok(v) => print("accepted dup_int: {v}")
+        err(e) => print(e.message)
+    }
+    match deep("deep_escape") {
+        ok(v) => print("accepted deep_escape: {v}")
+        err(e) => print(e.message)
+    }
+    match lists("lists") {
+        ok(v) => print("accepted lists: {v}")
+        err(e) => print(e.message)
+    }
+    let three: List[List[Int]] = json.decode("[[], [1, 2, 3, 4, 5, 6, 7, 8], [1, 2, 3, 4, 5, 6, 7, 8, 9]]")?
+    var grown = three
+    grown[0].push(0)
+    grown[2].push(10)
+    print("{three} {grown}")
+    var out = json.encode(three)?
+    let copy = out
+    out += " more"
+    print("{out} | {copy}")
+}

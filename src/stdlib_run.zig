@@ -54,4 +54,7 @@ test {
     _ = @import("lib/zone.zig");
     _ = @import("lib/json.zig");
     _ = @import("lib/regex_cache.zig");
+    _ = @import("lib/readall.zig");
+    _ = @import("lib/json_scan.zig");
+    _ = @import("lib/json_msg.zig");
 }

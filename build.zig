@@ -26,8 +26,15 @@ pub fn build(b: *std.Build) void {
     // the build system doesn't see changes inside a directory argument, so always rerun docgen;
     // an unchanged bundle has the same content, so `rite` isn't rebuilt
     gen.has_side_effects = true;
-    mod.addAnonymousImport("docs_bundle", .{ .root_source_file = bundle });
     b.step("docs", "Build the docs bundle").dependOn(&b.addInstallFile(bundle, "docs.bundle").step);
+    // built in compressed (tools/deflate.zig: 592 KB -> ~50 KB); inflated only by `rite --docs`
+    const deflate_tool = b.addExecutable(.{ .name = "deflate", .root_module = b.createModule(.{
+        .root_source_file = b.path("tools/deflate.zig"),
+        .target = b.graph.host,
+    }) });
+    const pack = b.addRunArtifact(deflate_tool);
+    pack.addFileArg(bundle);
+    mod.addAnonymousImport("docs_bundle", .{ .root_source_file = pack.addOutputFileArg("docs.bundle.deflate") });
 
     const exe = b.addExecutable(.{ .name = "rite", .root_module = mod });
     b.installArtifact(exe);
@@ -39,6 +46,8 @@ pub fn build(b: *std.Build) void {
     const tests = b.addTest(.{ .root_module = mod });
     const test_step = b.step("test", "Run unit tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    const deflate_tests = b.addTest(.{ .root_module = deflate_tool.root_module });
+    test_step.dependOn(&b.addRunArtifact(deflate_tests).step);
     const docgen_tests = b.addTest(.{ .root_module = b.createModule(.{ .root_source_file = b.path("tools/docgen/md_test.zig"), .target = b.graph.host }) });
     test_step.dependOn(&b.addRunArtifact(docgen_tests).step);
     // the editor's crash guard: parse + analyze every prefix of every example (tools/prefix_test.zig)

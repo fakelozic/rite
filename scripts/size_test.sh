@@ -7,7 +7,7 @@
 # say why in the commit message.
 set -u
 cd "$(dirname "$0")/.."
-bin_budget=3000000   # 2026-12-06: 2,681,448 bytes with the regex module
+bin_budget=2080000   # 2026-12-06: 1,889,256 bytes (+10%) with the docs built in compressed; was 2,682,600
 spec_budget=32000    # 2026-12-06: 28,997 bytes (~7,250 tokens); PLAN §2 aims for ~3,000 tokens
 rite=${RITE_BIN:-./zig-out/bin/rite}
 fail=0

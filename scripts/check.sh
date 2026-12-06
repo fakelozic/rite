@@ -2,7 +2,8 @@
 # Run everything: unit tests, every tests/cases/*.rite, every program of several files
 # (tests/modules/NAME/main.rite, with the files it uses next to it), every example in docs/
 # (doc_examples.sh), what `proc` programs can't check themselves (proc_test.sh), time and memory
-# budgets that catch quadratic copying or leaks (stress_test.sh), the language server over pipes
+# budgets that catch quadratic copying or leaks (stress_test.sh), peak memory of big library calls
+# (memory_test.sh), the language server over pipes
 # (lsp_test.sh), half-typed regex patterns through check, run and the language server
 # (regex_editor_test.sh), the docs server (serve_test.sh) and the docs UI in a headless browser (ui_test.sh).
 #   - stdout must equal NAME.out (main.out for a module test) when it exists
@@ -74,6 +75,7 @@ echo "cases: $pass passed, $fail failed"
 ./scripts/doc_examples.sh || exit 1
 ./scripts/proc_test.sh || exit 1
 ./scripts/stress_test.sh || exit 1
+./scripts/memory_test.sh || exit 1
 ./scripts/lsp_test.sh || exit 1
 ./scripts/regex_editor_test.sh || exit 1
 ./scripts/serve_test.sh || exit 1

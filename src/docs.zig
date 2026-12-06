@@ -8,7 +8,8 @@
 
 const std = @import("std");
 
-const bundle = @embedFile("docs_bundle");
+/// The docs: their length (4 bytes, little-endian), then raw deflate (tools/deflate.zig).
+const packed_bundle = @embedFile("docs_bundle");
 
 pub const usage =
     \\usage: rite --docs [PAGE] [--no-open] [--exit-on-stdin-close] | rite --docs [PAGE] --print-path
@@ -26,8 +27,21 @@ const preferred_port = 7483;
 
 const File = struct { path: []const u8, data: []const u8 };
 
+/// The bundle, inflated into one buffer from `a`.
+fn inflate(a: std.mem.Allocator) ![]const u8 {
+    if (packed_bundle.len < 4) return error.BadBundle;
+    const out = try a.alloc(u8, std.mem.readInt(u32, packed_bundle[0..4], .little));
+    var in: std.Io.Reader = .fixed(packed_bundle[4..]);
+    var w: std.Io.Writer = .fixed(out);
+    var d: std.compress.flate.Decompress = .init(&in, .raw, &.{});
+    const n = d.reader.streamRemaining(&w) catch return error.BadBundle;
+    if (n != out.len) return error.BadBundle;
+    return out;
+}
+
 /// The bundle's id (a hash of its content) and its files.
 fn parse(a: std.mem.Allocator) !struct { id: []const u8, files: []File } {
+    const bundle = try inflate(a);
     const head = "RITEDOCS 1\nid ";
     if (!std.mem.startsWith(u8, bundle, head)) return error.BadBundle;
     var i = head.len;

@@ -1,0 +1,7 @@
+true
+true
+0 0
+513 511 true true
+ok�!
+["ok�!"]
+fs.read(".zig-cache/rite-test/read_sizes_bad"): the file isn't valid UTF-8 text (bad byte at offset 2); `fs.read_lossy` reads it anyway

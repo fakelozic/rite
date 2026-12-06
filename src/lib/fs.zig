@@ -26,7 +26,6 @@ const RunError = cx.RunError;
 const AT_FDCWD = cx.AT_FDCWD;
 const retryOpen = cx.retryOpen;
 const openRead = cx.openRead;
-const readFd = cx.readFd;
 const writeAll = cx.writeAll;
 const reason = cx.reason;
 const quoted = cx.quoted;
@@ -49,16 +48,19 @@ fn fsync(fd: linux.fd_t) linux.E {
     }
 }
 
-/// The file's text. `lossy`: bytes that aren't UTF-8 become U+FFFD instead of failing.
-fn readText(c: *Ctx, path: []const u8, lossy: bool) RunError![]const u8 {
+/// The file's text as a Str (no copy: the buffer it is read into becomes the Str). `lossy`:
+/// bytes that aren't UTF-8 become U+FFFD instead of failing.
+fn readText(c: *Ctx, path: []const u8, lossy: bool) RunError!Value {
     const fd = try openRead(c, path);
     defer _ = linux.close(fd);
-    const data = try readFd(c, fd);
-    if (lossy) return toValidUtf8(c.it.tmp, data);
-    if (firstBadUtf8(data)) |at| {
-        return c.fail(.invalid, "the file isn't valid UTF-8 text (bad byte at offset {d}); `fs.read_lossy` reads it anyway", .{at});
-    }
-    return data;
+    return cx.readStr(c, fd, lossy);
+}
+
+/// `fs.lines`: the file's text split into lines, each its own Str.
+fn readLines(c: *Ctx, path: []const u8, lossy: bool) RunError!Value {
+    const text = try readText(c, path, lossy);
+    defer c.it.release(text);
+    return builtins.splitLines(c.it.heap, text.str);
 }
 
 fn isDirMode(mode: u16) bool {
@@ -513,10 +515,10 @@ pub fn run(c: *Ctx) RunError!Value {
     const it = c.it;
     const a = it.tmp;
     switch (c.id) {
-        .fs_read => return c.text(try readText(c, c.str(0), false)),
-        .fs_lines => return builtins.splitLines(it.heap, try readText(c, c.str(0), false)),
-        .fs_read_lossy => return c.text(try readText(c, c.str(0), true)),
-        .fs_lines_lossy => return builtins.splitLines(it.heap, try readText(c, c.str(0), true)),
+        .fs_read => return readText(c, c.str(0), false),
+        .fs_lines => return readLines(c, c.str(0), false),
+        .fs_read_lossy => return readText(c, c.str(0), true),
+        .fs_lines_lossy => return readLines(c, c.str(0), true),
         .fs_write => {
             const at = try atomicBegin(c, c.str(0), null);
             writeAll(c, at.fd, c.str(1)) catch |err| {

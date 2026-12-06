@@ -14,14 +14,26 @@ const Value = V.Value;
 const Ctx = lib.Ctx;
 const Writer = std.Io.Writer;
 
+/// The text is written on the heap after room for a Str header, and that buffer becomes the
+/// result: no copy, and growing it never leaves old copies behind (as growing in the call's
+/// scratch arena did: 2-2.5x the output).
 pub fn encode(c: *Ctx, pretty: bool) lib.RunError!Value {
-    var aw: Writer.Allocating = .init(c.it.tmp);
+    const heap = c.it.heap;
+    const hdr = @sizeOf(box.StrHdr);
+    var aw: Writer.Allocating = .initAligned(heap, .of(box.StrHdr));
+    defer aw.deinit();
+    try aw.ensureTotalCapacityPrecise(hdr + 48);
+    aw.writer.end = hdr;
     var e: Enc = .{ .c = c, .w = &aw.writer, .pretty = pretty };
     e.value(c.args[0], 0) catch |err| return switch (err) {
         error.WriteFailed => error.OutOfMemory,
         else => |x| x,
     };
-    return c.text(aw.written());
+    var out = aw.toArrayListAligned(.of(box.StrHdr));
+    // spare room goes back when the allocator can shorten the block in place (a big one: the
+    // same pages, unmapped at the end); else the Str keeps it as room to grow
+    if (heap.remap(out.allocatedSlice(), out.items.len)) |m| out = .{ .items = m, .capacity = m.len, .pointer_stability = .{} };
+    return .{ .str = box.adoptStrLen(heap, out.allocatedSlice(), out.items.len - hdr) };
 }
 
 const Enc = struct {
@@ -67,7 +79,8 @@ const Enc = struct {
                         .bool_ => |b| if (b) "true" else "false",
                     };
                     try e.key(name);
-                    try e.path.append(e.c.it.tmp, .{ .key = try e.c.it.tmp.dupe(u8, name) });
+                    // `name` (a key of the map, or `buf`) lives until the item is written
+                    try e.path.append(e.c.it.tmp, .{ .key = name });
                     try e.value(item, indent + 1);
                     _ = e.path.pop();
                 }

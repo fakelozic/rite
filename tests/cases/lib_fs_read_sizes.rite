@@ -1,0 +1,47 @@
+# fs.read reads into one buffer sized from the file (src/lib/readall.zig) that becomes the Str:
+# files whose size the system doesn't report (/proc, size 0), empty files, sizes around the
+# first read, invalid UTF-8, and a Str made from that buffer growing afterwards.
+# setup: mkdir -p .zig-cache/rite-test && printf 'ok\xff!' > .zig-cache/rite-test/read_sizes_bad
+use fs
+
+fn main()! {
+    let d = ".zig-cache/rite-test/lib_fs_read_sizes"
+    if fs.exists(d)? {
+        fs.remove_tree(d)?
+    }
+    fs.mkdir(d)?
+    # /proc reports size 0; the text is still all there
+    let st = fs.read("/proc/self/status")?
+    print(st.starts_with("Name:") and st.contains("\nPid:") and st.ends_with("\n"))
+    print(fs.lines("/proc/self/status")?.len() > 5)
+    let empty = fs.join(d, "empty")
+    fs.write(empty, "")?
+    print("{fs.read(empty)?.len()} {fs.lines(empty)?.len()}")
+    # sizes around the 512-byte probe and the 4 KiB start of an unknown size
+    for n in [1, 511, 512, 513, 4095, 4096, 4097, 100000] {
+        var s = ""
+        for i in 0..n {
+            s += "x"
+        }
+        let p = fs.join(d, "f{n}")
+        fs.write(p, s)?
+        let got = fs.read(p)?
+        if got != s {
+            print("differs at {n}")
+        }
+    }
+    # a read Str grows like any other, and its copy never changes
+    var t = fs.read(fs.join(d, "f511"))?
+    let u = t
+    t += "yz"
+    print("{t.len()} {u.len()} {t.ends_with("xyz")} {u.ends_with("xx")}")
+    let bad = ".zig-cache/rite-test/read_sizes_bad"
+    print(fs.read_lossy(bad)?)
+    print(fs.lines_lossy(bad)?)
+    match fs.read(bad) {
+        ok(s) => print("read invalid UTF-8: {s}")
+        err(e) => print(e.message)
+    }
+    fs.remove(bad)?
+    fs.remove_tree(d)?
+}

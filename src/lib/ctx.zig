@@ -8,6 +8,7 @@ const V = @import("../value.zig");
 const box = @import("../rc.zig");
 const I = @import("../interp.zig");
 const stdlib = @import("../stdlib.zig");
+const readall = @import("readall.zig");
 
 const ast = @import("../ast.zig");
 const Interp = I.Interp;
@@ -23,6 +24,11 @@ pub const RunError = SysError || I.EvalError;
 
 /// The most `fs.read` and its kin read: a bigger file fails (kind `io`) instead of filling memory.
 pub const max_read: u64 = 1 << 30;
+
+comptime {
+    // readall's buffers become Strs
+    std.debug.assert(readall.alignment.toByteUnits() == @alignOf(box.StrHdr));
+}
 
 /// One call of a library function.
 pub const Ctx = struct {
@@ -266,28 +272,33 @@ pub fn tooBig(c: *Ctx) I.EvalError {
     return c.fail(.io, "the file is bigger than 1 GiB, the most `fs.{s}` reads at once", .{stdlib.fns[@backingInt(c.id)].name});
 }
 
-/// The whole file, from its start; more than `max_read` bytes fail.
-/// The rest of `fd`, in the call's scratch memory (`it.tmp`).
+/// The rest of `fd`, in the call's scratch memory (`it.tmp`); more than `max_read` bytes fail.
 pub fn readFd(c: *Ctx, fd: linux.fd_t) RunError![]u8 {
-    const heap = c.it.tmp;
-    var list: std.ArrayList(u8) = .empty;
-    var st: linux.Statx = undefined;
-    if (linux.errno(linux.statx(fd, "", linux.AT.EMPTY_PATH, .{ .SIZE = true }, &st)) == .SUCCESS) {
-        if (st.size > max_read) return tooBig(c);
-        try list.ensureTotalCapacity(heap, @intCast(st.size + 1));
+    return (try readBuf(c, c.it.tmp, fd, 0)).data(0);
+}
+
+/// The rest of `fd` in one buffer from `a`, sized from `statx` (readall.zig), with `prefix`
+/// bytes free in front; more than `max_read` bytes fail.
+pub fn readBuf(c: *Ctx, a: Allocator, fd: linux.fd_t, prefix: usize) RunError!readall.Buf {
+    return readall.readAll(a, fd, prefix, readall.sizeHint(fd), max_read, &c.errno) catch |err| switch (err) {
+        error.TooBig => tooBig(c),
+        error.Sys, error.OutOfMemory => |x| x,
+    };
+}
+
+/// The rest of `fd` as a new Str (owned): the buffer it is read into becomes the Str, no copy.
+/// Text that isn't UTF-8 fails (kind `invalid`), or with `lossy` has its bad bytes replaced.
+pub fn readStr(c: *Ctx, fd: linux.fd_t, lossy: bool) RunError!Value {
+    const heap = c.it.heap;
+    const hdr = @sizeOf(box.StrHdr);
+    const b = try readBuf(c, heap, fd, hdr);
+    const data = b.data(hdr);
+    if (firstBadUtf8(data)) |at| {
+        defer heap.free(b.mem);
+        if (lossy) return c.text(try toValidUtf8(c.it.tmp, data));
+        return c.fail(.invalid, "the file isn't valid UTF-8 text (bad byte at offset {d}); `fs.read_lossy` reads it anyway", .{at});
     }
-    while (true) {
-        try list.ensureUnusedCapacity(heap, 16 * 1024);
-        const dest = list.unusedCapacitySlice();
-        const rc = linux.read(fd, dest.ptr, dest.len);
-        if (linux.errno(rc) == .INTR) continue;
-        const n = try c.sys(rc);
-        if (n == 0) break;
-        list.items.len += n;
-        // a file that grows, or one whose size the system doesn't know (`/proc`, a pipe)
-        if (list.items.len > max_read) return tooBig(c);
-    }
-    return list.items;
+    return .{ .str = box.adoptStrLen(heap, b.mem, b.len) };
 }
 
 pub fn writeAll(c: *Ctx, fd: linux.fd_t, data: []const u8) SysError!void {
