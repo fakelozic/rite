@@ -1,0 +1,17 @@
+Verified. Benchmark configuration and source fingerprints.
+Kernel 7.3.7-300.fc45.x86_64
+Architecture:                            x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+Socket(s):                               1
+MemTotal:       16185508 kB
+Filesystem btrfs
+CPU 2, siblings 2-3, governor powersave
+Zig 0.17.1
+GCC 16.2.1
+Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+LuaJIT 2.1.1767980792 -- Copyright (C) 2005-2026 Mike Pall. https://luajit.org/
+Base ref 64517a0c5006b1ff2c46ba2bebcad56abadf3c2f
+Copied src digest bd78b4a864d42cce8ab334027774ba01926c94ccd9784eaff3a9f97975ebb926
+Copied tests/cases digest 39bc650ead9065fa3dcec739f222ac4feaf38396c0d8b44133f44552e229746a

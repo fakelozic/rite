@@ -1,0 +1,307 @@
+const std = @import("std");
+const old_rc = @import("source/src/rc.zig");
+const old = @import("source/src/value.zig");
+const Allocator = std.mem.Allocator;
+const heap = std.heap.smp_allocator;
+
+const Header = extern struct { rc: u32, len: u32, cap: u32, hash: u32 };
+
+pub const Small = extern struct {
+    word: u64,
+    pub const empty: Small = .{ .word = 1 };
+
+    fn isInline(s: Small) bool {
+        return s.word & 1 != 0;
+    }
+
+    fn header(s: Small) *Header {
+        return @ptrFromInt(s.word);
+    }
+
+    fn payload(h: *Header, n: usize) []u8 {
+        const start: [*]u8 = @ptrCast(h);
+        return (start + @sizeOf(Header))[0..n];
+    }
+
+    fn view(s: *const Small) []const u8 {
+        return if (s.isInline()) std.mem.asBytes(&s.word)[1..][0..s.len()]
+            else payload(s.header(), s.len());
+    }
+
+    pub fn first(s: Small) u8 {
+        return if (s.isInline()) @truncate(s.word >> 8) else payload(s.header(), 1)[0];
+    }
+
+    pub fn len(s: Small) usize {
+        return if (s.isInline()) @as(u3, @truncate(s.word >> 1)) else s.header().len;
+    }
+
+    fn allocate(a: Allocator, n: usize, cap: usize) !*Header {
+        const mem = try a.alignedAlloc(u8, .@"8", @sizeOf(Header) + cap);
+        const obj: *Header = @ptrCast(mem.ptr);
+        obj.* = .{ .rc = 1, .len = @intCast(n), .cap = @intCast(cap), .hash = 0 };
+        return obj;
+    }
+
+    fn make(a: Allocator, bytes: []const u8) !Small {
+        if (bytes.len <= 7) {
+            var s = Small{ .word = (bytes.len << 1) | 1 };
+            @memcpy(std.mem.asBytes(&s.word)[1..][0..bytes.len], bytes);
+            return s;
+        }
+        const obj = try allocate(a, bytes.len, bytes.len);
+        @memcpy(payload(obj, bytes.len), bytes);
+        return .{ .word = @intFromPtr(obj) };
+    }
+
+    pub fn drop(s: Small, a: Allocator) void {
+        if (s.isInline()) return;
+        const obj = s.header();
+        if (obj.rc == std.math.maxInt(u32)) return;
+        obj.rc -= 1;
+        if (obj.rc != 0) return;
+        const mem: [*]align(8) u8 = @ptrCast(@alignCast(obj));
+        a.free(mem[0 .. @sizeOf(Header) + obj.cap]);
+    }
+
+    pub fn append(s: Small, a: Allocator, tail: []const u8) !Small {
+        const prior = s.len();
+        const n = prior + tail.len;
+        if (n <= 7) {
+            var tiny = Small{ .word = (n << 1) | 1 };
+            const buf = std.mem.asBytes(&tiny.word)[1..][0..n];
+            @memcpy(buf[0..prior], s.view());
+            @memcpy(buf[prior..], tail);
+            s.drop(a);
+            return tiny;
+        }
+        if (!s.isInline() and s.header().rc == 1 and s.header().cap >= n) {
+            const h = s.header();
+            @memcpy(payload(h, n)[prior..], tail);
+            h.len = @intCast(n);
+            h.hash = 0;
+            return s;
+        }
+        const h = try allocate(a, n, @max(32, n * 2));
+        const buf = payload(h, n);
+        @memcpy(buf[0..prior], s.view());
+        @memcpy(buf[prior..], tail);
+        s.drop(a);
+        return .{ .word = @intFromPtr(h) };
+    }
+};
+
+const Today = struct {
+    value: old.Value,
+    const Key = old.Key;
+
+    fn empty() Today {
+        return .{ .value = .{ .str = old_rc.emptyStr() } };
+    }
+
+    fn make(a: Allocator, bytes: []const u8) !Today {
+        return .{ .value = try old_rc.newStr(a, bytes) };
+    }
+
+    fn drop(s: Today, a: Allocator) void {
+        old_rc.release(a, s.value);
+    }
+
+    fn append(s: Today, a: Allocator, tail: []const u8) !Today {
+        return .{ .value = .{ .str = try old_rc.concat(a, s.value.str, tail) } };
+    }
+
+    fn view(s: *const Today) []const u8 {
+        return s.value.str;
+    }
+
+    fn key(s: Today) Key {
+        return s.value.toKey();
+    }
+
+    fn keyView(s: *const Key) []const u8 {
+        return s.str;
+    }
+};
+
+const Inline = struct {
+    value: Small,
+    const Key = Small;
+
+    fn empty() Inline {
+        return .{ .value = .empty };
+    }
+
+    fn make(a: Allocator, bytes: []const u8) !Inline {
+        return .{ .value = try Small.make(a, bytes) };
+    }
+
+    fn drop(s: Inline, a: Allocator) void {
+        s.value.drop(a);
+    }
+
+    fn append(s: Inline, a: Allocator, tail: []const u8) !Inline {
+        return .{ .value = try s.value.append(a, tail) };
+    }
+
+    fn view(s: *const Inline) []const u8 {
+        return s.value.view();
+    }
+
+    fn key(s: Inline) Key {
+        return s.value;
+    }
+
+    fn keyView(s: *const Key) []const u8 {
+        return s.view();
+    }
+};
+
+comptime {
+    if (@sizeOf(Small) != 8 or @sizeOf(Header) != 16 or
+        @sizeOf(old.Value) != 24 or @sizeOf(old.Key) != 24 or
+        @sizeOf(old_rc.Box(old.Obj)) != 32 or @sizeOf(PackedRecord) != 32)
+        @compileError("layout assumptions changed");
+}
+
+fn checksum(comptime S: type, entries: []const S) u64 {
+    var sum: u64 = 0;
+    for (entries) |*entry| {
+        const bytes = entry.view();
+        sum += bytes.len + bytes[bytes.len - 1];
+    }
+    return sum;
+}
+
+noinline fn build(comptime S: type, n: usize) !u64 {
+    const entries = try heap.alloc(S, n);
+    defer heap.free(entries);
+    var filled: usize = 0;
+    defer for (entries[0..filled]) |s| s.drop(heap);
+    for (entries, 0..) |*entry, i| {
+        var s = S.empty();
+        errdefer s.drop(heap);
+        for (0..4 + i % 8) |j| {
+            const b: u8 = @intCast(97 + (i + j) % 26);
+            s = try s.append(heap, &.{b});
+        }
+        entry.* = s;
+        filled += 1;
+    }
+    return checksum(S, entries);
+}
+
+noinline fn split(comptime S: type, n: usize) !u64 {
+    const entries = try heap.alloc(S, n * 4);
+    defer heap.free(entries);
+    var filled: usize = 0;
+    defer for (entries[0..filled]) |s| s.drop(heap);
+    for (0..n) |_| {
+        var parts = std.mem.splitScalar(u8, "a|bcd|efghijk|lmnopqrstu", '|');
+        while (parts.next()) |p| {
+            entries[filled] = try S.make(heap, p);
+            filled += 1;
+        }
+    }
+    return checksum(S, entries);
+}
+
+fn keyBytes(i: usize) [6]u8 {
+    return .{
+        @intCast(65 + (i & 31)), @intCast(65 + ((i >> 5) & 31)),
+        @intCast(65 + ((i >> 10) & 31)), @intCast(65 + ((i >> 15) & 31)), 'a', 'b',
+    };
+}
+
+fn KeyCtx(comptime S: type) type {
+    return struct {
+        pub fn hash(_: @This(), k: S.Key) u32 {
+            return @truncate(std.hash.Wyhash.hash(0, S.keyView(&k)));
+        }
+
+        pub fn eql(_: @This(), a: S.Key, b: S.Key, _: usize) bool {
+            return std.mem.eql(u8, S.keyView(&a), S.keyView(&b));
+        }
+    };
+}
+
+noinline fn keys(comptime S: type, n: usize) !u64 {
+    const Item = if (S == Today) old.Value else u64;
+    var map: std.array_hash_map.Custom(S.Key, Item, KeyCtx(S), true) = .empty;
+    try map.ensureTotalCapacity(heap, n);
+    defer map.deinit(heap);
+    defer for (map.keys()) |k| {
+        const value: S = if (S == Today) .{ .value = .{ .str = k.str } } else .{ .value = k };
+        value.drop(heap);
+    };
+    for (0..n) |i| {
+        const k = try S.make(heap, &keyBytes(i));
+        const value: Item = if (S == Today) .{ .int = @intCast(i) } else i;
+        map.putAssumeCapacity(k.key(), value);
+    }
+    var sum: u64 = 0;
+    for (0..n) |i| {
+        const k = try S.make(heap, &keyBytes(n - 1 - i));
+        defer k.drop(heap);
+        const found = map.get(k.key()).?;
+        sum += if (S == Today) @as(u64, @intCast(found.int)) else found;
+    }
+    return sum;
+}
+
+const PackedRecord = extern struct { rc: u32, flags: u32, a: u64, b: u64, s: Small };
+
+noinline fn records(comptime packed_layout: bool, n: usize) !u64 {
+    const Object = if (packed_layout) PackedRecord else old.Obj;
+    const entries = try heap.alloc(*Object, n);
+    defer heap.free(entries);
+    const name = if (packed_layout) try Small.make(heap, "name") else old_rc.emptyStr();
+    // Give every record the same immortal string as a literal would.
+    const old_name = if (packed_layout) "" else try old_rc.immortalStr(heap, "name");
+    var filled: usize = 0;
+    defer for (entries[0..filled]) |record| {
+        if (packed_layout) heap.destroy(record) else old_rc.release(heap, .{ .struct_ = record });
+    };
+    for (entries, 0..) |*entry, i| {
+        if (packed_layout) {
+            const record = try heap.create(PackedRecord);
+            record.* = .{ .rc = 1, .flags = 0, .a = i, .b = i + 1, .s = name };
+            entry.* = record;
+        } else {
+            const record = try old_rc.newObj(heap, 0, 3);
+            record.fields[0] = .{ .int = @intCast(i) };
+            record.fields[1] = .{ .int = @intCast(i + 1) };
+            record.fields[2] = .{ .str = old_name };
+            entry.* = record;
+        }
+        filled += 1;
+    }
+    var sum: u64 = 0;
+    for (entries) |record| sum += if (packed_layout)
+        record.a + record.b + record.s.len()
+    else
+        @as(u64, @intCast(record.fields[0].int + record.fields[1].int)) + record.fields[2].str.len;
+    return sum;
+}
+
+noinline fn lifetime(n: usize) !u64 {
+    var sum: u64 = 0;
+    for (0..n) |i| {
+        var input = "1 short heap string".*;
+        input[0] = @intCast(65 + i % 26);
+        const value = try old_rc.newStr(heap, &input);
+        sum += value.str[0];
+        old_rc.release(heap, value);
+    }
+    return sum;
+}
+
+pub fn run(name: []const u8, n: usize, mode: []const u8) !u64 {
+    const use_small = std.mem.eql(u8, mode, "small");
+    if (std.mem.eql(u8, name, "build")) return if (use_small) build(Inline, n) else build(Today, n);
+    if (std.mem.eql(u8, name, "split")) return if (use_small) split(Inline, n) else split(Today, n);
+    if (std.mem.eql(u8, name, "keys")) return if (use_small) keys(Inline, n) else keys(Today, n);
+    if (std.mem.eql(u8, name, "records")) return if (use_small) records(true, n) else records(false, n);
+    if (std.mem.eql(u8, name, "lifetime")) return lifetime(n);
+    return error.UnknownKernel;
+}

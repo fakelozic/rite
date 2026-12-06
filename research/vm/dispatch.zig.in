@@ -1,0 +1,506 @@
+const std = @import("std");
+const strings = @import("layouts.zig");
+const heap = std.heap.smp_allocator;
+
+const Format = enum { fixed, wide, variable };
+const Style = enum { plain, labeled, threaded };
+const Kind = enum { raw, tagged16, tagged24 };
+const Kernel = enum { int, call, field, append, sum, error_ok, error_rare, footprint, rc_cost };
+const Mod = enum { generic, constant };
+const ErrorMode = enum(u8) { flag, tagged, no_check };
+const Fusion = enum { none, compare, immediate, range };
+const Tag = enum(u64) { int, pointer, string, failed };
+const Tagged16 = extern struct { bits: u64, tag: Tag };
+const Tagged24 = extern struct { bits: u64, extra: u64, tag: Tag };
+
+const Op = enum(u8) {
+    halt, add, checked_add, add_imm, mod, mod7, lt, jz, jmp, lt_back,
+    range, checked_range, call, ret, get, set, append, flag_call, flag_test,
+    tagged_call, tagged_test, stop,
+
+    fn size(op: Op) usize {
+        return switch (op) {
+            .halt, .stop => 1,
+            .ret, .flag_test, .tagged_test => 2,
+            .jmp, .jz, .call, .flag_call, .tagged_call, .mod7, .append => 3,
+            else => 4,
+        };
+    }
+};
+
+const Instr = struct {
+    op: Op,
+    a: u16 = 0,
+    b: u16 = 0,
+    c: u16 = 0,
+
+    fn abx(op: Op, a: u16, x: usize) Instr {
+        return .{ .op = op, .a = a, .b = @intCast(x & 255), .c = @intCast(x >> 8) };
+    }
+
+    fn abc(op: Op, a: u16, b: u16, c: u16) Instr {
+        return .{ .op = op, .a = a, .b = b, .c = c };
+    }
+
+    fn target(i: Instr) usize {
+        return i.b | (i.c << 8);
+    }
+};
+
+fn Cell(comptime kind: Kind) type {
+    return switch (kind) {
+        .raw => u64,
+        .tagged16 => Tagged16,
+        .tagged24 => Tagged24,
+    };
+}
+
+fn Word(comptime format: Format) type {
+    return switch (format) {
+        .fixed => u32,
+        .wide => u64,
+        .variable => u8,
+    };
+}
+
+const Frame = struct { pc: usize, base: usize };
+const State = struct {
+    frame: Frame = undefined,
+    base: usize = 0,
+    object: [3]u64 = .{ 1, 0, 1 },
+    failure_at: u64 = 0,
+    has_err: bool = false,
+    result_tag: Tag = undefined,
+};
+
+fn number(comptime kind: Kind, r: [*]Cell(kind), idx: usize) u64 {
+    if (kind == .raw) return r[idx];
+    if (r[idx].tag != .int) @panic("expected integer");
+    return r[idx].bits;
+}
+
+fn put(comptime kind: Kind, r: [*]Cell(kind), idx: usize, bits: u64, comptime tag: Tag) void {
+    r[idx] = switch (kind) {
+        .raw => bits,
+        .tagged16 => .{ .bits = bits, .tag = tag },
+        .tagged24 => .{ .bits = bits, .extra = 0, .tag = tag },
+    };
+}
+
+fn loadOp(comptime format: Format, code: [*]const Word(format), pc: usize) Op {
+    return @enumFromInt(@as(u8, @truncate(code[pc])));
+}
+
+fn decode(comptime format: Format, comptime op: Op, code: [*]const Word(format), pc: usize) Instr {
+    const w = code[pc];
+    return switch (format) {
+        .fixed => .{
+            .op = op,
+            .a = @as(u8, @truncate(w >> 8)),
+            .b = @as(u8, @truncate(w >> 16)),
+            .c = @as(u8, @truncate(w >> 24)),
+        },
+        .wide => .{
+            .op = op,
+            .a = @truncate(w >> 16),
+            .b = @truncate(w >> 32),
+            .c = @truncate(w >> 48),
+        },
+        .variable => if (op == .jmp) .{
+            .op = op,
+            .b = code[pc + 1],
+            .c = code[pc + 2],
+        } else .{
+            .op = op,
+            .a = if (op.size() >= 2) code[pc + 1] else 0,
+            .b = if (op.size() >= 3) code[pc + 2] else 0,
+            .c = if (op.size() >= 4) code[pc + 3] else 0,
+        },
+    };
+}
+
+fn encode(comptime format: Format, ins: []Instr, out: []Word(format)) usize {
+    var offsets: [16_384]usize = undefined;
+    var end: usize = 0;
+    for (ins, offsets[0..ins.len]) |i, *o| {
+        o.* = end;
+        end += if (format == .variable) i.op.size() else 1;
+    }
+
+    for (ins, offsets[0..ins.len]) |original, pc| {
+        var i = original;
+        switch (i.op) {
+            .jmp => i = .abx(.jmp, 0, offsets[i.target()]),
+            .jz, .call => {
+                const target = offsets[i.target()];
+                // These instructions have one-byte targets in variable form. Large
+                // footprint probes use the two-byte unconditional jump.
+                if (format == .variable and target > 255) @panic("short target");
+                i = .abx(i.op, i.a, target);
+            },
+            .lt_back, .range, .checked_range => i.c = @intCast(offsets[i.c]),
+            else => {},
+        }
+        const opcode = @intFromEnum(i.op);
+        switch (format) {
+            .fixed => out[pc] = @as(u32, opcode) | (@as(u32, i.a) << 8) |
+                (@as(u32, i.b) << 16) | (@as(u32, i.c) << 24),
+            .wide => out[pc] = @as(u64, opcode) | (@as(u64, i.a) << 16) |
+                (@as(u64, i.b) << 32) | (@as(u64, i.c) << 48),
+            .variable => {
+                out[pc] = opcode;
+                switch (i.op) {
+                    .jmp => {
+                        out[pc + 1] = @intCast(i.b);
+                        out[pc + 2] = @intCast(i.c);
+                    },
+                    else => {
+                        if (i.op.size() >= 2) out[pc + 1] = @intCast(i.a);
+                        if (i.op.size() >= 3) out[pc + 2] = @intCast(i.b);
+                        if (i.op.size() >= 4) out[pc + 3] = @intCast(i.c);
+                    },
+                }
+            },
+        }
+    }
+    return end;
+}
+
+fn addChecked(a: u64, b: u64) u64 {
+    const sum = @addWithOverflow(@as(i64, @bitCast(a)), @as(i64, @bitCast(b)));
+    if (sum[1] != 0) {
+        @branchHint(.cold);
+        @panic("overflow");
+    }
+    return @bitCast(sum[0]);
+}
+
+noinline fn setResult(vm: *State, value: u64) callconv(.c) u64 {
+    vm.has_err = value == vm.failure_at;
+    return value;
+}
+
+noinline fn tagResult(vm: *State, value: u64) callconv(.c) Tagged16 {
+    return .{ .bits = value, .tag = if (value == vm.failure_at) .failed else .int };
+}
+
+inline fn step(comptime kind: Kind, comptime op: Op, vm: *State, r: [*]Cell(kind), i: Instr, next: usize) usize {
+    // The call window starts at the caller argument slot. One return continuation
+    // is enough for these non-recursive kernels.
+    const regs = r + vm.base;
+    switch (op) {
+        .add, .checked_add => {
+            const lhs = number(kind, regs, i.b);
+            const rhs = number(kind, regs, i.c);
+            put(kind, regs, i.a, if (op == .add) lhs +% rhs else addChecked(lhs, rhs), .int);
+        },
+        .add_imm => put(kind, regs, i.a, number(kind, regs, i.b) +% i.c, .int),
+        .mod => {
+            const divisor: i64 = @bitCast(number(kind, regs, i.c));
+            if (divisor <= 0) @panic("expected positive divisor");
+            put(kind, regs, i.a, @bitCast(@mod(@as(i64, @bitCast(number(kind, regs, i.b))), divisor)), .int);
+        },
+        .mod7 => put(kind, regs, i.a, @bitCast(@mod(@as(i64, @bitCast(number(kind, regs, i.b))), 7)), .int),
+        .lt => put(kind, regs, i.a, @intFromBool(number(kind, regs, i.b) < number(kind, regs, i.c)), .int),
+        .jz => if (number(kind, regs, i.a) == 0) return i.target(),
+        .jmp => return i.target(),
+        .lt_back => if (number(kind, regs, i.a) < number(kind, regs, i.b)) return i.c,
+        .range, .checked_range => {
+            const old = number(kind, regs, i.a);
+            const updated = if (op == .range) old +% 1 else addChecked(old, 1);
+            put(kind, regs, i.a, updated, .int);
+            if (updated < number(kind, regs, i.b)) return i.c;
+        },
+        .call => {
+            vm.frame = .{ .pc = next, .base = vm.base };
+            vm.base += i.a;
+            return i.target();
+        },
+        .ret => {
+            put(kind, regs, 0, number(kind, regs, i.a), .int);
+            vm.base = vm.frame.base;
+            return vm.frame.pc;
+        },
+        .get, .set => {
+            if (kind != .raw and regs[i.b].tag != .pointer) @panic("expected pointer");
+            const obj: [*]u64 = @ptrFromInt(if (kind == .raw) regs[i.b] else regs[i.b].bits);
+            if (op == .get) {
+                put(kind, regs, i.a, obj[i.c], .int);
+            } else {
+                obj[i.c] = number(kind, regs, i.a);
+            }
+        },
+        .append => {
+            if (kind != .raw and regs[i.a].tag != .string) @panic("expected string");
+            var current = strings.Small{ .word = if (kind == .raw) regs[i.a] else regs[i.a].bits };
+            const b: u8 = @intCast(97 + number(kind, regs, i.b) % 26);
+            current = current.append(heap, &.{b}) catch @panic("allocation");
+            if (current.len() == 8) {
+                put(kind, regs, 0, number(kind, regs, 0) + 8 + current.first(), .int);
+                current.drop(heap);
+                current = .empty;
+            }
+            put(kind, regs, i.a, current.word, .string);
+        },
+        .flag_call => put(kind, regs, i.a, setResult(vm, number(kind, regs, i.b)), .int),
+        .flag_test => if (vm.has_err) {
+            @branchHint(.unlikely);
+            put(kind, regs, i.a, 0, .int);
+        },
+        .tagged_call => {
+            const result = tagResult(vm, number(kind, regs, i.b));
+            vm.result_tag = result.tag;
+            put(kind, regs, i.a, result.bits, .int);
+        },
+        .tagged_test => if (vm.result_tag == .failed) {
+            @branchHint(.unlikely);
+            put(kind, regs, i.a, 0, .int);
+        },
+        .halt, .stop => unreachable,
+    }
+    return next;
+}
+
+fn ipAfter(comptime format: Format, comptime op: Op, pc: usize) usize {
+    return pc + if (format == .variable) op.size() else 1;
+}
+
+fn VM(comptime format: Format, comptime kind: Kind) type {
+    return struct {
+        const Code = [*]const Word(format);
+        const Regs = [*]Cell(kind);
+        const Handler = *const fn (*State, Code, Regs, usize) callconv(.c) u64;
+        const table = blk: {
+            var entries: [std.enums.values(Op).len]Handler = undefined;
+            for (std.enums.values(Op), &entries) |op, *entry| entry.* = HandlerFor(op).run;
+            break :blk entries;
+        };
+
+        noinline fn plain(vm: *State, code: Code, regs: Regs) u64 {
+            var pc: usize = 0;
+            while (true) switch (loadOp(format, code, pc)) {
+                .halt, .stop => return number(kind, regs, 0),
+                inline else => |op| {
+                    pc = step(kind, op, vm, regs, decode(format, op, code, pc), ipAfter(format, op, pc));
+                },
+            };
+        }
+
+        noinline fn labeled(vm: *State, code: Code, regs: Regs) u64 {
+            var pc: usize = 0;
+            dispatch: switch (loadOp(format, code, pc)) {
+                .halt, .stop => return number(kind, regs, 0),
+                inline else => |op| {
+                    pc = step(kind, op, vm, regs, decode(format, op, code, pc), ipAfter(format, op, pc));
+                    continue :dispatch loadOp(format, code, pc);
+                },
+            }
+        }
+
+        fn HandlerFor(comptime op: Op) type {
+            return struct {
+                fn run(vm: *State, code: Code, regs: Regs, pc: usize) callconv(.c) u64 {
+                    if (op == .halt or op == .stop) return number(kind, regs, 0);
+                    const next = step(kind, op, vm, regs, decode(format, op, code, pc), ipAfter(format, op, pc));
+                    return @call(.always_tail, table[@intFromEnum(loadOp(format, code, next))], .{ vm, code, regs, next });
+                }
+            };
+        }
+
+        fn run(style: Style, vm: *State, code: Code, regs: Regs) u64 {
+            return switch (style) {
+                .plain => plain(vm, code, regs),
+                .labeled => labeled(vm, code, regs),
+                .threaded => table[@intFromEnum(loadOp(format, code, 0))](vm, code, regs, 0),
+            };
+        }
+    };
+}
+
+fn program(kernel: Kernel, fusion: Fusion, modulus: Mod, checked: bool, error_mode: ErrorMode, out: []Instr) []Instr {
+    var code: std.ArrayList(Instr) = .initBuffer(out);
+    const add: Op = if (checked) .checked_add else .add;
+    switch (kernel) {
+        .int, .sum => {
+            if (kernel == .int) code.appendAssumeCapacity(.abc(if (modulus == .generic) .mod else .mod7, 4, 1, 3));
+            code.appendAssumeCapacity(.abc(add, 0, 0, if (kernel == .int) 4 else 1));
+        },
+        .call => {
+            code.appendAssumeCapacity(.abc(.add, 8, 1, 6));
+            code.appendAssumeCapacity(.abx(.call, 8, 0));
+            code.appendAssumeCapacity(.abc(add, 0, 0, 8));
+        },
+        .field => code.appendSliceAssumeCapacity(&.{
+            .abc(.get, 4, 7, 1),
+            .abc(add, 4, 4, 1),
+            .abc(.set, 4, 7, 1),
+            .abc(.add, 0, 4, 6),
+        }),
+        .append => code.appendAssumeCapacity(.abc(.append, 9, 1, 0)),
+        .error_ok, .error_rare => {
+            code.appendAssumeCapacity(.abc(if (error_mode == .tagged) .tagged_call else .flag_call, 4, 1, 0));
+            if (error_mode != .no_check)
+                code.appendAssumeCapacity(.abc(if (error_mode == .tagged) .tagged_test else .flag_test, 4, 0, 0));
+            code.appendAssumeCapacity(.abc(add, 0, 0, 4));
+        },
+        .footprint => {
+            // 64 instructions x 192 blocks. Every block executes one full set of
+            // arithmetic ops before jumping to the next. Only the final backedge loops.
+            const block_len = 64;
+            const blocks = 192;
+            for (0..blocks) |block| {
+                for (0..block_len - 1) |_| code.appendAssumeCapacity(.abc(add, 0, 0, 5));
+                const last = block + 1 == blocks;
+                if (last) {
+                    code.appendAssumeCapacity(.abc(.range, 1, 2, 0));
+                    code.appendAssumeCapacity(.{ .op = .halt });
+                } else {
+                    code.appendAssumeCapacity(.abx(.jmp, 0, (block + 1) * block_len));
+                }
+            }
+            return code.items;
+        },
+        .rc_cost => unreachable,
+    }
+
+    const end_body = code.items.len;
+    switch (fusion) {
+        .range => code.appendAssumeCapacity(.abc(if (checked) .checked_range else .range, 1, 2, 0)),
+        .compare, .immediate => {
+            code.appendAssumeCapacity(.abc(if (fusion == .immediate) .add_imm else .add, 1, 1, if (fusion == .immediate) 1 else 5));
+            code.appendAssumeCapacity(.abc(.lt_back, 1, 2, 0));
+        },
+        .none => {
+            code.appendAssumeCapacity(.abc(.add, 1, 1, 5));
+            code.appendAssumeCapacity(.abc(.lt, 4, 1, 2));
+            code.appendAssumeCapacity(.abx(.jz, 4, end_body + 4));
+            code.appendAssumeCapacity(.abx(.jmp, 0, 0));
+        },
+    }
+    code.appendAssumeCapacity(.{ .op = .halt });
+    if (kernel == .call) {
+        code.items[1] = .abx(.call, 8, code.items.len);
+        code.appendSliceAssumeCapacity(&.{ .abc(.mod7, 1, 0, 0), .abc(.ret, 1, 0, 0) });
+    }
+    return code.items;
+}
+
+noinline fn run(
+    comptime format: Format, comptime kind: Kind, style: Style, kernel: Kernel,
+    n: u64, fusion: Fusion, modulus: Mod, checked: bool, error_mode: ErrorMode,
+) !u64 {
+    const logical = try heap.alloc(Instr, 16_384);
+    defer heap.free(logical);
+    const code = try heap.alloc(Word(format), 65_536 / @sizeOf(u8));
+    defer heap.free(code);
+    const ins = program(kernel, fusion, modulus, checked, error_mode, logical);
+    _ = encode(format, ins, code);
+
+    var vm: State = .{ .failure_at = if (kernel == .error_rare) n / 2 else n + 1 };
+    var stack = try heap.alloc(Cell(kind), 8192);
+    defer heap.free(stack);
+    stack[0..16].* = @splat(switch (kind) {
+        .raw => 0,
+        .tagged16 => .{ .bits = 0, .tag = .int },
+        .tagged24 => .{ .bits = 0, .extra = 0, .tag = .int },
+    });
+    put(kind, stack.ptr, 2, n, .int);
+    put(kind, stack.ptr, 3, 7, .int);
+    put(kind, stack.ptr, 5, 1, .int);
+    put(kind, stack.ptr, 7, @intFromPtr(&vm.object), .pointer);
+    put(kind, stack.ptr, 9, strings.Small.empty.word, .string);
+    const result = VM(format, kind).run(style, &vm, code.ptr, stack.ptr);
+    if (kernel == .append) {
+        const leftover = strings.Small{ .word = if (kind == .raw) stack[9] else stack[9].bits };
+        leftover.drop(heap);
+    }
+    return result;
+}
+
+fn optInt(n: u64) u64 {
+    var sum: u64 = 0;
+    for (0..n) |i| sum += i % 7;
+    return sum;
+}
+
+// Fixed scalar native reference with a constant divisor and a checked accumulator.
+// Linux x86-64 only. The optimizer chooses the native multiply-high sequence.
+noinline fn scalarInt(n: u64) u64 {
+    var sum: u64 = 0;
+    var i: u64 = 0;
+    while (i < n) : (i += 1) {
+        // Emit no instruction. This optimizer barrier keeps one scalar iteration.
+        const x = asm volatile ("" : [v] "=r" (-> u64) : [i] "0" (i));
+        sum = addChecked(sum, x % 7);
+    }
+    return sum;
+}
+
+noinline fn rcCost(n: u64, mode: u64) u64 {
+    var objects: [4096]struct { count: u32, value: u32 } = undefined;
+    for (&objects, 0..) |*obj, i| obj.* = .{ .count = 1, .value = @intCast(i) };
+    var sum: u64 = 0;
+    for (0..n) |i| {
+        const obj = &objects[i % objects.len];
+        const count: *volatile u32 = &obj.count;
+        // The borrowed baseline traverses the same array and reads the payload.
+        // Volatile prevents LLVM folding the locally paired ownership updates.
+        if (mode != 0) {
+            const before = count.*;
+            if (before != std.math.maxInt(u32)) count.* = before + 1;
+        }
+        sum +%= obj.value;
+        if (mode != 0) {
+            const before = count.*;
+            if (before != std.math.maxInt(u32)) {
+                const updated = before - 1;
+                count.* = updated;
+                if (updated == 0) @panic("root remains held");
+            }
+        }
+    }
+    return sum;
+}
+
+pub fn main(init: std.process.Init) !void {
+    var args = init.minimal.args.iterate();
+    _ = args.next();
+    const name = args.next().?;
+    const kernel = std.meta.stringToEnum(Kernel, name);
+    const n = try std.fmt.parseInt(u64, args.next().?, 10);
+    const timed_native = std.mem.startsWith(u8, name, "native_");
+    const start = if (timed_native) clockNs() else 0;
+    const result = if (std.mem.eql(u8, name, "native_opt"))
+        optInt(n)
+    else if (std.mem.eql(u8, name, "native_scalar"))
+        scalarInt(n)
+    else if (kernel == .rc_cost)
+        rcCost(n, try std.fmt.parseInt(u64, args.next().?, 10))
+    else if (kernel) |k| blk: {
+        const style = std.meta.stringToEnum(Style, args.next().?).?;
+        const format = std.meta.stringToEnum(Format, args.next().?).?;
+        const kind = std.meta.stringToEnum(Kind, args.next().?).?;
+        const fusion = std.meta.stringToEnum(Fusion, args.next().?).?;
+        const modulus = std.meta.stringToEnum(Mod, args.next().?).?;
+        const checked = args.next().?[0] == '1';
+        const error_mode: ErrorMode = @enumFromInt(args.next().?[0] - '0');
+        switch (format) {
+            inline else => |f| switch (kind) {
+                inline else => |v| break :blk try run(f, v, style, k, n, fusion, modulus, checked, error_mode),
+            },
+        }
+    } else try strings.run(name, n, args.next().?);
+    const body_ns = if (timed_native) clockNs() - start else 0;
+    var buf: [64]u8 = undefined;
+    const line = if (timed_native)
+        try std.fmt.bufPrint(&buf, "{d} {d}\n", .{ result, body_ns })
+    else
+        try std.fmt.bufPrint(&buf, "{d}\n", .{result});
+    _ = std.os.linux.write(1, line.ptr, line.len);
+}
+
+fn clockNs() u64 {
+    var ts: std.os.linux.timespec = undefined;
+    if (std.os.linux.clock_gettime(.MONOTONIC, &ts) != 0) @panic("clock_gettime");
+    return @intCast(ts.sec * 1_000_000_000 + ts.nsec);
+}

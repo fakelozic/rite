@@ -1,0 +1,75 @@
+local kernel, n = arg[1], assert(tonumber(arg[2]))
+local sum = 0
+local entries = {}
+if kernel == "int" then
+    for i = 0, n-1 do sum = sum + i % 7 end
+elseif kernel == "sum" then
+    for i = 0, n-1 do sum = sum + i end
+elseif kernel == "call" then
+    local function remainder(x) return x % 7 end
+    for i = 0, n-1 do sum = sum + remainder(i) end
+elseif kernel == "field" then
+    local obj = { a = 1, b = 0, c = 1 }
+    for i = 0, n-1 do obj.b = obj.b + i end
+    sum = obj.b
+elseif kernel == "append" then
+    local s = ""
+    local char, byte = string.char, string.byte
+    for i = 0, n-1 do
+        s = s .. char(97 + i % 26)
+        if #s == 8 then
+            sum = sum + 8 + byte(s, 1)
+            s = ""
+        end
+    end
+elseif kernel == "build" then
+    local char, byte = string.char, string.byte
+    for i = 0, n-1 do
+        local s = ""
+        for j = 0, 3 + i % 8 do s = s .. char(97 + (i+j) % 26) end
+        entries[i+1] = s
+    end
+    for i = 1, n do sum = sum + #entries[i] + byte(entries[i], -1) end
+elseif kernel == "split" then
+    local row = "a|bcd|efghijk|lmnopqrstu"
+    local find, sub, byte = string.find, string.sub, string.byte
+    local count = 0
+    for _ = 1, n do
+        local start = 1
+        for _ = 1, 4 do
+            local stop = find(row, "|", start, true) or #row + 1
+            count = count + 1
+            entries[count] = sub(row, start, stop - 1)
+            start = stop + 1
+        end
+    end
+    for i = 1, count do sum = sum + #entries[i] + byte(entries[i], -1) end
+elseif kernel == "keys" then
+    local char, floor = string.char, math.floor
+    local function key(i)
+        return char(65 + i % 32, 65 + floor(i / 32) % 32,
+                    65 + floor(i / 1024) % 32, 65 + floor(i / 32768) % 32, 97, 98)
+    end
+    for i = 0, n-1 do entries[key(i)] = i end
+    for i = n-1, 0, -1 do sum = sum + assert(entries[key(i)]) end
+elseif kernel == "records" then
+    for i = 0, n-1 do entries[i+1] = { a = i, b = i+1, s = "name" } end
+    for i = 1, n do
+        local x = entries[i]
+        sum = sum + x.a + x.b + #x.s
+    end
+elseif kernel == "error_ok" or kernel == "error_rare" then
+    local bad = kernel == "error_rare" and n / 2 or n + 1
+    local function fallible(i)
+        if i == bad then return nil, 1 end
+        return i, nil
+    end
+    for i = 0, n-1 do
+        local value, err = fallible(i)
+        if err then value = 0 end
+        sum = sum + value
+    end
+else
+    error("unknown kernel")
+end
+print(string.format("%.0f", sum))

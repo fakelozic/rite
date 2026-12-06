@@ -1,0 +1,127 @@
+Verified. GNU objdump and nm, ReleaseFast with Zig's LLVM backend.
+
+vm: ELF interpreter=False, shared dependencies=False
+vm: all fixed/raw handler symbol bytes=1960
+dispatch.VM(.fixed,.raw).plain bytes=1442 indirect_jumps=1 calls=7 overflow_branches=2
+  jmp    *0x100ff90(,%rax,8)
+  idiv   %rdi
+  imul   %rdx
+  mulx   %rax,%rax,%rax
+  jo     10983a4
+  setb   %dil
+  div    %edi
+dispatch.VM(.fixed,.raw).labeled bytes=2029 indirect_jumps=28 calls=7 overflow_branches=2
+  jmp    *0x10159e0(,%rax,8)
+  ret
+  jo     1097935
+  imul   %rdx
+  setb   %sil
+  jmp    *0x10159e0(,%rcx,8)
+  idiv   %rsi
+dispatch.VM(.fixed,.raw).HandlerFor(.add).run bytes=73 indirect_jumps=1 calls=0 overflow_branches=0
+  push   %rbp
+  push   %rbx
+  pop    %rbx
+  pop    %rbp
+  jmp    *0x1015930(,%rax,8)
+dispatch.VM(.fixed,.raw).HandlerFor(.checked_add).run bytes=83 indirect_jumps=1 calls=1 overflow_branches=1
+  jo     10975b0
+  jmp    *0x1015930(,%rax,8)
+dispatch.VM(.fixed,.raw).HandlerFor(.mod).run bytes=141 indirect_jumps=1 calls=1 overflow_branches=0
+  idiv   %r11
+  div    %r11d
+  jmp    *0x1015930(,%rax,8)
+dispatch.VM(.fixed,.raw).HandlerFor(.mod7).run bytes=118 indirect_jumps=1 calls=0 overflow_branches=0
+  imul   %rdx
+  jmp    *0x1015930(,%rax,8)
+dispatch.VM(.fixed,.raw).HandlerFor(.flag_test).run bytes=64 indirect_jumps=2 calls=0 overflow_branches=0
+  jmp    *0x1015930(,%rax,8)
+  jmp    *0x1015930(,%rax,8)
+dispatch.VM(.fixed,.raw).HandlerFor(.tagged_test).run bytes=65 indirect_jumps=2 calls=0 overflow_branches=0
+  jmp    *0x1015930(,%rax,8)
+  jmp    *0x1015930(,%rax,8)
+dispatch.setResult bytes=17 indirect_jumps=0 calls=0 overflow_branches=0
+  push   %rbp
+  mov    %rsp,%rbp
+  mov    %rsi,%rax
+  cmp    0x30(%rdi),%rsi
+  sete   0x40(%rdi)
+  pop    %rbp
+  ret
+dispatch.tagResult bytes=21 indirect_jumps=0 calls=0 overflow_branches=0
+  push   %rbp
+  mov    %rsp,%rbp
+  mov    %rsi,%rax
+  xor    %ecx,%ecx
+  cmp    %rdi,%rsi
+  sete   %cl
+  lea    (%rcx,%rcx,2),%rdx
+  pop    %rbp
+  ret
+dispatch.scalarInt bytes=106 indirect_jumps=0 calls=1 overflow_branches=1
+  mulx   %rcx,%r9,%r9
+  jo     1098e57
+  ret
+
+vm-large: ELF interpreter=False, shared dependencies=False
+vm-large: all fixed/raw handler symbol bytes=5326
+large.VM(.fixed,.raw).plain bytes=3189 indirect_jumps=1 calls=7 overflow_branches=2
+  jmp    *0x100f790(,%rax,8)
+  imul   $0x26,(%rax,%rdx,8),%rdx
+  jo     1085c57
+  setb   %sil
+  imul   $0x2a,(%rax,%rdx,8),%rdx
+  idiv   %rsi
+  imul   %rdx
+large.VM(.fixed,.raw).labeled bytes=5149 indirect_jumps=70 calls=7 overflow_branches=2
+  jmp    *0x1014930(,%rax,8)
+  ret
+  jo     1083ed7
+  imul   %rdx
+  setb   %sil
+  jmp    *0x1014930(,%rcx,8)
+  imul   $0x23,(%rax,%rcx,8),%rcx
+large.VM(.fixed,.raw).HandlerFor(.add).run bytes=73 indirect_jumps=1 calls=0 overflow_branches=0
+  push   %rbp
+  push   %rbx
+  pop    %rbx
+  pop    %rbp
+  jmp    *0x1014730(,%rax,8)
+large.VM(.fixed,.raw).HandlerFor(.checked_add).run bytes=83 indirect_jumps=1 calls=1 overflow_branches=1
+  jo     1083b60
+  jmp    *0x1014730(,%rax,8)
+large.VM(.fixed,.raw).HandlerFor(.mod).run bytes=141 indirect_jumps=1 calls=1 overflow_branches=0
+  idiv   %r11
+  div    %r11d
+  jmp    *0x1014730(,%rax,8)
+large.VM(.fixed,.raw).HandlerFor(.mod7).run bytes=118 indirect_jumps=1 calls=0 overflow_branches=0
+  imul   %rdx
+  jmp    *0x1014730(,%rax,8)
+large.VM(.fixed,.raw).HandlerFor(.flag_test).run bytes=64 indirect_jumps=2 calls=0 overflow_branches=0
+  jmp    *0x1014730(,%rax,8)
+  jmp    *0x1014730(,%rax,8)
+large.VM(.fixed,.raw).HandlerFor(.tagged_test).run bytes=65 indirect_jumps=2 calls=0 overflow_branches=0
+  jmp    *0x1014730(,%rax,8)
+  jmp    *0x1014730(,%rax,8)
+large.setResult bytes=17 indirect_jumps=0 calls=0 overflow_branches=0
+  push   %rbp
+  mov    %rsp,%rbp
+  mov    %rsi,%rax
+  cmp    0x30(%rdi),%rsi
+  sete   0x40(%rdi)
+  pop    %rbp
+  ret
+large.tagResult bytes=21 indirect_jumps=0 calls=0 overflow_branches=0
+  push   %rbp
+  mov    %rsp,%rbp
+  mov    %rsi,%rax
+  xor    %ecx,%ecx
+  cmp    %rdi,%rsi
+  sete   %cl
+  lea    (%rcx,%rcx,2),%rdx
+  pop    %rbp
+  ret
+large.scalarInt bytes=106 indirect_jumps=0 calls=1 overflow_branches=1
+  mulx   %rcx,%r9,%r9
+  jo     1086127
+  ret
