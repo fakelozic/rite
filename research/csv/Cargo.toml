@@ -1,0 +1,17 @@
+[package]
+name = "csv-bench"
+version = "0.0.0"
+edition = "2021"
+
+[[bin]]
+name = "csv-bench"
+path = "bench.rs"
+
+[dependencies]
+csv = "=1.4.0"
+csv-core = "=0.1.13"
+
+[profile.release]
+opt-level = 3
+codegen-units = 1
+strip = true

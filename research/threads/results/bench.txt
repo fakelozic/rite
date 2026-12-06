@@ -1,0 +1,268 @@
+Linux 7.3.7-300.fc45.x86_64
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+0.17.1
+cpu_sets=2/2,4/2,4,6,8 runs=7 clock=monotonic
+elf=spawn bytes=1904004
+elf=probe bytes=22952
+spawn_elf=static_no_interp_no_needed
+futex_waitv mismatch_errno=11 expected_EAGAIN=11
+clone3 child_reaped=1
+run=1
+refs mode=plain-private cores=1 rmw=16000000 ns=4092802
+refs mode=atomic-private cores=1 rmw=16000000 ns=71689826
+run=1 case=refs cpus=2 peak_rss_kib=1708
+refs mode=plain-private cores=2 rmw=32000000 ns=3923989
+refs mode=atomic-private cores=2 rmw=32000000 ns=72110825
+refs mode=atomic-shared cores=2 rmw=32000000 ns=269414613
+run=1 case=refs cpus=2,4 peak_rss_kib=1960
+refs mode=plain-private cores=4 rmw=64000000 ns=4041084
+refs mode=atomic-private cores=4 rmw=64000000 ns=74929295
+refs mode=atomic-shared cores=4 rmw=64000000 ns=732132607
+run=1 case=refs cpus=2,4,6,8 peak_rss_kib=1844
+futex cores=1 round_trips=30000 ns=55704204 request_wakes=29990 reply_wakes=29980
+run=1 case=futex cpus=2 peak_rss_kib=1848
+futex cores=2 round_trips=30000 ns=94856153 request_wakes=29999 reply_wakes=30000
+run=1 case=futex cpus=2,4 peak_rss_kib=1908
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=235502
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3526658
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=302526
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=20563570
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21136705
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=21062841
+run=1 case=pool cpus=2 peak_rss_kib=4000
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=238056
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=20296637
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=642858
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21043306
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5413999
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5412668
+run=1 case=pool cpus=2,4,6,8 peak_rss_kib=4128
+copy bytes=1024 copies=524288 ns=6343795
+copy bytes=65536 copies=8192 ns=10249070
+copy bytes=4194304 copies=128 ns=22387090
+run=1 case=copy cpus=2 peak_rss_kib=10040
+spawn stack_bytes=262144 iterations=3000 ns=226752308
+spawn stack_bytes=8388608 iterations=3000 ns=224512894
+run=1 case=spawn cpus=2 peak_rss_kib=1768
+run=2
+refs mode=plain-private cores=1 rmw=16000000 ns=3970606
+refs mode=atomic-private cores=1 rmw=16000000 ns=71474077
+run=2 case=refs cpus=2 peak_rss_kib=1784
+refs mode=plain-private cores=2 rmw=32000000 ns=4042208
+refs mode=atomic-private cores=2 rmw=32000000 ns=80712763
+refs mode=atomic-shared cores=2 rmw=32000000 ns=355697212
+run=2 case=refs cpus=2,4 peak_rss_kib=2016
+refs mode=plain-private cores=4 rmw=64000000 ns=4064111
+refs mode=atomic-private cores=4 rmw=64000000 ns=75547806
+refs mode=atomic-shared cores=4 rmw=64000000 ns=741123063
+run=2 case=refs cpus=2,4,6,8 peak_rss_kib=1976
+futex cores=1 round_trips=30000 ns=56229553 request_wakes=29996 reply_wakes=29992
+run=2 case=futex cpus=2 peak_rss_kib=1976
+futex cores=2 round_trips=30000 ns=96406738 request_wakes=29997 reply_wakes=30000
+run=2 case=futex cpus=2,4 peak_rss_kib=1848
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=223311
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3717585
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=292244
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=21163509
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21093000
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=21023568
+run=2 case=pool cpus=2 peak_rss_kib=3896
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=224780
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=20789806
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=618613
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21068233
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5325273
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5314946
+run=2 case=pool cpus=2,4,6,8 peak_rss_kib=4024
+copy bytes=1024 copies=524288 ns=6380159
+copy bytes=65536 copies=8192 ns=12527721
+copy bytes=4194304 copies=128 ns=22565455
+run=2 case=copy cpus=2 peak_rss_kib=10096
+spawn stack_bytes=262144 iterations=3000 ns=234069800
+spawn stack_bytes=8388608 iterations=3000 ns=226953735
+run=2 case=spawn cpus=2 peak_rss_kib=1584
+run=3
+refs mode=plain-private cores=1 rmw=16000000 ns=3855351
+refs mode=atomic-private cores=1 rmw=16000000 ns=70331759
+run=3 case=refs cpus=2 peak_rss_kib=1720
+refs mode=plain-private cores=2 rmw=32000000 ns=4007133
+refs mode=atomic-private cores=2 rmw=32000000 ns=72716636
+refs mode=atomic-shared cores=2 rmw=32000000 ns=294800380
+run=3 case=refs cpus=2,4 peak_rss_kib=1828
+refs mode=plain-private cores=4 rmw=64000000 ns=4084636
+refs mode=atomic-private cores=4 rmw=64000000 ns=74226027
+refs mode=atomic-shared cores=4 rmw=64000000 ns=623726445
+run=3 case=refs cpus=2,4,6,8 peak_rss_kib=1824
+futex cores=1 round_trips=30000 ns=56521873 request_wakes=29984 reply_wakes=29990
+run=3 case=futex cpus=2 peak_rss_kib=1976
+futex cores=2 round_trips=30000 ns=96618793 request_wakes=29995 reply_wakes=29998
+run=3 case=futex cpus=2,4 peak_rss_kib=1912
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=238361
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3586013
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=311201
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=21098323
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=20414031
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=20290377
+run=3 case=pool cpus=2 peak_rss_kib=4024
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=235612
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=21449939
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=628306
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21141351
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5351917
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5491428
+run=3 case=pool cpus=2,4,6,8 peak_rss_kib=3896
+copy bytes=1024 copies=524288 ns=6366765
+copy bytes=65536 copies=8192 ns=10450658
+copy bytes=4194304 copies=128 ns=23318214
+run=3 case=copy cpus=2 peak_rss_kib=10208
+spawn stack_bytes=262144 iterations=3000 ns=238910800
+spawn stack_bytes=8388608 iterations=3000 ns=232145077
+run=3 case=spawn cpus=2 peak_rss_kib=1592
+run=4
+refs mode=plain-private cores=1 rmw=16000000 ns=3947680
+refs mode=atomic-private cores=1 rmw=16000000 ns=71957736
+run=4 case=refs cpus=2 peak_rss_kib=1768
+refs mode=plain-private cores=2 rmw=32000000 ns=3937937
+refs mode=atomic-private cores=2 rmw=32000000 ns=71935488
+refs mode=atomic-shared cores=2 rmw=32000000 ns=399519329
+run=4 case=refs cpus=2,4 peak_rss_kib=1828
+refs mode=plain-private cores=4 rmw=64000000 ns=4076163
+refs mode=atomic-private cores=4 rmw=64000000 ns=74358200
+refs mode=atomic-shared cores=4 rmw=64000000 ns=625788345
+run=4 case=refs cpus=2,4,6,8 peak_rss_kib=1832
+futex cores=1 round_trips=30000 ns=56239939 request_wakes=29986 reply_wakes=29986
+run=4 case=futex cpus=2 peak_rss_kib=1888
+futex cores=2 round_trips=30000 ns=93871303 request_wakes=29993 reply_wakes=29992
+run=4 case=futex cpus=2,4 peak_rss_kib=1720
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=212895
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3805432
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=278823
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=20820601
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21258348
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=20197637
+run=4 case=pool cpus=2 peak_rss_kib=4000
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=356333
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=19614201
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=658739
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21092464
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5416021
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5407428
+run=4 case=pool cpus=2,4,6,8 peak_rss_kib=3876
+copy bytes=1024 copies=524288 ns=6335959
+copy bytes=65536 copies=8192 ns=10390982
+copy bytes=4194304 copies=128 ns=23038798
+run=4 case=copy cpus=2 peak_rss_kib=10168
+spawn stack_bytes=262144 iterations=3000 ns=236646703
+spawn stack_bytes=8388608 iterations=3000 ns=229886944
+run=4 case=spawn cpus=2 peak_rss_kib=1592
+run=5
+refs mode=plain-private cores=1 rmw=16000000 ns=3940423
+refs mode=atomic-private cores=1 rmw=16000000 ns=69799212
+run=5 case=refs cpus=2 peak_rss_kib=1720
+refs mode=plain-private cores=2 rmw=32000000 ns=4040388
+refs mode=atomic-private cores=2 rmw=32000000 ns=73041824
+refs mode=atomic-shared cores=2 rmw=32000000 ns=331937458
+run=5 case=refs cpus=2,4 peak_rss_kib=1972
+refs mode=plain-private cores=4 rmw=64000000 ns=4491244
+refs mode=atomic-private cores=4 rmw=64000000 ns=73981748
+refs mode=atomic-shared cores=4 rmw=64000000 ns=729396462
+run=5 case=refs cpus=2,4,6,8 peak_rss_kib=1832
+futex cores=1 round_trips=30000 ns=55038407 request_wakes=29980 reply_wakes=29988
+run=5 case=futex cpus=2 peak_rss_kib=2016
+futex cores=2 round_trips=30000 ns=96223880 request_wakes=29999 reply_wakes=29999
+run=5 case=futex cpus=2,4 peak_rss_kib=1836
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=219615
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3595083
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=309963
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=21149543
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21221006
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=20238015
+run=5 case=pool cpus=2 peak_rss_kib=3956
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=222932
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=19615650
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=645815
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21223455
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5302511
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5476738
+run=5 case=pool cpus=2,4,6,8 peak_rss_kib=3968
+copy bytes=1024 copies=524288 ns=6301140
+copy bytes=65536 copies=8192 ns=10257129
+copy bytes=4194304 copies=128 ns=22779328
+run=5 case=copy cpus=2 peak_rss_kib=10100
+spawn stack_bytes=262144 iterations=3000 ns=232334510
+spawn stack_bytes=8388608 iterations=3000 ns=230594289
+run=5 case=spawn cpus=2 peak_rss_kib=1648
+run=6
+refs mode=plain-private cores=1 rmw=16000000 ns=4132408
+refs mode=atomic-private cores=1 rmw=16000000 ns=73142737
+run=6 case=refs cpus=2 peak_rss_kib=1716
+refs mode=plain-private cores=2 rmw=32000000 ns=4040795
+refs mode=atomic-private cores=2 rmw=32000000 ns=72731443
+refs mode=atomic-shared cores=2 rmw=32000000 ns=386091976
+run=6 case=refs cpus=2,4 peak_rss_kib=1844
+refs mode=plain-private cores=4 rmw=64000000 ns=4167656
+refs mode=atomic-private cores=4 rmw=64000000 ns=75055691
+refs mode=atomic-shared cores=4 rmw=64000000 ns=780382011
+run=6 case=refs cpus=2,4,6,8 peak_rss_kib=1968
+futex cores=1 round_trips=30000 ns=58057738 request_wakes=29985 reply_wakes=29988
+run=6 case=futex cpus=2 peak_rss_kib=1848
+futex cores=2 round_trips=30000 ns=96219871 request_wakes=29996 reply_wakes=29997
+run=6 case=futex cpus=2,4 peak_rss_kib=1976
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=222335
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3738160
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=311398
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=21126495
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21192083
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=21096656
+run=6 case=pool cpus=2 peak_rss_kib=3884
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=224822
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=19663510
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=644758
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21076146
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5299969
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5447835
+run=6 case=pool cpus=2,4,6,8 peak_rss_kib=4024
+copy bytes=1024 copies=524288 ns=6349608
+copy bytes=65536 copies=8192 ns=10246982
+copy bytes=4194304 copies=128 ns=22782152
+run=6 case=copy cpus=2 peak_rss_kib=10168
+spawn stack_bytes=262144 iterations=3000 ns=226549391
+spawn stack_bytes=8388608 iterations=3000 ns=222176895
+run=6 case=spawn cpus=2 peak_rss_kib=1588
+run=7
+refs mode=plain-private cores=1 rmw=16000000 ns=3843862
+refs mode=atomic-private cores=1 rmw=16000000 ns=70462890
+run=7 case=refs cpus=2 peak_rss_kib=1848
+refs mode=plain-private cores=2 rmw=32000000 ns=3871535
+refs mode=atomic-private cores=2 rmw=32000000 ns=69220745
+refs mode=atomic-shared cores=2 rmw=32000000 ns=328950426
+run=7 case=refs cpus=2,4 peak_rss_kib=1976
+refs mode=plain-private cores=4 rmw=64000000 ns=4074701
+refs mode=atomic-private cores=4 rmw=64000000 ns=72434853
+refs mode=atomic-shared cores=4 rmw=64000000 ns=720660786
+run=7 case=refs cpus=2,4,6,8 peak_rss_kib=1976
+futex cores=1 round_trips=30000 ns=55729140 request_wakes=29986 reply_wakes=29980
+run=7 case=futex cpus=2 peak_rss_kib=1836
+futex cores=2 round_trips=30000 ns=96083291 request_wakes=29999 reply_wakes=30000
+run=7 case=futex cpus=2,4 peak_rss_kib=1836
+pool mode=direct core_set=1 tasks=262144 rounds=1 group=0 ns=213225
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=1 ns=3544430
+pool mode=queue core_set=1 tasks=262144 rounds=1 group=64 ns=302819
+pool mode=direct core_set=1 tasks=1024 rounds=16384 group=0 ns=20563078
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=1 ns=21106825
+pool mode=queue core_set=1 tasks=1024 rounds=16384 group=8 ns=20737664
+run=7 case=pool cpus=2 peak_rss_kib=4024
+pool mode=direct core_set=4 tasks=262144 rounds=1 group=0 ns=216314
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=1 ns=20798576
+pool mode=queue core_set=4 tasks=262144 rounds=1 group=64 ns=646876
+pool mode=direct core_set=4 tasks=1024 rounds=16384 group=0 ns=21037097
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=1 ns=5302479
+pool mode=queue core_set=4 tasks=1024 rounds=16384 group=8 ns=5429731
+run=7 case=pool cpus=2,4,6,8 peak_rss_kib=3888
+copy bytes=1024 copies=524288 ns=6051762
+copy bytes=65536 copies=8192 ns=10240451
+copy bytes=4194304 copies=128 ns=23059625
+run=7 case=copy cpus=2 peak_rss_kib=10036
+spawn stack_bytes=262144 iterations=3000 ns=223007057
+spawn stack_bytes=8388608 iterations=3000 ns=220969766
+run=7 case=spawn cpus=2 peak_rss_kib=1596

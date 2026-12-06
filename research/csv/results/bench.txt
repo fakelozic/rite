@@ -1,0 +1,76 @@
+Linux 7.3.7-300.fc45.x86_64
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+go version go1.27.4 linux/amd64
+Python 3.15.2
+corpus_bytes=99998108 records=1326361 sha256=8f003847871c6526fd4cfbfd5813b9edf55b9624710e3ccb508528cb3859e4e4
+cpu=2 runs=7 clock=monotonic peak_rss=gnu_time_kib
+fixtures=6x256 records at 7 chunk sizes + 9 edge cases, all 3 scanners match
+scanner=0 object_text_rodata_bytes=1412
+scanner=1 object_text_rodata_bytes=1527
+scanner=2 object_text_rodata_bytes=1525
+elf=parser-0 bytes=13208
+elf=parser-1 bytes=13264
+elf=parser-2 bytes=13208
+elf=csv-go bytes=1560736
+elf=target/release/csv-bench bytes=375976
+unterminated_record_dfa=1 3 10 499
+unterminated_record_nfa=1 3 10 105
+rows fields decoded_bytes edge_sum = 1326361 7958166 89529333 1287564603
+rust-nfa checksum differs; timings are excluded from comparisons = 1326361 7958166 89529333 1287571254
+run=1 parser=go ns=165526921 peak_rss_kib=6836
+run=1 parser=rust-dfa ns=88975573 peak_rss_kib=2348
+run=1 parser=rust-utf8 ns=99327092 peak_rss_kib=2212
+run=1 parser=rust-nfa ns=235897205 peak_rss_kib=2256
+run=1 parser=c-byte ns=89318613 peak_rss_kib=1836
+run=1 parser=c-memchr ns=123487011 peak_rss_kib=1964
+run=1 parser=c-sse2 ns=55815308 peak_rss_kib=1824
+run=1 parser=python ns=2444969259 peak_rss_kib=10168
+run=2 parser=rust-dfa ns=90842948 peak_rss_kib=2252
+run=2 parser=rust-utf8 ns=99103226 peak_rss_kib=2488
+run=2 parser=rust-nfa ns=222877001 peak_rss_kib=2480
+run=2 parser=c-byte ns=90827130 peak_rss_kib=1964
+run=2 parser=c-memchr ns=121471786 peak_rss_kib=1964
+run=2 parser=c-sse2 ns=54863860 peak_rss_kib=1836
+run=2 parser=python ns=2397204061 peak_rss_kib=10232
+run=2 parser=go ns=162625543 peak_rss_kib=6836
+run=3 parser=rust-utf8 ns=97902131 peak_rss_kib=2480
+run=3 parser=rust-nfa ns=233009706 peak_rss_kib=2212
+run=3 parser=c-byte ns=90565057 peak_rss_kib=1964
+run=3 parser=c-memchr ns=123277509 peak_rss_kib=1964
+run=3 parser=c-sse2 ns=60176170 peak_rss_kib=1900
+run=3 parser=python ns=2542738873 peak_rss_kib=10232
+run=3 parser=go ns=172852784 peak_rss_kib=6964
+run=3 parser=rust-dfa ns=89719649 peak_rss_kib=2252
+run=4 parser=rust-nfa ns=257226050 peak_rss_kib=2304
+run=4 parser=c-byte ns=111052616 peak_rss_kib=1956
+run=4 parser=c-memchr ns=135927053 peak_rss_kib=1964
+run=4 parser=c-sse2 ns=60526370 peak_rss_kib=1836
+run=4 parser=python ns=2417276816 peak_rss_kib=10232
+run=4 parser=go ns=181514612 peak_rss_kib=6964
+run=4 parser=rust-dfa ns=97108424 peak_rss_kib=2484
+run=4 parser=rust-utf8 ns=102435683 peak_rss_kib=2236
+run=5 parser=c-byte ns=92849464 peak_rss_kib=1964
+run=5 parser=c-memchr ns=130855278 peak_rss_kib=1836
+run=5 parser=c-sse2 ns=62692037 peak_rss_kib=1836
+run=5 parser=python ns=2505508010 peak_rss_kib=10232
+run=5 parser=go ns=164221030 peak_rss_kib=6836
+run=5 parser=rust-dfa ns=91394364 peak_rss_kib=2404
+run=5 parser=rust-utf8 ns=96169665 peak_rss_kib=2284
+run=5 parser=rust-nfa ns=220521073 peak_rss_kib=2288
+run=6 parser=c-memchr ns=126558252 peak_rss_kib=1836
+run=6 parser=c-sse2 ns=60073015 peak_rss_kib=1964
+run=6 parser=python ns=2474140142 peak_rss_kib=10228
+run=6 parser=go ns=165475021 peak_rss_kib=6836
+run=6 parser=rust-dfa ns=94992044 peak_rss_kib=2344
+run=6 parser=rust-utf8 ns=98487608 peak_rss_kib=2344
+run=6 parser=rust-nfa ns=226541013 peak_rss_kib=2472
+run=6 parser=c-byte ns=92659843 peak_rss_kib=1824
+run=7 parser=c-sse2 ns=58981626 peak_rss_kib=2004
+run=7 parser=python ns=2501804217 peak_rss_kib=10228
+run=7 parser=go ns=174236697 peak_rss_kib=6836
+run=7 parser=rust-dfa ns=93037316 peak_rss_kib=2480
+run=7 parser=rust-utf8 ns=97458440 peak_rss_kib=2236
+run=7 parser=rust-nfa ns=222774515 peak_rss_kib=2320
+run=7 parser=c-byte ns=91279639 peak_rss_kib=1824
+run=7 parser=c-memchr ns=127454991 peak_rss_kib=1964
