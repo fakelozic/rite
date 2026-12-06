@@ -42,18 +42,24 @@ pub const Probe = struct {
     n: u8 = 0,
     lo: u8 = 0,
     span: u8 = 0,
+    /// `simplify` found two bytes that differ only in bit 5 and stored them as `{high, 0x20}`
+    fold: bool = false,
 
-    /// One byte, or two that differ only in bit 5 (a letter in both cases): `simplify` has made
-    /// `bytes[0]` the byte to compare with after OR-ing in `bytes[1]` (0 or 0x20).
+    /// One byte, or two that differ only in bit 5 (a letter in both cases, or `@` and `` ` ``):
+    /// `simplify` has made `bytes[0]` the byte to compare with after OR-ing in `bytes[1]` (0 or
+    /// 0x20). Asked of the flag, never of the bytes: a plain pair `{c, ' '}` with c < 0x20 is
+    /// stored as `{c, 0x20}` too, and `(v | 0x20) == c` never holds.
     fn simple(p: Probe) bool {
-        return p.n == 1 or (p.n == 2 and p.bytes[1] == 0x20);
+        return p.n == 1 or p.fold;
     }
 
     fn simplify(p: *Probe) void {
         if (p.n == 1) {
             p.bytes[1] = 0;
         } else if (p.n == 2 and p.bytes[0] & 0x20 == 0 and p.bytes[1] == p.bytes[0] | 0x20) {
+            // `(v | 0x20) == high` holds for exactly these two bytes
             p.bytes = .{ p.bytes[1], 0x20, 0, 0 };
+            p.fold = true;
         }
     }
 };
@@ -272,5 +278,55 @@ test "a pair that differs in bit 5 is one compare, any other pair two" {
         @memcpy(buf[at..][0..3], "PQA"); // 'P' (0x50) is not '@' (0x40)
         var work: u64 = 0;
         try std.testing.expectEqual(@as(?usize, null), l.next(&buf, 0, &work));
+    }
+}
+
+test "any pair of bytes: the scan takes exactly its two bytes, a folded pair or not" {
+    // every byte once, where the vector loops read it; then a filler in neither pair, so the
+    // scalar tail can't answer for them
+    var text: [256 + 64]u8 = undefined;
+    for (0..256) |b| text[b] = @intCast(b);
+    for (0..256) |a| {
+        for (a + 1..256) |b| {
+            const fill: u8 = for (0..256) |c| {
+                if (c != a and c != b) break @intCast(c);
+            } else unreachable;
+            @memset(text[256..], fill);
+            const masks = [_]Mask{maskOf(&.{ @intCast(a), @intCast(b) })};
+            const l = build(&masks).?;
+            errdefer std.debug.print("pair {x} {x}\n", .{ a, b });
+            try std.testing.expectEqual(b == a | 0x20 and a & 0x20 == 0, l.probes[0].fold);
+            var work: u64 = 0;
+            try std.testing.expectEqual(@as(?usize, a), l.next(&text, 0, &work));
+            try std.testing.expectEqual(@as(?usize, b), l.next(&text, a + 1, &work));
+            try std.testing.expectEqual(@as(?usize, null), l.next(&text, b + 1, &work));
+        }
+    }
+}
+
+test "a space and a control byte on long texts: early, in the middle, at the end" {
+    // `[ \t]`, `[[:blank:]]`, `[ \n]`: the pair sorts to `{c, 0x20}` but is not a folded one
+    for ([_][]const u8{ " \t", "\n ", " \r", " \x01", "\x1f ", " \x00" }) |set| {
+        const one = [_]Mask{maskOf(set)};
+        const run = [_]Mask{ maskOf("x"), maskOf(set), maskOf("y") };
+        const l1 = build(&one).?;
+        const l3 = build(&run).?;
+        for ([_]usize{ 65, 100, 200, 333 }) |len| {
+            for ([_]usize{ 0, 1, len / 2, len - 40, len - 33, len - 2 }) |at| {
+                for (set) |needle| {
+                    var buf: [333]u8 = undefined;
+                    const text = buf[0..len];
+                    @memset(text, 'x');
+                    text[at] = needle;
+                    var work: u64 = 0;
+                    errdefer std.debug.print("set {any}, len {d}, at {d}\n", .{ set, len, at });
+                    try std.testing.expectEqual(@as(?usize, at), l1.next(text, 0, &work));
+                    // `x[ \t]y`: the only `y` follows the needle
+                    text[at + 1] = 'y';
+                    const want: ?usize = if (at == 0) null else at - 1;
+                    try std.testing.expectEqual(want, l3.next(text, 0, &work));
+                }
+            }
+        }
     }
 }

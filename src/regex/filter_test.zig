@@ -109,10 +109,11 @@ test "the research's traps and leftmost-first corners agree with the plain VM" {
 
 test "random texts: every fast path alone and together equals the plain VM, and each one runs" {
     const pats = [_][]const u8{
-        "ab", "a|ab", "ab|a", "abc|bcd|cd", "(?i)ab", "(?i)aB|c", "a[bc]d", "[ab]{2}c",
-        "a[^\\n]*d", "(?:ab|c)[^\\n]*d", "(a)b|c(d)", "\\bab", "(?m)^ab", "(?m)^a[^\\n]*d$",
-        "a.*d", "(?s)a.*d", "(?:a.*b|c)d", "a+b", "(a|b)+d", "ab?c", "a\\nb", "é|ab", "\\Aab",
-        "a\\d\\d", "\\w+d", "[^a]b", "(?:ab){2}", "ab[cd]{2,3}",
+        "ab",          "a|ab",             "ab|a",      "abc|bcd|cd", "(?i)ab",    "(?i)aB|c",        "a[bc]d", "[ab]{2}c",
+        "a[^\\n]*d",   "(?:ab|c)[^\\n]*d", "(a)b|c(d)", "\\bab",      "(?m)^ab",   "(?m)^a[^\\n]*d$", "a.*d",   "(?s)a.*d",
+        "(?:a.*b|c)d", "a+b",              "(a|b)+d",   "ab?c",       "a\\nb",
+        "é|ab",
+        "\\Aab",       "a\\d\\d",          "\\w+d",     "[^a]b",      "(?:ab){2}", "ab[cd]{2,3}",
     };
     const alpha = [_][]const u8{ "a", "b", "c", "d", " ", "\n", "é", "1", "A", "B" };
     var prng: std.Random.DefaultPrng = .init(1729);
@@ -136,6 +137,47 @@ test "random texts: every fast path alone and together equals the plain VM, and 
         errdefer std.debug.print("{s} never ran\n", .{name});
         try std.testing.expect(@field(stats, name) > 0);
     }
+}
+
+test "a space and a control byte as a class, on texts longer than two vectors" {
+    // `{c, ' '}` with c < 0x20 sorts like a folded letter pair (`{c, 0x20}`) but isn't one: the
+    // vector loops must still find it, whether it is the pattern, its first bytes or a run every
+    // match holds. Texts of 70 and 130 bytes put a match in the two-vector loop, the one-vector
+    // loop and the scalar tail.
+    const Case = struct { []const u8, []const []const u8 };
+    const blank: []const []const u8 = &.{ " ", "\t" };
+    const cases = [_]Case{
+        .{ "[ \\t]", blank },               .{ "[\\t ]", blank },             .{ "[[:blank:]]", blank },
+        .{ "\\t| ", blank },                .{ "(?:\\t| )", blank },          .{ "[ \\t]+", blank },
+        .{ "[ \\n]", &.{"\n"} },            .{ "[ \\r]", &.{"\r"} },          .{ "x[ \\t]y", &.{ "x y", "x\ty" } },
+        .{ "x[^\\n]*[ \\t]Q", &.{"x\tQ"} }, .{ "(?m)^#[ \\t]", &.{"\n#\t"} }, .{ "k[ \\t]*=", &.{"k\t="} },
+        .{ "[ \\t]+$", &.{" \n"} },
+    };
+    var stats: skip.Stats = .{};
+    for (cases) |c| {
+        for ([_]usize{ 70, 130 }) |len| {
+            for ([_]usize{ 1, len / 2, len - 6 }) |at| {
+                for (c[1]) |needle| {
+                    var buf: [130]u8 = undefined;
+                    const text = buf[0..len];
+                    @memset(text, 'a');
+                    @memcpy(text[at..][0..needle.len], needle);
+                    try expectAgree(c[0], text, &stats);
+                }
+            }
+        }
+    }
+    // and the answer itself, not only agreement
+    var r = try compileOk("[ \\t]");
+    defer r.deinit();
+    var text: [300]u8 = @splat('a');
+    text[3] = '\t';
+    text[150] = ' ';
+    r.start(text.len);
+    try std.testing.expectEqual(@as(usize, 3), (try r.find(&text, 0, false)).?[0]);
+    r.start(text.len);
+    try std.testing.expectEqual(@as(usize, 150), (try r.find(&text, 4, false)).?[0]);
+    try std.testing.expect(try r.isMatch(text[100..]));
 }
 
 test "every vector alignment, the scalar tail, and a text that ends at an unreadable page" {

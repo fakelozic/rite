@@ -124,3 +124,54 @@ this research estimated; `../regex/README.md` says where the bytes went.
 - **inferred** Check empty input, nonzero cursors, literal occurrence at EOF, byte offsets around multibyte text, mixed ASCII/Unicode folds, CRLF, start/end assertions and contextual word boundaries. Exercise every vector alignment, scalar tail, and page-edge length with inaccessible guard bytes. Force high-byte DFA quit and verify restart preserves earlier viable starts.
 - **inferred** For reverse/forward confirmation, include `a[^\n]*b` with several `b` hits, an earlier false suffix hit before a valid prefix, matched text immediately next to LF, and a match at the end of a narrowed search range where the original next byte affects an assertion. Compare captures in repeated groups and alternatives, including empty versus unset.
 - **inferred** Force a one-row cache, forced hash collision, budget exhaustion, allocation failure and repeated early cache misses. Verify exact outputs if fallback succeeds and stable public error kinds when it exhausts its own budget. Double haystack sizes for `a.*z|a` and dense failing candidates to check that the work counters grow linearly or hit their cap. Run the existing Go differential suite alongside generated Unicode and binary-alignment fixtures. [Existing fuzz driver](../../scripts/regex_fuzz.sh) · [Budget tests](../../src/regex/regex_limits_test.zig)
+
+## Budget (2026-12-07)
+
+**measured** The work of one `is_match`, `find` or walk per byte of text, with the budget lifted
+(ReleaseSafe, i5-12400F, one core with an idle sibling; 1 MiB texts, rows marked 64 KiB at
+64 KiB). The work per byte of one search is the same at 64 KiB, 1 MiB and 16 MiB (review of
+checkpoint 6), so it decides whether a call passes at any size. One unit took 4-6 ns.
+[Raw output](results/budget-work.txt) · [Harness](../../reviews/opus-repros/c6/worst.zig)
+
+| # | Pattern, text | Insts | Units/B (is_match / find / walk) | Under 512/B? |
+| --- | --- | ---: | ---: | --- |
+| 0 | `ERROR`, no match | 8 | 0.1 / 0.1 / 0.1 | yes |
+| 13 | `x[^\n]*`, one line | 7 | 0.0 / 0.5 / 0.5 | yes |
+| 1 | `[a-z]+x` on letters | 6 | 7.0 / 7.0 / 7.0 | yes |
+| 8 | `\b\w{1,200}\bQ` | 405 | 5.9 / 5.9 / 5.9 | yes |
+| 20 | `\b\w+\b` on log lines (walk with groups: 6.3) | 7 | 0 / 0 / 6.3 | yes |
+| 19 | a log line with 4 groups (walk with groups: 2.0) | 44 | 0 / 0 / 0.4 | yes |
+| 3 | `(?:a\|b)*a(?:a\|b){12}x` on `ab` | 59 | 38.3 / 38.3 / 38.3 | yes |
+| 9 | `[^Q]{1,40}Q` on `é` | 83 | 60.5 / 60.5 / 60.5 | yes |
+| 15 | `[^Q]{1,40}Q` on `a` | 83 | 111.2 / 111.2 / 111.2 | yes |
+| 17 | 300 words as `\b(?:...)\b` on prose (one group: 237.4) | 2,381 | 237.0 / 237.0 / 237.0 | yes |
+| 16 | the same 300 words, bare | 2,379 | 620.8 / 620.8 / 620.8 | no |
+| 12 | `[a-z]{500}Z` (DFA full, then the VM) | 504 | 1,001.8 / 1,001.8 / 1,001.8 | no |
+| 11 | `x(a?b?c?)×32[a-z]{3600}` | 3,860 | 13.3 / 38.8 / 3,849.6 | walk: no |
+| 4 | `.{1000}.{1000}.{1000}.{900}z` (64 KiB for find, walk) | 3,904 | 7,787.5 / 7,570.0 / 7,570.0 | no |
+| 5 | `(a?)×32[a-z]{3000}Z` (64 KiB for find, walk) | 3,132 | 6,123.4 / 17,790.2 / 5,994.7 | no |
+
+**verified** The budget before: `min(perByte·(len+1) + 2^22, 2^30)` with
+`perByte = min(8·(insts+1), 2048)`. Its fixed 2^30 total made every search over 2^30/len units
+per byte fail: 64 per byte at 16 MiB, so `[^Q]{1,40}Q` failed on 16 MiB of ASCII after 5.5 s
+though it passed on 1 MiB ([repro](../../reviews/opus-repros/c6/limit_15mb.rite)).
+
+**decided** The budget now (`src/regex/regex.zig` `budget`):
+
+```
+min(perByte·(len+1) + 2^22, max(2^30, 512·(len+1)))
+```
+
+- Up to 2 MiB (2^30/512) nothing changes. Past it the total grows by 512 units per byte, so a
+  call whose work per byte is within `min(perByte, 512)` passes at any size.
+- 512 covers rows 0-15 except the three pathological ones with room for groups and walks
+  (case 15 is 4.6× under it, the whole-word 300-word alternation 2.2×) and stops row 12 (2×
+  over, past 2 MiB), rows 4 and 5 (12-35× over, at any size past the floor). 256 would leave
+  the whole-word alternation 8% from the edge; 1,024 would let row 12 through.
+- The bare 300-word alternation (621/B) passes up to 1.7 MiB, as before, and fails beyond.
+- The cost: a pathological call now runs up to 512 units (2-3 µs) per byte before it stops,
+  35-50 s on 16 MiB and 3.5-5 min on 100 MB, instead of at most 4-6 s. `is_match` and `find` stay
+  fallible: rows 4 and 5 would run 8-22 min on 15 MB without a budget.
+- **measured** After the change (ReleaseSafe `rite`, `limit_15mb.rite`): 16 MiB of `a` gives
+  `is_match false` in 8.8 s. On 16 MiB of letters `[a-z]{500}Z` and `.{3900}z` still stop
+  with kind `limit`; on 1 MiB `[a-z]{500}Z` passes and `.{3900}z` stops, as before.

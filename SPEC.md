@@ -508,8 +508,9 @@ limits and examples.
 
 `regex.Pattern { source }` and `regex.Match { start, end, text }` (byte offsets) are made only by
 the library (E283); `==` on a match compares `start`, `end` and `text`. Every search has a work
-budget of `min(8 × (instructions + 1), 2048) × (bytes + 1) + 2^22` steps, at most 2^30 (a walk,
-`find_all`, `replace`, `replace_expand`, `split`, shares one), and fails with kind `limit` past it;
+budget of `min(8 × (instructions + 1), 2048) × (bytes + 1) + 2^22` steps, at most 2^30 or
+`512 × (bytes + 1)`, whichever is more (a walk, `find_all`, `replace`, `replace_expand`, `split`,
+shares one), and fails with kind `limit` past it;
 so does a `find_all` or `split` result over 1 GiB, or over 1 GiB of new text. Classes, `\b` and `(?i)` are ASCII; `.` is one UTF-8 character.
 
 ```

@@ -39,9 +39,16 @@ fn inflate(a: std.mem.Allocator) ![]const u8 {
     return out;
 }
 
+const Bundle = struct { id: []const u8, files: []File };
+
 /// The bundle's id (a hash of its content) and its files.
-fn parse(a: std.mem.Allocator) !struct { id: []const u8, files: []File } {
-    const bundle = try inflate(a);
+fn parse(a: std.mem.Allocator) !Bundle {
+    return split(a, try inflate(a));
+}
+
+/// `bundle`'s id and files (slices of it): a head, then for each file its path and size on a
+/// line each, then its bytes. Anything else is `BadBundle`, never a panic.
+fn split(a: std.mem.Allocator, bundle: []const u8) !Bundle {
     const head = "RITEDOCS 1\nid ";
     if (!std.mem.startsWith(u8, bundle, head)) return error.BadBundle;
     var i = head.len;
@@ -52,8 +59,9 @@ fn parse(a: std.mem.Allocator) !struct { id: []const u8, files: []File } {
     while (i < bundle.len) {
         const p_end = std.mem.indexOfScalarPos(u8, bundle, i, '\n') orelse return error.BadBundle;
         const n_end = std.mem.indexOfScalarPos(u8, bundle, p_end + 1, '\n') orelse return error.BadBundle;
-        const n = try std.fmt.parseInt(usize, bundle[p_end + 1 .. n_end], 10);
-        if (n_end + 1 + n > bundle.len) return error.BadBundle;
+        const n = std.fmt.parseInt(usize, bundle[p_end + 1 .. n_end], 10) catch return error.BadBundle;
+        // `n_end < bundle.len`; `n_end + 1 + n` can overflow when `n` is near 2^64
+        if (n > bundle.len - (n_end + 1)) return error.BadBundle;
         try files.append(a, .{ .path = bundle[i..p_end], .data = bundle[n_end + 1 .. n_end + 1 + n] });
         i = n_end + 1 + n;
     }
@@ -346,4 +354,28 @@ test "page paths" {
     const b = try parse(a);
     try std.testing.expect(b.files.len > 100);
     try std.testing.expectEqual(@as(usize, 16), b.id.len);
+}
+
+test "a bundle's files, and a size line larger than what is left" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const b = try split(a, "RITEDOCS 1\nid abc\nx.html\n2\nhiy.css\n0\n");
+    try std.testing.expectEqualStrings("abc", b.id);
+    try std.testing.expectEqual(@as(usize, 2), b.files.len);
+    try std.testing.expectEqualStrings("hi", b.files[0].data);
+    try std.testing.expectEqualStrings("y.css", b.files[1].path);
+    try std.testing.expectEqualStrings("", b.files[1].data);
+    for ([_][]const u8{
+        "RITEDOCS 1\nid abc\nx.html\n3\nhi", // one byte short
+        "RITEDOCS 1\nid abc\nx.html\n18446744073709551615\nhi", // 2^64 - 1: `n_end + 1 + n` overflows
+        "RITEDOCS 1\nid abc\nx.html\n18446744073709551610\nhi",
+        "RITEDOCS 1\nid abc\nx.html\n99999999999999999999\nhi", // over 2^64
+        "RITEDOCS 1\nid abc\nx.html\n-1\nhi",
+        "RITEDOCS 1\nid abc\nx.html\nhi",
+        "RITEDOCS 2\nid abc\n",
+    }) |bad| {
+        errdefer std.debug.print("bundle {s}\n", .{bad});
+        try std.testing.expectError(error.BadBundle, split(a, bad));
+    }
 }

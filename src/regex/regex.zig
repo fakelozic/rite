@@ -13,8 +13,8 @@
 //! - Every call has a work budget, `budget(prog, len)`: a single search (`is_match`, `find`)
 //!   and a whole walk (`find_all`, `replace`, `split`, which share one). A single search is
 //!   linear by construction, but its constant grows with the program; a walk can rescan the
-//!   rest of the text after each match (`a.*z|a` on "aaaa..."). The budget bounds both in time
-//!   per byte and in total; past it the call fails with `error.Limit`.
+//!   rest of the text after each match (`a.*z|a` on "aaaa..."). The budget bounds both in work
+//!   per byte and, on texts up to 2 MiB, in total; past it the call fails with `error.Limit`.
 
 const std = @import("std");
 pub const prog = @import("prog.zig");
@@ -29,29 +29,39 @@ pub const limits = prog.limits;
 pub const none = pike.none;
 
 /// The work budget of one call over `len` bytes (a single search or a whole walk), in the VM's
-/// work units (`pike.zig`: instruction visits and capture copies; measured at 3.5 to 10 ns
-/// each, ReleaseSafe on x86-64): `perByte(p)` per byte, plus `budget_floor` (about 20-40 ms)
-/// so small texts never hit it, and never more than `budget_ceiling`.
-///   - `budget_factor` units per instruction per byte lets a walk rescan the text a few times
-///     (a fixed pattern is still linear) but stops `a.*z|a` on "aaa...", where every search
-///     rescans the rest of the text;
-///   - `max_per_byte` caps that for big programs: at most about 10 us per byte of text, where a
-///     plain search with a small pattern takes 20-100 ns. A single search with a big program
-///     can need more: `.{3900}z` keeps 3,900 threads alive and needed 7,800 units (50 ms) per
-///     byte before the cap;
-///   - `budget_ceiling` bounds one call whatever the text: about 4 to 10 s of work. A simple
-///     pattern (2 to 7 units per byte) can search a few hundred MB in one call.
+/// work units (`pike.zig`: instruction visits and capture copies; measured at 4 to 6 ns each,
+/// ReleaseSafe on an i5-12400F). Two parts, the smaller wins:
+///   - per byte: `perByte(p)` per byte, plus `budget_floor` (about 20-40 ms) so small texts
+///     never hit it.
+///       - `budget_factor` units per instruction per byte lets a walk rescan the text a few
+///         times (a fixed pattern is still linear) but stops `a.*z|a` on "aaa...", where every
+///         search rescans the rest of the text;
+///       - `max_per_byte` caps that for big programs: at most about 10 us per byte of text,
+///         where a plain search with a small pattern takes 0.1-40 ns. A single search with a
+///         big program can need more: `.{3900}z` keeps 3,900 threads alive and needs 7,800
+///         units (about 29 us) per byte;
+///   - in total: `budget_ceiling` (about 4 to 6 s of work), or `big_per_byte` per byte when
+///     that is more (texts over 2 MiB: at most about 3 us per byte, 5 min for 100 MB). One
+///     search costs the same per byte at any size (its work is linear in the text for a fixed
+///     pattern), so a call whose work per byte is within `min(perByte(p), big_per_byte)` passes
+///     on a text of any size, a 100 MB log included, while a pathological pattern still stops.
+///     Measured (research/regex-speed/README.md, "Budget"): ordinary searches take 0.1 to 7
+///     units per byte, `[^Q]{1,40}Q` 111, a 300-word alternation of whole words 237;
+///     `[a-z]{500}Z` takes 1,002 and stops above 2 MiB, the 3,000-instruction cases 6,000 to
+///     18,000 and stop on any text past the floor.
 pub const budget_factor: u64 = 8;
 pub const max_per_byte: u64 = 2048;
 pub const budget_floor: u64 = 1 << 22;
 pub const budget_ceiling: u64 = 1 << 30;
+pub const big_per_byte: u64 = 512;
 
 pub fn perByte(p: *const Program) u64 {
     return @min(budget_factor * (@as(u64, p.insts.len) + 1), max_per_byte);
 }
 
 pub fn budget(p: *const Program, len: usize) u64 {
-    return @min(perByte(p) *| (@as(u64, len) +| 1) +| budget_floor, budget_ceiling);
+    const n = @as(u64, len) +| 1;
+    return @min(perByte(p) *| n +| budget_floor, @max(budget_ceiling, big_per_byte *| n));
 }
 
 pub const Regex = struct {

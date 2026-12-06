@@ -192,13 +192,19 @@ those can read the rest of the text again. The budget, in steps (each step is on
 the compiled pattern visited at one place in the text, or a copy of 32 group offsets):
 
 - `min(8 × (instructions + 1), 2048)` per byte of text, plus 4,194,304 for any text,
-- and never more than 2^30 (about 1.07 billion).
+- and never more than 2^30 (about 1.07 billion) or 512 per byte of text, whichever is more (512
+  per byte is more from 2 MiB on).
 
-So a call takes at most about 10 µs per byte, and at most 4 to 10 seconds in all, whatever the
-pattern and the text. Ordinary patterns use 2 to 10 steps per byte (a 300-word alternation about
-260), far under the budget; a simple pattern can search a few hundred MB in one call. Past the
-budget the call fails with kind `limit`, saying how much work it did and how to make the pattern
-cheaper. Split a very big text into lines or parts first.
+A search costs the same per byte on a text of any size, so one within 512 steps per byte (and
+within its pattern's own rate) gets its answer on any text, a 100 MB log included. A call takes
+at most about 10 µs per byte and 4 to 6 seconds in all on texts up to 2 MiB, and at most about
+3 µs per byte on bigger ones (about 5 minutes for 100 MB), whatever the pattern. Ordinary
+patterns use 0.1 to 10 steps per byte, and patterns with long bounded repeats more
+(`[^Q]{1,40}Q` about 110, a 300-word alternation of whole words about 240), under the budget at
+any size. A big pattern that keeps hundreds of searches going at once (`[a-z]{500}Z`, about 1,000
+steps per byte) works on a few MB but not on more. Past the budget the call fails with kind
+`limit`, saying how much work it did and how to make the pattern cheaper. Split a very big text
+into lines or parts first.
 
 Text a match must hold makes a search fast. When every match starts with known bytes (`ERROR`,
 `level=(WARN|ERROR)`, `(?i)warn`, `\d{4}-\d{2}`, even after a fixed-width part like a date), the

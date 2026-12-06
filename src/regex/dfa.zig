@@ -196,7 +196,9 @@ pub const Dfa = struct {
     }
 
     /// The leftmost-first match that starts at `at` (a character boundary), if the DFA can say.
-    pub fn run(d: *Dfa, p: *const Program, hay: []const u8, at: usize, work: *u64) Result {
+    /// With `earliest` ("is there one", no groups): the first accepting state ends the run, and
+    /// its end is only where a match was seen, not where the leftmost-first one ends.
+    pub fn run(d: *Dfa, p: *const Program, hay: []const u8, at: usize, work: *u64, earliest: bool) Result {
         if (d.stopped) return .quit;
         const info = &p.dfa.?;
         const m = d.ready(p) orelse return d.stop();
@@ -214,7 +216,10 @@ pub const Dfa = struct {
         var i = at;
         const result: Result = while (true) {
             const st = m.states[s];
-            if (st.accept) end = i;
+            if (st.accept) {
+                if (earliest) break .{ .match = i };
+                end = i;
+            }
             if (st.len == 0 or i == hay.len) break if (end) |e| .{ .match = e } else .none;
             if (i == stop_at) break d.stop();
             const b = hay[i];

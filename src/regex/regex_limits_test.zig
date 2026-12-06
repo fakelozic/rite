@@ -158,7 +158,7 @@ test "a single search is under the budget too: a big program stops, it doesn't r
     try std.testing.expect(try r.findOnce(text[0..1000], false) == null);
 }
 
-test "the budget: per byte capped, never over the ceiling, the floor for small texts" {
+test "the budget: per byte capped, the floor for small texts, the ceiling or a rate per byte in total" {
     var small = try compileOk("a+b");
     defer small.deinit();
     var big = try compileOk("[a-z]{1000}[0-9]{1000}");
@@ -167,9 +167,61 @@ test "the budget: per byte capped, never over the ceiling, the floor for small t
     try std.testing.expectEqual(re.budget_factor * (small.p.insts.len + 1) * 1001 + re.budget_floor, re.budget(small.p, 1000));
     // a big one: at most max_per_byte
     try std.testing.expectEqual(re.max_per_byte * 1001 + re.budget_floor, re.budget(big.p, 1000));
-    // any program, any text: at most the ceiling
-    try std.testing.expectEqual(re.budget_ceiling, re.budget(small.p, std.math.maxInt(usize)));
     try std.testing.expectEqual(re.budget_floor + re.max_per_byte, re.budget(big.p, 0));
+    // in total the ceiling, up to the text where `big_per_byte` per byte is more (2 MiB)
+    try std.testing.expectEqual(re.budget_ceiling, re.budget(big.p, 1 << 20));
+    try std.testing.expectEqual(re.budget_ceiling, re.budget(big.p, (re.budget_ceiling / re.big_per_byte) - 1));
+    try std.testing.expectEqual(re.big_per_byte * ((16 << 20) + 1), re.budget(big.p, 16 << 20));
+    // a small program's own rate is under `big_per_byte`: no total cap past 2 MiB
+    try std.testing.expectEqual(re.perByte(small.p) * ((100 << 20) + 1) + re.budget_floor, re.budget(small.p, 100 << 20));
+    // saturating, never wrapping
+    try std.testing.expectEqual(std.math.maxInt(u64), re.budget(small.p, std.math.maxInt(usize)));
+    // at every size, at least `min(perByte, big_per_byte)` per byte
+    var len: usize = 1;
+    while (len < 1 << 40) : (len = len * 3 + 1) {
+        for ([_]*const re.Program{ small.p, big.p }) |p| {
+            const rate = @min(re.perByte(p), re.big_per_byte);
+            try std.testing.expect(re.budget(p, len) >= rate * len);
+        }
+    }
+}
+
+/// The work of one search per byte of `unit` repeated to `len` bytes, with no budget.
+fn workPerByte(r: *re.Regex, unit: []const u8, len: usize, groups: bool) !u64 {
+    const text = try gpa.alloc(u8, len);
+    defer gpa.free(text);
+    for (text, 0..) |*b, i| b.* = unit[i % unit.len];
+    r.start(text.len);
+    r.vm.limit = std.math.maxInt(u64);
+    _ = try r.find(text, 0, groups);
+    return r.vm.work / len;
+}
+
+test "the budget scales with the text: a search within the rate passes on any size, a costly one stops" {
+    // a single search costs the same per byte at any size (research/regex-speed/README.md,
+    // "Budget"), so its work on a small text tells whether the budget lets it through on a big
+    // one; 16 MB of ASCII text with `[^Q]{1,40}Q` (111 units per byte) failed under a fixed 2^30
+    // total, though it passed on 1 MB
+    const Case = struct { []const u8, []const u8, bool };
+    const cases = [_]Case{
+        .{ "[a-z]+x", "abcdefghijklmnop", true },
+        .{ "(?:a|b)*a(?:a|b){12}x", "abbabaababbbabaa", true },
+        .{ "[^Q]{1,40}Q", "aaaaaaaa", true },
+        // DFA full, then the VM: about 1,000 units per byte; passes on 1 MB, stops past 2 MiB
+        .{ "[a-z]{500}Z", "abcdefghijklmnop", false },
+        // 3,900 threads alive at every byte: about 7,800 units per byte
+        .{ ".{1000}.{1000}.{1000}.{900}z", "aaaaaaaaaaaaaaaa", false },
+    };
+    for (cases) |c| {
+        var r = try compileOk(c[0]);
+        defer r.deinit();
+        // past the floor, but small enough for a Debug build
+        const w = try workPerByte(&r, c[1], 8 << 10, true);
+        errdefer std.debug.print("{s}: {d} units per byte\n", .{ c[0], w });
+        for ([_]usize{ 16 << 20, 100 << 20, 1 << 30 }) |len| {
+            try std.testing.expectEqual(c[2], w * len <= re.budget(r.p, len));
+        }
+    }
 }
 
 test "copying capture slots is charged" {

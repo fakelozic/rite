@@ -75,6 +75,40 @@ test "the DFA stops reading after four times the text, and the VM finishes the w
     try ft.expectLinear("a[^\\n]*(?:b|cc)", "", "a", "cc");
 }
 
+test "is_match stops at the first accepting state; find still reads to the match's end" {
+    // one long line that starts with a match: the leftmost-first match is the whole line, but
+    // "is there one" is answered after one byte
+    const text = try gpa.alloc(u8, 1 << 20);
+    defer gpa.free(text);
+    @memset(text, 'y');
+    text[0] = 'x';
+    var r = try compileOk("x[^\\n]*");
+    defer r.deinit();
+    try std.testing.expect(r.p.useDfa());
+    try std.testing.expect(try r.isMatch(text));
+    try std.testing.expect(r.vm.dfa.stats.matches > 0);
+    errdefer std.debug.print("is_match work {d}\n", .{r.vm.work});
+    try std.testing.expect(r.vm.work < 64);
+    try std.testing.expectEqualSlices(usize, &.{ 0, text.len }, (try r.findOnce(text, false)).?);
+    try std.testing.expect(r.vm.work >= text.len / 2);
+    // the same answers as the plain VM, where an early accept and the leftmost-first end differ
+    const cases = [_][2][]const u8{
+        .{ "x[^\\n]*", "yyx" },   .{ "x[^\\n]*z", "xyyy" },       .{ "a+?|b", "aaab" },
+        .{ "(?:ab|a)c", "abac" }, .{ "a(?:bc)*d|ab", "abcbcbx" }, .{ "\\Aab+", "abbb" },
+        .{ "(?m)^ab", "x\nab" },  .{ "a{3}|b", "aab" },           .{ "", "" },
+    };
+    for (cases) |c| {
+        var q = try compileOk(c[0]);
+        defer q.deinit();
+        const fast = try q.isMatch(c[1]);
+        const keep = q.p.fast;
+        q.p.plain();
+        defer q.p.fast = keep;
+        errdefer std.debug.print("{s} on {s}\n", .{ c[0], c[1] });
+        try std.testing.expectEqual(try q.isMatch(c[1]), fast);
+    }
+}
+
 test "a full state memory, a byte above ASCII and a long match go to the VM" {
     var r = try compileOk("(a|ab)(c|bcd)([^\\n]*)");
     defer r.deinit();

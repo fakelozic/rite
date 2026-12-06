@@ -205,7 +205,7 @@ pub const Vm = struct {
                         cur, width = decodeAt(hay, pos);
                     }
                 }
-                if (use_dfa) switch (vm.dfa.run(p, hay, pos, &vm.work)) {
+                if (use_dfa) switch (vm.dfa.run(p, hay, pos, &vm.work, earliest and nslots == 0)) {
                     .quit => {},
                     .none => {
                         // no match starts here: on to the next start
