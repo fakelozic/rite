@@ -39,6 +39,9 @@ for path, (code, ctype) in want.items():
     got = get(path)
     assert got[0] == code and got[1].startswith(ctype), (path, got[:2])
 assert get("/", "POST")[0] == 405
+import http.client
+c = http.client.HTTPConnection(host, port, timeout=3); c.request("GET", "/errors"); r = c.getresponse()
+assert r.status == 301 and r.getheader("location") == "/errors/", ("folder redirect", r.status, r.getheader("location"))
 s = socket.create_connection((host, port))
 s.sendall(b"GET /../../etc/passwd HTTP/1.1\r\nHost: x\r\n\r\n")
 assert s.recv(64).startswith(b"HTTP/1.1 404"), "traversal"
@@ -55,6 +58,15 @@ printf '#!/bin/sh\necho "$1" > "%s/opened"\n' "$PWD/$tmp" > "$tmp/fake-browser";
 BROWSER="$PWD/$tmp/fake-browser:other" start "$tmp/c.log" start
 for _ in $(seq 30); do [[ -s $tmp/opened ]] && break; sleep 0.1; done
 [[ $(cat "$tmp/opened" 2>/dev/null) == http://127.0.0.1:*/start.html ]] || fail "\$BROWSER was not opened with the address"
+sleep 0.3
+zombies=$(ps --ppid "${pids[-1]}" -o stat= | grep -c Z)
+[[ $zombies == 0 ]] || fail "the browser launcher was left as a zombie"
+
+# --print-path removes older versions (16 hex digits) and nothing else
+cache=$PWD/$tmp/cache; mkdir -p "$cache/rite/docs/0123456789abcdef" "$cache/rite/docs/abcdef_unrelated" "$cache/rite/docs/notes"
+XDG_CACHE_HOME=$cache "$rite" --docs --print-path >/dev/null || fail "--print-path"
+[[ ! -e $cache/rite/docs/0123456789abcdef ]] || fail "an old docs version was not removed"
+[[ -d $cache/rite/docs/abcdef_unrelated && -d $cache/rite/docs/notes ]] || fail "--print-path deleted a folder that isn't a docs version"
 
 "$rite" --docs --print-path --no-open >/dev/null 2>&1; [[ $? == 64 ]] || fail "--print-path with --no-open should exit 64"
 "$rite" --docs nosuch >/dev/null 2>&1; [[ $? == 64 ]] || fail "an unknown page should exit 64"

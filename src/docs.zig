@@ -164,9 +164,18 @@ fn listen(port: u16) !std.Io.net.Server {
 fn openBrowser(io: std.Io, env: *std.process.Environ.Map, url: []const u8, errw: *std.Io.Writer) !void {
     const from_env = if (env.get("BROWSER")) |v| std.mem.sliceTo(v, ':') else "";
     const argv = [_][]const u8{ if (from_env.len > 0) from_env else "xdg-open", url };
-    _ = std.process.spawn(io, .{ .argv = &argv, .stdin = .ignore, .stdout = .ignore, .stderr = .ignore, .pgid = 0 }) catch |e| {
+    const child = std.process.spawn(io, .{ .argv = &argv, .stdin = .ignore, .stdout = .ignore, .stderr = .ignore, .pgid = 0 }) catch |e| {
         try errw.print("rite: couldn't start {s} ({s}); open the address above in a browser\n", .{ argv[0], @errorName(e) });
+        return;
     };
+    // wait for it on the side, so it doesn't stay behind as a zombie while the server runs
+    const t = std.Thread.spawn(.{ .stack_size = 64 << 10 }, reap, .{ io, child }) catch return;
+    t.detach();
+}
+
+fn reap(io: std.Io, child: std.process.Child) void {
+    var c = child;
+    _ = c.wait(io) catch {};
 }
 
 fn handle(io: std.Io, files: []const File, stream: std.Io.net.Stream) void {
@@ -194,6 +203,14 @@ fn respond(req: *std.http.Server.Request, files: []const File) !void {
         find(files, std.fmt.bufPrint(&buf, "{s}index.html", .{path}) catch "")
     else
         find(files, path) orelse find(files, std.fmt.bufPrint(&buf, "{s}.html", .{path}) catch "");
+    // a folder without its slash (`/errors`): send the browser to `/errors/` so relative links work
+    if (f == null and path.len > 0 and path[path.len - 1] != '/') {
+        if (find(files, std.fmt.bufPrint(&buf, "{s}/index.html", .{path}) catch "") != null) {
+            var loc: [258]u8 = undefined;
+            const to = std.fmt.bufPrint(&loc, "/{s}/", .{path}) catch return error.NoSpaceLeft;
+            return req.respond("", .{ .status = .moved_permanently, .extra_headers = &.{.{ .name = "location", .value = to }} });
+        }
+    }
     const file = f orelse return req.respond(
         "<!doctype html><meta charset=utf-8><title>Not found</title><p>There is no such docs page. <a href=\"/index.html\">Go to the docs home</a>.</p>\n",
         .{ .status = .not_found, .extra_headers = &.{.{ .name = "content-type", .value = "text/html; charset=utf-8" }} },
@@ -241,7 +258,10 @@ fn removeOldVersions(io: std.Io, parent: []const u8, keep: []const u8) void {
     var it = d.iterate();
     while (it.next(io) catch return) |e| {
         if (e.kind != .directory or e.name.len != 16 or std.mem.eql(u8, e.name, keep)) continue;
-        for (e.name) |c| if (!std.ascii.isHex(c)) break else d.deleteTree(io, e.name) catch {};
+        const all_hex = for (e.name) |c| {
+            if (!std.ascii.isHex(c)) break false;
+        } else true;
+        if (all_hex) d.deleteTree(io, e.name) catch {};
     }
 }
 

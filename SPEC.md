@@ -48,8 +48,8 @@ fn greet(name: Str) {        # no `->`: returns nothing
 - **No shadowing:** a name can't be declared again while an outer one with that name is visible.
   Sibling blocks may reuse a name.
 - **Values are copied, never shared.** `let b = a`, passing `a` to a function and `for x in xs` all
-  work on copies, so changing one never changes another. (Copies are cheap: the runtime copies only
-  when something actually changes.)
+  work on copies, so changing one never changes another. (v0's interpreter really copies, and frees
+  little until a program ends; the planned VM copies only when something changes.)
 - `let` means the value never changes, not even `xs.push(1)`. Use `var` for anything that changes:
   with `var xs = [1]` you may write `xs.push(2)` and `xs[0] = 5`; with `var p = ...`, `p.x = 3` and
   `p.tags.push("a")`.
