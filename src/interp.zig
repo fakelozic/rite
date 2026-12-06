@@ -631,13 +631,14 @@ pub const Interp = struct {
                     .add => a + b,
                     .sub => a - b,
                     .mul => a * b,
-                    .div => blk: {
-                        if (b == 0) return it.panicAt(s, "division by zero ({d} / 0.0)", .{a});
-                        break :blk a / b;
-                    },
-                    .mod => blk: {
-                        if (b == 0) return it.panicAt(s, "division by zero ({d} % 0.0)", .{a});
-                        break :blk @rem(a, b);
+                    .div, .mod => blk: {
+                        if (b == 0) {
+                            var fb: [64]u8 = undefined;
+                            var fw = std.Io.Writer.fixed(&fb);
+                            V.writeFloat(&fw, a) catch {};
+                            return it.panicAt(s, "division by zero ({s} {s} 0.0)", .{ fw.buffered(), op.text() });
+                        }
+                        break :blk if (op == .div) a / b else @rem(a, b);
                     },
                     else => unreachable,
                 } };

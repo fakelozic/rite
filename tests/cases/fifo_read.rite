@@ -1,0 +1,8 @@
+# A fifo with no writer reads as empty at once instead of waiting forever (the module loader and
+# `rite FILE` refuse anything but a regular file for the same reason).
+# setup: d=.zig-cache/rite-test/fifo_read && rm -rf $d && mkdir -p $d && mkfifo $d/fifo
+use fs
+fn main()! {
+    let s = fs.read(".zig-cache/rite-test/fifo_read/fifo")?
+    print("[{s}]")
+}

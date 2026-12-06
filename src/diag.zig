@@ -57,18 +57,40 @@ fn lineText(src: []const u8, offset: u32) []const u8 {
     return src[a..b];
 }
 
+/// Longest source line shown whole; a longer one is cut to a window around the error.
+const max_line = 160;
+
 pub fn render(w: *std.Io.Writer, path: []const u8, src: []const u8, d: Diag) !void {
     const p = position(src, d.span.start);
     try w.print("{s}:{d}:{d}: error[{s}]: {s}\n", .{ path, p.line, p.col, d.code, d.message });
-    const text = lineText(src, d.span.start);
-    try w.print("  {s}\n  ", .{text});
-    var i: u32 = 1;
-    while (i < p.col) : (i += 1) try w.writeByte(if (text.len >= i and text[i - 1] == '\t') '\t' else ' ');
-    const len = @max(1, @min(d.span.end -| d.span.start, @as(u32, @intCast(text.len)) -| (p.col - 1)));
-    var k: u32 = 0;
+    const full = lineText(src, d.span.start);
+    // the error's column within the line (0-based), and the part of the line that is shown
+    var at: usize = p.col - 1;
+    var from: usize = 0;
+    var to: usize = full.len;
+    if (full.len > max_line) {
+        from = if (at > max_line / 2) at - max_line / 2 else 0;
+        to = @min(full.len, from + max_line);
+        from = charStart(full, from);
+        to = charStart(full, to);
+    }
+    const text = full[from..to];
+    at -= from;
+    const pre = if (from > 0) "..." else "";
+    try w.print("  {s}{s}{s}\n  {s}", .{ pre, text, if (to < full.len) "..." else "", if (from > 0) "   " else "" });
+    for (text[0..@min(at, text.len)]) |ch| try w.writeByte(if (ch == '\t') '\t' else ' ');
+    const len = @max(1, @min(d.span.end -| d.span.start, text.len -| at));
+    var k: usize = 0;
     while (k < len) : (k += 1) try w.writeByte('^');
     try w.writeByte('\n');
     if (d.hint) |h| try w.print("  fix: {s}\n", .{h});
+}
+
+/// `i`, moved back to the start of the UTF-8 character it is in.
+fn charStart(s: []const u8, i: usize) usize {
+    var j = i;
+    while (j > 0 and j < s.len and s[j] & 0xC0 == 0x80) j -= 1;
+    return j;
 }
 
 pub fn renderJson(w: *std.Io.Writer, path: []const u8, src: []const u8, d: Diag) !void {
@@ -115,4 +137,22 @@ pub fn closest(name: []const u8, cands: []const []const u8) ?[]const u8 {
     const limit = @max(1, name.len / 3);
     if (best) |b| if (best_d <= limit or (best_d <= 2 and name.len >= 4)) return b;
     return null;
+}
+
+test "a long line is shown as a window around the error" {
+    var src: [1000]u8 = undefined;
+    @memset(&src, 'a');
+    @memcpy(src[600..603], "BAD");
+    var buf: [1024]u8 = undefined;
+    var w: std.Io.Writer = .fixed(&buf);
+    try render(&w, "f.rite", &src, .{ .span = .{ .start = 600, .end = 603 }, .code = "E000", .message = "m", .hint = null });
+    var lines = std.mem.splitScalar(u8, w.buffered(), '\n');
+    _ = lines.next();
+    const text = lines.next().?;
+    const carets = lines.next().?;
+    try std.testing.expect(text.len < 200);
+    try std.testing.expect(std.mem.startsWith(u8, text, "  ...") and std.mem.endsWith(u8, text, "..."));
+    // the carets sit under BAD
+    const at = std.mem.indexOf(u8, carets, "^^^").?;
+    try std.testing.expectEqualStrings("BAD", text[at .. at + 3]);
 }

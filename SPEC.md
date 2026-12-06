@@ -6,7 +6,8 @@ Read this once and write rite.
 
 ## Files and running
 
-- Source files end in `.rite`, UTF-8. `rite run x.rite` checks and runs; `rite check x.rite` only checks;
+- Source files end in `.rite` and are UTF-8 text (a leading byte order mark is skipped; bytes that
+  aren't UTF-8, or a `\r` without `\n` after it, are an error). `rite run x.rite` checks and runs; `rite check x.rite` only checks;
   add `--json` for machine-readable output. `rite x.rite` also runs, so `#!/usr/bin/env rite` works.
 - A program starts at `fn main()`. The top level holds `use`, `const`, `fn`, `struct` and `enum`.
 - A program can be several files: see Modules. Files, arguments and the environment come from the
@@ -295,7 +296,7 @@ give `T!`, and their messages start with the call: `fs.read("notes.txt"): no suc
 
 | Function | Gives | Notes |
 | --- | --- | --- |
-| `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text, `io` when it is over 1 GiB |
+| `read(path)` | `Str!` | the whole file; kind `invalid` when it isn't UTF-8 text, `io` when it is over 1 GiB; a fifo with no writer reads as `""` instead of waiting |
 | `lines(path)` | `List[Str]!` | the file's lines, like `s.lines()` |
 | `read_lossy(path)`, `lines_lossy(path)` | `Str!`, `List[Str]!` | the same, but bytes that aren't UTF-8 become U+FFFD (`�`): for logs and other text of unknown origin |
 | `write(path, text)` | nothing, `!` | replaces the file in one step (a new file next to it, synced to disk, renamed over it), keeps its permissions, writes through a symlink (a dangling one makes the file it points to) |

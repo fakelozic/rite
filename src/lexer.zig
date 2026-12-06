@@ -159,6 +159,9 @@ pub fn tokenizeOpts(gpa: std.mem.Allocator, src: []const u8, opts: Options) !Res
     var depth: u32 = 0;
     var i: u32 = 0;
     const n: u32 = @intCast(src.len);
+    // a UTF-8 byte order mark at the start (some Windows editors write one) is skipped
+    if (std.mem.startsWith(u8, src, "\xEF\xBB\xBF")) i = 3;
+    if (badText(src)) |bad| return fail(gpa, &list, bad.pos, bad.message, bad.fix);
     while (true) {
         // skip spaces, tabs, carriage returns and comments; turn newlines into tokens
         while (i < n) {
@@ -386,6 +389,27 @@ fn fail(gpa: std.mem.Allocator, list: *std.ArrayList(Token), pos: u32, message: 
     return .{ .tokens = try list.toOwnedSlice(gpa), .err = .{ .pos = pos, .message = message, .fix = fix } };
 }
 
+/// The first thing that makes `src` not plain UTF-8 text with `\n` (or `\r\n`) line ends.
+fn badText(src: []const u8) ?Error {
+    var i: usize = 0;
+    while (i < src.len) {
+        const c = src[i];
+        if (c < 0x80) {
+            if (c == '\r' and (i + 1 == src.len or src[i + 1] != '\n')) {
+                return .{ .pos = @intCast(i), .message = "a carriage return (\\r) without a newline after it: rite files end lines with \\n or \\r\\n", .fix = "save the file with Unix (\\n) line endings" };
+            }
+            i += 1;
+            continue;
+        }
+        const len = std.unicode.utf8ByteSequenceLength(c) catch 0;
+        if (len == 0 or i + len > src.len or !std.unicode.utf8ValidateSlice(src[i .. i + len])) {
+            return .{ .pos = @intCast(i), .message = "the file isn't UTF-8 text here", .fix = "save the file as UTF-8 (rite source is always UTF-8)" };
+        }
+        i += len;
+    }
+    return null;
+}
+
 fn isIdentStart(c: u8) bool {
     return std.ascii.isAlphabetic(c) or c == '_';
 }
@@ -437,4 +461,24 @@ test "errors" {
     const r = try tokenize(gpa, "let x = 1;");
     defer gpa.free(r.tokens);
     try std.testing.expect(r.err != null);
+}
+
+test "source text: BOM, UTF-8, line ends" {
+    const gpa = std.testing.allocator;
+    const ok = try tokenize(gpa, "\xEF\xBB\xBFfn main() {\r\n}\r\n");
+    defer gpa.free(ok.tokens);
+    try std.testing.expect(ok.err == null);
+    try std.testing.expectEqual(Tag.kw_fn, ok.tokens[0].tag);
+    try std.testing.expectEqual(@as(u32, 3), ok.tokens[0].start);
+    for ([_]struct { src: []const u8, pos: u32 }{
+        .{ .src = "let s = \"p\xe9ar\"", .pos = 10 },
+        .{ .src = "# \xff comment\nfn", .pos = 2 },
+        .{ .src = "fn main() {\r}\r", .pos = 11 },
+        .{ .src = "x\xf0\x9f\x98", .pos = 1 }, // cut short at the end
+        .{ .src = "\xEF\xBB", .pos = 0 },
+    }) |t| {
+        const r = try tokenize(gpa, t.src);
+        defer gpa.free(r.tokens);
+        try std.testing.expectEqual(t.pos, r.err.?.pos);
+    }
 }

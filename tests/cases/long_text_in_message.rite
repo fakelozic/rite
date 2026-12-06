@@ -1,0 +1,17 @@
+# expect-exit: 1
+# Long text in a message shows its start and end and its size, never all of it; a float in a
+# panic message is written as a float.
+# expect-err: aaaa...aaaa
+# expect-err: /x.txt" (1053 bytes)): no such file or directory
+use fs
+fn main()! {
+    var name = "a"
+    for i in 0..10 {
+        name = name + name
+    }
+    match fs.read("/nonexistent-rite-test/{name}/x.txt") {
+        ok(s) => print(s)
+        err(e) => print(e.message.len() < 400)
+    }
+    let s = fs.read("/nonexistent-rite-test/{name}/x.txt")?
+}

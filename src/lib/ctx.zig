@@ -88,7 +88,7 @@ pub const Ctx = struct {
 
     fn arg(c: *Ctx, w: *std.Io.Writer, a: Value) !void {
         switch (a) {
-            .str => |s| try V.writeQuoted(w, s),
+            .str => |s| try writeShort(w, s),
             .int => |n| if (c.id == .fs_chmod) try w.print("0o{o}", .{n}) else try w.print("{d}", .{n}),
             .list => |l| {
                 try w.writeByte('[');
@@ -125,9 +125,35 @@ pub const Ctx = struct {
 pub const Quoted = struct {
     s: []const u8,
     pub fn format(q: Quoted, w: *std.Io.Writer) std.Io.Writer.Error!void {
-        try V.writeQuoted(w, q.s);
+        try writeShort(w, q.s);
     }
 };
+
+/// Longest text a message quotes whole; longer text shows its start and end.
+const max_quoted = 200;
+
+/// `s` quoted; a long one as `"start...end" (N bytes)`, so a message stays readable.
+pub fn writeShort(w: *std.Io.Writer, s: []const u8) std.Io.Writer.Error!void {
+    if (s.len <= max_quoted) return V.writeQuoted(w, s);
+    const a = charStart(s, 120);
+    const b = charStart(s, s.len - 60);
+    // quoted whole into a small buffer each, then joined without the inner quotes
+    var buf: [2 * 120 + 8]u8 = undefined;
+    var bw: std.Io.Writer = .fixed(&buf);
+    V.writeQuoted(&bw, s[0..a]) catch {};
+    try w.writeAll(bw.buffered()[0 .. bw.buffered().len - 1]);
+    try w.writeAll("...");
+    bw = .fixed(&buf);
+    V.writeQuoted(&bw, s[b..]) catch {};
+    try w.writeAll(bw.buffered()[1..]);
+    try w.print(" ({d} bytes)", .{s.len});
+}
+
+fn charStart(s: []const u8, i: usize) usize {
+    var j = i;
+    while (j > 0 and j < s.len and s[j] & 0xC0 == 0x80) j -= 1;
+    return j;
+}
 
 pub fn quoted(s: []const u8) Quoted {
     return .{ .s = s };
@@ -213,8 +239,13 @@ pub fn retryOpen(c: *Ctx, dirfd: linux.fd_t, path: [*:0]const u8, flags: linux.O
     }
 }
 
+/// Open for reading. A fifo opens at once even with no writer (O_NONBLOCK), and reads as empty
+/// then, instead of waiting forever; reads block as usual afterwards (a pipe on stdin, a terminal).
 pub fn openRead(c: *Ctx, path: []const u8) SysError!linux.fd_t {
-    return retryOpen(c, AT_FDCWD, try c.z(path), .{ .ACCMODE = .RDONLY, .CLOEXEC = true }, 0);
+    const fd = try retryOpen(c, AT_FDCWD, try c.z(path), .{ .ACCMODE = .RDONLY, .CLOEXEC = true, .NONBLOCK = true }, 0);
+    const fl = linux.fcntl(fd, linux.F.GETFL, 0);
+    if (linux.errno(fl) == .SUCCESS) _ = linux.fcntl(fd, linux.F.SETFL, fl & ~@as(usize, @as(u32, @bitCast(linux.O{ .NONBLOCK = true }))));
+    return fd;
 }
 
 pub fn tooBig(c: *Ctx) I.EvalError {

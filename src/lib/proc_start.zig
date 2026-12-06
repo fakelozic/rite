@@ -95,32 +95,30 @@ fn lookup(c: *Ctx, cmd: Cmd, name: []const u8) ?[]const u8 {
     return m.get(name);
 }
 
-fn overridden(cmd: Cmd, name: []const u8, from: usize) bool {
-    for (cmd.env[from..]) |v| {
-        const kv = v.str;
-        if (kv.len > name.len and kv[name.len] == '=' and std.mem.startsWith(u8, kv, name)) return true;
-    }
-    return false;
+fn nameOf(kv: []const u8) []const u8 {
+    return kv[0..std.mem.indexOfScalar(u8, kv, '=').?];
 }
 
 fn environment(c: *Ctx, cmd: Cmd, dir_abs: ?[]const u8) RunError!ZList {
     const a = c.it.a;
+    // the last `.env` for each name wins: name -> its index in `cmd.env`
+    var last: std.StringHashMapUnmanaged(usize) = .empty;
+    for (cmd.env, 0..) |v, i| try last.put(a, nameOf(v.str), i);
     var out: std.ArrayList(?[*:0]const u8) = .empty;
-    const set_pwd = dir_abs != null and !overridden(cmd, "PWD", 0);
+    const set_pwd = dir_abs != null and !last.contains("PWD");
     if (c.it.environ) |m| {
         var iter = m.iterator();
         while (iter.next()) |kv| {
             const k = kv.key_ptr.*;
-            if (overridden(cmd, k, 0) or (set_pwd and std.mem.eql(u8, k, "PWD"))) continue;
+            if (last.contains(k) or (set_pwd and std.mem.eql(u8, k, "PWD"))) continue;
             // a value with a NUL byte can't be passed on (it can't come from the system either)
             if (std.mem.indexOfScalar(u8, kv.value_ptr.*, 0) != null) continue;
             try out.append(a, (try std.fmt.allocPrintSentinel(a, "{s}={s}", .{ k, kv.value_ptr.* }, 0)).ptr);
         }
     }
     for (cmd.env, 0..) |v, i| {
-        const kv = v.str;
-        if (overridden(cmd, kv[0..std.mem.indexOfScalar(u8, kv, '=').?], i + 1)) continue;
-        try out.append(a, (try c.z(kv)).ptr);
+        if (last.get(nameOf(v.str)).? != i) continue;
+        try out.append(a, (try c.z(v.str)).ptr);
     }
     if (set_pwd) try out.append(a, (try std.fmt.allocPrintSentinel(a, "PWD={s}", .{dir_abs.?}, 0)).ptr);
     try out.append(a, null);

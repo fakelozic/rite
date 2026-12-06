@@ -28,7 +28,19 @@ const usage =
     \\
 ;
 
-pub fn main(init: std.process.Init) !u8 {
+pub fn main(init: std.process.Init) u8 {
+    return run(init) catch |e| {
+        // what was printed before is already flushed (`run`'s defer)
+        if (e == error.OutOfMemory) {
+            std.debug.print("rite: out of memory: the program needs more memory than the system gives it (the machine's RAM, or a limit such as `ulimit -v`)\n", .{});
+        } else {
+            std.debug.print("rite: internal error: {s} (a bug in rite)\n", .{@errorName(e)});
+        }
+        return 2;
+    };
+}
+
+fn run(init: std.process.Init) !u8 {
     const arena = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
@@ -93,7 +105,13 @@ pub fn main(init: std.process.Init) !u8 {
     var diags: diag.List = .{ .gpa = arena };
     const graph = loader.load(arena, disk.provider(), file, &diags, .{}) catch |e| switch (e) {
         error.EntryUnreadable => {
-            // say why, as before modules existed
+            // say why, as before modules existed (without reading a fifo: that would wait)
+            if (std.Io.Dir.cwd().statFile(io, file, .{})) |st| {
+                if (st.kind != .file) {
+                    try errw.print("rite: can't run {s}: it isn't a regular file (it is a {s})\n", .{ file, @tagName(st.kind) });
+                    return 64;
+                }
+            } else |_| {}
             _ = std.Io.Dir.cwd().readFileAlloc(io, file, arena, .limited(64 << 20)) catch |re| {
                 try errw.print("rite: can't read {s}: {s}\n", .{ file, @errorName(re) });
                 return 64;
@@ -127,7 +145,10 @@ pub fn main(init: std.process.Init) !u8 {
     // A big stack (reserved, only touched pages cost memory) so the interpreter's own call-depth
     // limit always fires before the real stack runs out.
     var result: interp.Error!void = {};
-    const th = try std.Thread.spawn(.{ .stack_size = 1 << 30 }, runInterp, .{ &it, &result });
+    // Under a memory limit (`ulimit -v`) a smaller one is used; the depth limit still fits in it.
+    const th = for ([_]usize{ 1 << 30, 256 << 20, 64 << 20 }) |size| {
+        break std.Thread.spawn(.{ .stack_size = size }, runInterp, .{ &it, &result }) catch continue;
+    } else return error.OutOfMemory;
     th.join();
     result catch |e| {
         out.flush() catch {};
@@ -146,6 +167,24 @@ pub fn main(init: std.process.Init) !u8 {
         }
     };
     return 0;
+}
+
+/// Most lines a panic's trace shows (half from each end).
+const max_trace = 20;
+
+fn sameCall(a: interp.Frame, b: interp.Frame) bool {
+    return a.call.start == b.call.start and a.file == b.file and std.mem.eql(u8, a.name, b.name);
+}
+
+/// How many lines the trace has once runs of the same call are folded.
+fn foldedLen(trace: []const interp.Frame) usize {
+    var n: usize = 0;
+    var i: usize = 0;
+    while (i < trace.len) : (n += 1) {
+        i += 1;
+        while (i < trace.len and sameCall(trace[i], trace[i - 1])) i += 1;
+    }
+    return n;
 }
 
 fn runInterp(it: *interp.Interp, result: *interp.Error!void) void {
@@ -178,16 +217,32 @@ fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []con
     } else {
         try w.print("{s}:{d}:{d}: panic: {s}\n", .{ file, p.line, p.col, msg });
     }
-    // innermost call first; main's own frame has no call site
+    // innermost call first; main's own frame has no call site. A long trace keeps its innermost
+    // and outermost calls and says how many are left out between them.
+    const total = foldedLen(trace);
+    const keep_inner: usize = if (total > max_trace) max_trace / 2 else total;
+    const keep_outer: usize = if (total > max_trace) max_trace / 2 else 0;
     var i = trace.len;
+    var n: usize = 0;
     var first = true;
-    while (i > 0) {
+    while (i > 0) : (n += 1) {
         i -= 1;
         const fr = trace[i];
         var times: usize = 1;
-        while (i > 0 and trace[i - 1].call.start == fr.call.start and trace[i - 1].file == fr.file and std.mem.eql(u8, trace[i - 1].name, fr.name)) {
+        while (i > 0 and sameCall(trace[i - 1], fr)) {
             i -= 1;
             times += 1;
+        }
+        if (n >= keep_inner and n < total - keep_outer) {
+            if (n == keep_inner) {
+                const left = total - keep_inner - keep_outer;
+                if (json) {
+                    if (!first) try w.writeByte(',');
+                    try w.print("{{\"skipped\":{d}}}", .{left});
+                } else try w.print("  ... {d} more calls ...\n", .{left});
+                first = false;
+            }
+            continue;
         }
         const site = files[fr.file];
         const fp = diag.position(site.src, fr.call.start);
@@ -216,6 +271,7 @@ fn report(w: *std.Io.Writer, json: bool, files: []const loader.File, kind: []con
 
 test {
     _ = @import("lexer.zig");
+    _ = @import("diag.zig");
     _ = @import("loader.zig");
     _ = @import("parser.zig");
     _ = @import("parser_test.zig");

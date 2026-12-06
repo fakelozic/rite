@@ -16,6 +16,15 @@ const parser = @import("parser.zig");
 const diag = @import("diag.zig");
 
 const Allocator = std.mem.Allocator;
+
+/// `path` (symlinks followed) is a regular file.
+pub fn isRegular(arena: Allocator, path: []const u8) bool {
+    const linux = std.os.linux;
+    const z = arena.dupeSentinel(u8, path, 0) catch return false;
+    var st: linux.Statx = undefined;
+    if (linux.errno(linux.statx(linux.AT.FDCWD, z, 0, .{ .TYPE = true }, &st)) != .SUCCESS) return false;
+    return linux.S.ISREG(st.mode);
+}
 const Span = ast.Span;
 
 /// Where file contents come from. Paths given to it are what the loader built: the entry path as
@@ -50,6 +59,8 @@ pub const Disk = struct {
 
     fn read(ctx: *anyopaque, arena: Allocator, path: []const u8) ?[]const u8 {
         const d: *Disk = @ptrCast(@alignCast(ctx));
+        // only a regular file: reading a fifo would wait for a writer forever
+        if (!isRegular(arena, path)) return null;
         return std.Io.Dir.cwd().readFileAlloc(d.io, path, arena, .limited(64 << 20)) catch null;
     }
 

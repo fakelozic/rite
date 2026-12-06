@@ -127,7 +127,14 @@ fn serve(a: std.mem.Allocator, io: std.Io, env: *std.process.Environ.Map, files:
                 return 1;
             },
         };
+        // a cap on open connections, so a flood of them can't pile up threads without end
+        if (open_conns.fetchAdd(1, .monotonic) >= max_conns) {
+            _ = open_conns.fetchSub(1, .monotonic);
+            stream.close(io);
+            continue;
+        }
         const t = std.Thread.spawn(.{ .stack_size = 512 << 10 }, handle, .{ io, files, stream }) catch {
+            _ = open_conns.fetchSub(1, .monotonic);
             stream.close(io);
             continue;
         };
@@ -178,7 +185,13 @@ fn reap(io: std.Io, child: std.process.Child) void {
     _ = c.wait(io) catch {};
 }
 
+/// Connections being served now, and the most at once.
+var open_conns: std.atomic.Value(u32) = .init(0);
+const max_conns = 64;
+const idle_secs = 30;
+
 fn handle(io: std.Io, files: []const File, stream: std.Io.net.Stream) void {
+    defer _ = open_conns.fetchSub(1, .monotonic);
     defer stream.close(io);
     var rbuf: [8 << 10]u8 = undefined;
     var wbuf: [16 << 10]u8 = undefined;
@@ -186,8 +199,16 @@ fn handle(io: std.Io, files: []const File, stream: std.Io.net.Stream) void {
     var w = stream.writer(io, &wbuf);
     var http: std.http.Server = .init(&r.interface, &w.interface);
     while (true) {
+        // a connection idle this long is closed: a browser reconnects when it needs to. (Not
+        // SO_RCVTIMEO: std.Io treats the EAGAIN it causes as a bug and panics.)
+        if (r.interface.bufferedLen() == 0) {
+            var pfd = [1]std.os.linux.pollfd{.{ .fd = stream.socket.handle, .events = std.os.linux.POLL.IN, .revents = 0 }};
+            if (std.os.linux.poll(&pfd, 1, idle_secs * 1000) == 0) return;
+        }
         var req = http.receiveHead() catch return;
         respond(&req, files) catch return;
+        // `Connection: close` (or HTTP/1.0): the response said so, now do it
+        if (!req.head.keep_alive) return;
     }
 }
 
