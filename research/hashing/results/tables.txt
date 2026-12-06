@@ -1,0 +1,458 @@
+Linux 7.3.7-300.fc45.x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+MemTotal:       16185508 kB
+filesystem=btrfs
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+0.17.1
+cpu=2 default_as_bytes=1500000000 runs=3 governor=powersave
+Python 3.15.2
+go version go1.27.4 linux/amd64
+Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+   text	   data	    bss	    dec	    hex	filename
+ 274293	  19072	 307036	 600401	  92951	table-zig
+   7004	    620	      4	   7628	   1dcc	table-c-0-0
+   9032	    628	      4	   9664	   25c0	table-c-0-1
+   7545	    620	      4	   8169	   1fe9	table-c-1-0
+   9792	    628	      4	  10424	   28b8	table-c-1-1
+   8247	    620	      4	   8871	   22a7	table-c-2-0
+  10229	    628	      4	  10861	   2a6d	table-c-2-1
+ 346034	  13592	   2954	 362580	  58854	target/release/rust-table
+   text	   data	    bss	    dec	    hex	filename
+1503012	  39636	 219904	1762552	 1ae4f8	table-go
+zig_table_elf_interpreter=none
+delete_count=128_small_8_10M insert_permutation_multiplier=53 hit_permutation_multiplier=31
+run=1 key=int
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=1904 insert=24543 hit=11006 miss=17219 iterate=7340 delete=3649 after=6638 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=1 key=int
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=1844 insert=20277 hit=11340 miss=16986 iterate=313 delete=2054 after=617 sum=436932 table_bytes=32192 buckets=2048 entry=24 
+run=1 key=int
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=700 insert=16640 hit=10220 miss=16557 iterate=7455 delete=1425 after=7031 sum=436932 
+run=1 key=int
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=660 insert=25205 hit=12636 miss=17049 iterate=429 delete=86305 after=337 sum=436932 
+run=1 key=int
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=652 insert=18803 hit=13883 miss=16258 iterate=337 delete=94108 after=283 sum=872 
+run=1 key=int
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2364 insert=13256 hit=2869 miss=3194 iterate=1705 delete=781 after=1635 sum=436932 
+run=1 key=int
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10548 insert=116659 hit=113079 miss=105496 iterate=4698 delete=23020 after=6079 sum=436932 
+run=1 key=int
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10548 insert=97067 hit=106737 miss=108355 iterate=23168 delete=25240 after=22556 sum=872 
+run=1 key=int
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2984 insert=57000 hit=25000 miss=28000 iterate=26000 delete=4000 after=23000 sum=436932 
+run=1 key=int
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=1900 insert=19864 hit=7166 miss=8820 iterate=14688 delete=3558 after=9172 sum=436932 
+run=1 key=int
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1904 insert=23136 hit=9810 miss=17051 iterate=7083 delete=3913 after=7314 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=1 key=str
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=1844 insert=51431 hit=24457 miss=28854 iterate=6679 delete=5363 after=6436 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=1 key=str
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=1972 insert=33733 hit=25668 miss=27205 iterate=313 delete=3660 after=698 sum=436932 table_bytes=40192 buckets=2048 entry=32 
+run=1 key=str
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=780 insert=21237 hit=12255 miss=19532 iterate=7033 delete=1841 after=7237 sum=436932 
+run=1 key=str
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=660 insert=34777 hit=14767 miss=20580 iterate=448 delete=107302 after=335 sum=436932 
+run=1 key=str
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=704 insert=23209 hit=16325 miss=18945 iterate=1050 delete=105759 after=926 sum=872 
+run=1 key=str
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2244 insert=20180 hit=7883 miss=7506 iterate=1830 delete=1708 after=1589 sum=436932 
+run=1 key=str
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10544 insert=242003 hit=230330 miss=238315 iterate=5105 delete=40298 after=4119 sum=436932 
+run=1 key=str
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10548 insert=212504 hit=255905 miss=227298 iterate=30073 delete=44230 after=26819 sum=872 
+run=1 key=str
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2952 insert=261000 hit=142000 miss=205000 iterate=32000 delete=19000 after=29000 sum=436932 
+run=1 key=str
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=2028 insert=59146 hit=40531 miss=34772 iterate=9509 delete=6564 after=9106 sum=436932 
+run=1 key=str
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1904 insert=47068 hit=23129 miss=29544 iterate=6767 delete=5656 after=7188 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=2 key=int
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=1908 insert=60417 hit=11492 miss=17101 iterate=313 delete=1791 after=682 sum=436932 table_bytes=32192 buckets=2048 entry=24 
+run=2 key=int
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=780 insert=17070 hit=9150 miss=16180 iterate=7525 delete=1429 after=7279 sum=436932 
+run=2 key=int
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=660 insert=24838 hit=12299 miss=16923 iterate=373 delete=89087 after=284 sum=436932 
+run=2 key=int
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=652 insert=20825 hit=14247 miss=15558 iterate=332 delete=98294 after=281 sum=872 
+run=2 key=int
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2308 insert=11801 hit=2867 miss=2726 iterate=1388 delete=891 after=1467 sum=436932 
+run=2 key=int
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10548 insert=116923 hit=103537 miss=107230 iterate=4783 delete=22789 after=6238 sum=436932 
+run=2 key=int
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10548 insert=97736 hit=99119 miss=105023 iterate=23156 delete=26274 after=22276 sum=872 
+run=2 key=int
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2804 insert=57000 hit=25000 miss=28000 iterate=26000 delete=4000 after=23000 sum=436932 
+run=2 key=int
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=1900 insert=20038 hit=6713 miss=8120 iterate=9682 delete=3547 after=8862 sum=436932 
+run=2 key=int
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1844 insert=23456 hit=9822 miss=16847 iterate=6814 delete=4038 after=6859 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=2 key=int
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=1960 insert=24162 hit=11024 miss=17141 iterate=7268 delete=3581 after=6529 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=2 key=str
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=1904 insert=34408 hit=25575 miss=27021 iterate=309 delete=3581 after=652 sum=436932 table_bytes=40192 buckets=2048 entry=32 
+run=2 key=str
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=660 insert=20678 hit=13235 miss=19115 iterate=7462 delete=2063 after=7679 sum=436932 
+run=2 key=str
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=652 insert=34360 hit=14927 miss=20147 iterate=391 delete=151057 after=300 sum=436932 
+run=2 key=str
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=652 insert=22671 hit=16540 miss=18638 iterate=1049 delete=101542 after=921 sum=872 
+run=2 key=str
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2304 insert=18709 hit=7720 miss=7356 iterate=1989 delete=1593 after=1741 sum=436932 
+run=2 key=str
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10548 insert=234821 hit=228361 miss=245433 iterate=5266 delete=38954 after=3935 sum=436932 
+run=2 key=str
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10676 insert=216540 hit=213903 miss=225041 iterate=28943 delete=42798 after=26732 sum=872 
+run=2 key=str
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2952 insert=259000 hit=141000 miss=202000 iterate=32000 delete=20000 after=28000 sum=436932 
+run=2 key=str
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=2028 insert=55627 hit=44231 miss=35012 iterate=12538 delete=6711 after=9228 sum=436932 
+run=2 key=str
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1844 insert=40510 hit=22748 miss=29478 iterate=6847 delete=5621 after=7147 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=2 key=str
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=1908 insert=51427 hit=24444 miss=28549 iterate=6752 delete=5267 after=6564 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=3 key=int
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=708 insert=16320 hit=10182 miss=16254 iterate=7094 delete=1535 after=6753 sum=436932 
+run=3 key=int
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=660 insert=24526 hit=12191 miss=17373 iterate=379 delete=92374 after=275 sum=436932 
+run=3 key=int
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=700 insert=18219 hit=20652 miss=18665 iterate=378 delete=93111 after=281 sum=872 
+run=3 key=int
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2296 insert=11512 hit=2908 miss=2852 iterate=1282 delete=778 after=1419 sum=436932 
+run=3 key=int
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10548 insert=151769 hit=105176 miss=105955 iterate=4623 delete=23371 after=6485 sum=436932 
+run=3 key=int
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10548 insert=104315 hit=104345 miss=107443 iterate=23149 delete=24657 after=22219 sum=872 
+run=3 key=int
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2688 insert=54000 hit=24000 miss=27000 iterate=25000 delete=3000 after=23000 sum=436932 
+run=3 key=int
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=1900 insert=21268 hit=6845 miss=7524 iterate=9171 delete=3221 after=8298 sum=436932 
+run=3 key=int
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1972 insert=22874 hit=10319 miss=17212 iterate=6811 delete=4058 after=7692 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=3 key=int
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=2084 insert=24748 hit=11018 miss=16773 iterate=7756 delete=3609 after=6737 sum=436932 table_bytes=49152 buckets=2048 entry=24 
+run=3 key=int
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=2076 insert=21594 hit=10866 miss=17093 iterate=309 delete=1780 after=607 sum=436932 table_bytes=32192 buckets=2048 entry=24 
+run=3 key=str
+n=1000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=712 insert=19944 hit=11784 miss=21179 iterate=6674 delete=1901 after=6824 sum=436932 
+run=3 key=str
+n=1000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=660 insert=32774 hit=15365 miss=20054 iterate=390 delete=109676 after=285 sum=436932 
+run=3 key=str
+n=1000 case=zig-set as_bytes=1500000000 peak_rss_kib=700 insert=24249 hit=16591 miss=18755 iterate=1060 delete=101127 after=922 sum=872 
+run=3 key=str
+n=1000 case=rust as_bytes=1500000000 peak_rss_kib=2340 insert=18218 hit=7876 miss=7412 iterate=1811 delete=1610 after=1570 sum=436932 
+run=3 key=str
+n=1000 case=python-dict as_bytes=1500000000 peak_rss_kib=10548 insert=234454 hit=228401 miss=249806 iterate=4683 delete=40703 after=4155 sum=436932 
+run=3 key=str
+n=1000 case=python-set as_bytes=1500000000 peak_rss_kib=10604 insert=218791 hit=215559 miss=226912 iterate=29497 delete=42312 after=26694 sum=872 
+run=3 key=str
+n=1000 case=lua as_bytes=1500000000 peak_rss_kib=2792 insert=287000 hit=173000 miss=233000 iterate=32000 delete=23000 after=28000 sum=436932 
+run=3 key=str
+n=1000 case=go as_bytes=1500000000 peak_rss_kib=2028 insert=59352 hit=43332 miss=33473 iterate=9568 delete=6034 after=9067 sum=436932 
+run=3 key=str
+n=1000 case=linear as_bytes=1500000000 peak_rss_kib=1960 insert=39755 hit=22914 miss=30006 iterate=6734 delete=5645 after=6881 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=3 key=str
+n=1000 case=robin as_bytes=1500000000 peak_rss_kib=1960 insert=51718 hit=24509 miss=28711 iterate=6566 delete=5233 after=6433 sum=436932 table_bytes=65536 buckets=2048 entry=32 
+run=3 key=str
+n=1000 case=dense as_bytes=1500000000 peak_rss_kib=1908 insert=36342 hit=25446 miss=27111 iterate=308 delete=3498 after=650 sum=436932 table_bytes=40192 buckets=2048 entry=32 
+run=1 key=int
+n=1000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=1968 insert=19218 hit=10929 miss=16752 iterate=313 delete=1777 after=616 sum=436932 table_bytes=32192 buckets=2048 entry=24 sorted=63827 
+run=1 key=int
+n=1000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=660 clone=13178 reinsert=9330 insert=23485 hit=12416 miss=16986 iterate=369 delete=91193 after=368 sum=436932 
+run=1 key=str
+n=1000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=2140 insert=36029 hit=25400 miss=27197 iterate=310 delete=3525 after=661 sum=436932 table_bytes=40192 buckets=2048 entry=32 sorted=103536 
+run=1 key=str
+n=1000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=660 clone=14407 reinsert=18046 insert=32523 hit=15033 miss=20285 iterate=367 delete=108467 after=340 sum=436932 
+run=1 key=int
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=4788 insert=3670838 hit=2603785 miss=3026162 iterate=318189 delete=7842 after=955194 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=1 key=int
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=4660 insert=2419094 hit=2485699 miss=3202093 iterate=44109 delete=3865 after=45409 sum=4993699920 table_bytes=2924288 buckets=131072 entry=24 
+run=1 key=int
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=2708 insert=1843189 hit=1652085 miss=2466850 iterate=286089 delete=2197 after=270271 sum=4993699920 
+run=1 key=int
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=4628 insert=2146203 hit=1931062 miss=1683291 iterate=25225 delete=32245603 after=26189 sum=4993699920 
+run=1 key=int
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=3732 insert=1728980 hit=1478075 miss=1518754 iterate=39907 delete=31563177 after=39497 sum=99872 
+run=1 key=int
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=4484 insert=980540 hit=443260 miss=371102 iterate=119161 delete=1601 after=111964 sum=4993699920 
+run=1 key=int
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=23576 insert=26986121 hit=16671254 miss=12640508 iterate=452103 delete=36918 after=491451 sum=4993699920 
+run=1 key=int
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=19048 insert=15921997 hit=20634132 miss=14588879 iterate=2469880 delete=45272 after=2267505 sum=99872 
+run=1 key=int
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=7408 insert=6148000 hit=2809000 miss=3258000 iterate=2508000 delete=6000 after=2340000 sum=4993699920 
+run=1 key=int
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=4204 insert=2620416 hit=1210213 miss=2753595 iterate=718675 delete=5739 after=711008 sum=4993699920 
+run=1 key=int
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=4916 insert=2878763 hit=1753191 miss=3098589 iterate=266880 delete=8568 after=331830 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=1 key=str
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=5928 insert=7665233 hit=4288283 miss=4753608 iterate=326784 delete=8748 after=277180 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=1 key=str
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=5544 insert=4704432 hit=5697470 miss=5464401 iterate=53947 delete=9796 after=64226 sum=4993699920 table_bytes=3724288 buckets=131072 entry=32 
+run=1 key=str
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=3220 insert=2208107 hit=1853856 miss=2907239 iterate=285536 delete=2741 after=277184 sum=4993699920 
+run=1 key=str
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=5012 insert=4577134 hit=2288369 miss=2021716 iterate=25270 delete=35270867 after=33139 sum=4993699920 
+run=1 key=str
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=4116 insert=2339275 hit=2080645 miss=1876618 iterate=104099 delete=37714444 after=109034 sum=99872 
+run=1 key=str
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=5676 insert=1715358 hit=1169660 miss=1230799 iterate=114480 delete=2630 after=117811 sum=4993699920 
+run=1 key=str
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=24328 insert=31007181 hit=45977829 miss=26836527 iterate=392042 delete=59564 after=400140 sum=4993699920 
+run=1 key=str
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=21560 insert=25824490 hit=26525667 miss=25617481 iterate=5390435 delete=72587 after=4885073 sum=99872 
+run=1 key=str
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=17320 insert=27070000 hit=17169000 miss=34254000 iterate=10831000 delete=71000 after=8848000 sum=4993699920 
+run=1 key=str
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=10476 insert=9116244 hit=8817299 miss=5533259 iterate=712988 delete=11751 after=724054 sum=4993699920 
+run=1 key=str
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=5812 insert=6032465 hit=3946594 miss=4569403 iterate=315415 delete=12811 after=291038 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=2 key=int
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=4724 insert=2301008 hit=2464042 miss=3223565 iterate=43983 delete=3688 after=45259 sum=4993699920 table_bytes=2924288 buckets=131072 entry=24 
+run=2 key=int
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=2708 insert=1831556 hit=1536961 miss=2461069 iterate=276390 delete=2210 after=269594 sum=4993699920 
+run=2 key=int
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=4500 insert=2089903 hit=1835444 miss=1681650 iterate=30566 delete=32168324 after=26173 sum=4993699920 
+run=2 key=int
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=3732 insert=1746785 hit=1483605 miss=1527107 iterate=37793 delete=31135321 after=40798 sum=99872 
+run=2 key=int
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=4632 insert=1005693 hit=416493 miss=471633 iterate=108187 delete=1584 after=101822 sum=4993699920 
+run=2 key=int
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=23536 insert=26996924 hit=16711810 miss=12634838 iterate=481168 delete=60975 after=620051 sum=4993699920 
+run=2 key=int
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=19108 insert=14997246 hit=14012590 miss=11982160 iterate=2234405 delete=34455 after=2205409 sum=99872 
+run=2 key=int
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=7472 insert=5993000 hit=2749000 miss=3091000 iterate=2324000 delete=5000 after=2274000 sum=4993699920 
+run=2 key=int
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=4204 insert=2471404 hit=1218359 miss=2230608 iterate=714666 delete=5476 after=709021 sum=4993699920 
+run=2 key=int
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=4788 insert=2670412 hit=1756017 miss=3320302 iterate=284184 delete=8812 after=306752 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=2 key=int
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=5020 insert=3455070 hit=2549953 miss=2469524 iterate=313556 delete=6563 after=270272 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=2 key=str
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=5428 insert=4322755 hit=5690198 miss=4870767 iterate=54471 delete=9228 after=55891 sum=4993699920 table_bytes=3724288 buckets=131072 entry=32 
+run=2 key=str
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=3220 insert=2204493 hit=1854463 miss=2887328 iterate=292208 delete=2818 after=284179 sum=4993699920 
+run=2 key=str
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=5012 insert=4109089 hit=2557901 miss=2044013 iterate=26249 delete=34618448 after=25225 sum=4993699920 
+run=2 key=str
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=4116 insert=2320394 hit=2056310 miss=1873133 iterate=104083 delete=37729190 after=109377 sum=99872 
+run=2 key=str
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=5436 insert=1717096 hit=1186103 miss=1206028 iterate=115024 delete=2651 after=116853 sum=4993699920 
+run=2 key=str
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=24332 insert=33087530 hit=47831141 miss=31041638 iterate=444906 delete=74745 after=420734 sum=4993699920 
+run=2 key=str
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=21496 insert=27889888 hit=35479603 miss=27244220 iterate=6319423 delete=72369 after=6039165 sum=99872 
+run=2 key=str
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=17068 insert=33093000 hit=29013000 miss=30406000 iterate=8734000 delete=46000 after=7066000 sum=4993699920 
+run=2 key=str
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=10476 insert=9164570 hit=8806093 miss=5599179 iterate=716080 delete=12276 after=717105 sum=4993699920 
+run=2 key=str
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=5872 insert=6033521 hit=3909623 miss=4599754 iterate=278877 delete=10418 after=302221 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=2 key=str
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=6068 insert=7344036 hit=4314996 miss=4251669 iterate=298611 delete=9096 after=306793 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=3 key=int
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=2708 insert=1821439 hit=1548385 miss=2417893 iterate=294015 delete=2272 after=268962 sum=4993699920 
+run=3 key=int
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=4628 insert=2074631 hit=1817777 miss=1625134 iterate=25227 delete=31904539 after=27901 sum=4993699920 
+run=3 key=int
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=3732 insert=1771505 hit=1449448 miss=1519453 iterate=39846 delete=31189927 after=40514 sum=99872 
+run=3 key=int
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=4484 insert=985555 hit=411299 miss=434569 iterate=125281 delete=1590 after=120161 sum=4993699920 
+run=3 key=int
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=23672 insert=26634788 hit=17103690 miss=12304203 iterate=459341 delete=36125 after=445986 sum=4993699920 
+run=3 key=int
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=19048 insert=14505226 hit=13875712 miss=11705227 iterate=2290687 delete=33948 after=2224974 sum=99872 
+run=3 key=int
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=7216 insert=6218000 hit=2886000 miss=3530000 iterate=2426000 delete=6000 after=2406000 sum=4993699920 
+run=3 key=int
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=4204 insert=2593167 hit=1212044 miss=2199527 iterate=721669 delete=5570 after=722077 sum=4993699920 
+run=3 key=int
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=5020 insert=2725017 hit=1769485 miss=3110941 iterate=266765 delete=8970 after=302105 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=3 key=int
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=4904 insert=3316129 hit=2519724 miss=2458545 iterate=314083 delete=6941 after=269775 sum=4993699920 table_bytes=3145728 buckets=131072 entry=24 
+run=3 key=int
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=4660 insert=2307805 hit=2482196 miss=3188808 iterate=43958 delete=4194 after=45359 sum=4993699920 table_bytes=2924288 buckets=131072 entry=24 
+run=3 key=str
+n=100000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=3220 insert=2210709 hit=1852574 miss=2889251 iterate=285552 delete=2761 after=277305 sum=4993699920 
+run=3 key=str
+n=100000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=5012 insert=4602896 hit=2351080 miss=2656527 iterate=33108 delete=34251650 after=29600 sum=4993699920 
+run=3 key=str
+n=100000 case=zig-set as_bytes=1500000000 peak_rss_kib=4116 insert=2316729 hit=2114154 miss=1863477 iterate=104052 delete=36382762 after=111280 sum=99872 
+run=3 key=str
+n=100000 case=rust as_bytes=1500000000 peak_rss_kib=5476 insert=1738542 hit=1208758 miss=1208460 iterate=114942 delete=2607 after=121049 sum=4993699920 
+run=3 key=str
+n=100000 case=python-dict as_bytes=1500000000 peak_rss_kib=24328 insert=31438002 hit=31489265 miss=25570020 iterate=388361 delete=62678 after=384581 sum=4993699920 
+run=3 key=str
+n=100000 case=python-set as_bytes=1500000000 peak_rss_kib=21560 insert=26295699 hit=29460960 miss=28659909 iterate=6150209 delete=72010 after=5913489 sum=99872 
+run=3 key=str
+n=100000 case=lua as_bytes=1500000000 peak_rss_kib=17132 insert=27837000 hit=17804000 miss=26558000 iterate=7328000 delete=37000 after=4722000 sum=4993699920 
+run=3 key=str
+n=100000 case=go as_bytes=1500000000 peak_rss_kib=10476 insert=8946664 hit=8846151 miss=5610552 iterate=709384 delete=11561 after=723174 sum=4993699920 
+run=3 key=str
+n=100000 case=linear as_bytes=1500000000 peak_rss_kib=5812 insert=6119157 hit=3914733 miss=4642177 iterate=281743 delete=10378 after=279031 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=3 key=str
+n=100000 case=robin as_bytes=1500000000 peak_rss_kib=5872 insert=7327520 hit=4288744 miss=4311075 iterate=307413 delete=8556 after=281851 sum=4993699920 table_bytes=4194304 buckets=131072 entry=32 
+run=3 key=str
+n=100000 case=dense as_bytes=1500000000 peak_rss_kib=5492 insert=4404353 hit=5670760 miss=4865398 iterate=53930 delete=9714 after=63947 sum=4993699920 table_bytes=3724288 buckets=131072 entry=32 
+run=1 key=int
+n=100000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=9396 insert=2350600 hit=2498732 miss=3366557 iterate=58755 delete=5025 after=49636 sum=4993699920 table_bytes=2924288 buckets=131072 entry=24 sorted=7042889 
+run=1 key=int
+n=100000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=8596 clone=1364122 reinsert=2101544 insert=2197748 hit=2324144 miss=1626381 iterate=25297 delete=32689043 after=31029 sum=4993699920 
+run=1 key=str
+n=100000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=11700 insert=4315723 hit=5957005 miss=4918578 iterate=55442 delete=10236 after=65261 sum=4993699920 table_bytes=3724288 buckets=131072 entry=32 sorted=15007137 
+run=1 key=str
+n=100000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=9376 clone=1471596 reinsert=2298036 insert=4643992 hit=2228144 miss=2004304 iterate=25217 delete=34212681 after=26676 sum=4993699920 
+run=1 key=int
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=394932 insert=466820817 hit=315278954 miss=369229458 iterate=64665041 delete=1036 after=57488442 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=1 key=int
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=301620 insert=480826253 hit=567095327 miss=831923215 iterate=9961420 delete=2027 after=9962604 sum=49999969999992 table_bytes=307108864 buckets=16777216 entry=24 
+run=1 key=int
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=279060 insert=423166150 hit=362695709 miss=360193832 iterate=45835718 delete=1177 after=47017955 sum=49999969999992 
+run=1 key=int
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=326932 insert=514805328 hit=850014498 miss=549963606 iterate=3993269 delete=833177009 after=4037775 sum=49999969999992 
+run=1 key=int
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=248852 insert=517357355 hit=1073593420 miss=768188139 iterate=6474883 delete=1000716329 after=6230715 sum=9999992 
+run=1 key=int
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=280880 insert=464751352 hit=311114231 miss=123464273 iterate=19607623 delete=1872 after=19235791 sum=49999969999992 
+run=1 key=int
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1118792 insert=4203271742 hit=4966972058 miss=3646093472 iterate=43976501 delete=19160 after=43543104 sum=49999969999992 
+run=1 key=int
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=739972 insert=2929718503 hit=3253969937 miss=2574302626 iterate=674963522 delete=23608 after=648349994 sum=9999992 
+run=1 key=int
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=592496 insert=1777890000 hit=1072420000 miss=1068110000 iterate=213620000 delete=3000 after=211486000 sum=49999969999992 
+run=1 key=int
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=299244 insert=987845068 hit=366136173 miss=369060425 iterate=75491657 delete=2044 after=74340067 sum=49999969999992 
+run=1 key=int
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=395048 insert=445951676 hit=291108972 miss=666391797 iterate=61753610 delete=1399 after=63655541 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=1 key=str
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=526132 insert=1534402548 hit=1265844716 miss=1252722669 iterate=67100693 delete=1971 after=64226753 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=1 key=str
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=379880 insert=1506646983 hit=2380093677 miss=1904443197 iterate=13899253 delete=3079 after=13595979 sum=49999969999992 table_bytes=387108864 buckets=16777216 entry=32 
+run=1 key=str
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=344596 insert=516415807 hit=456630414 miss=437977378 iterate=49115992 delete=1447 after=50521621 sum=49999969999992 
+run=1 key=str
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=365972 insert=1459686009 hit=1126588497 miss=695748102 iterate=4157550 delete=904195083 after=4254865 sum=49999969999992 
+run=1 key=str
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=287892 insert=663593172 hit=1055761732 miss=677698872 iterate=12155679 delete=996521894 after=11996795 sum=9999992 
+run=1 key=str
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=411908 insert=526460079 hit=534510043 miss=273872303 iterate=23056089 delete=1952 after=23217291 sum=49999969999992 
+run=1 key=str
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1191836 insert=4852977317 hit=6517297254 miss=4599617018 iterate=42946484 delete=19790 after=42065561 sum=49999969999992 
+run=1 key=str
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=900496 insert=3391721942 hit=3956170667 miss=3398275036 iterate=671974233 delete=27974 after=657602257 sum=9999992 
+run=1 key=str
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=1463280 insert=6418812000 hit=4483500000 miss=5178640000 iterate=1451852000 delete=12000 after=1439311000 sum=49999969999992 
+run=1 key=str
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=849960 insert=1689162685 hit=2476032689 miss=1777963794 iterate=77966322 delete=4092 after=77846754 sum=49999969999992 
+run=1 key=str
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=526120 insert=1384614668 hit=1193850392 miss=1297961970 iterate=66621218 delete=2770 after=65538249 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=2 key=int
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=301684 insert=468172107 hit=571480262 miss=831138136 iterate=10541053 delete=1736 after=10900132 sum=49999969999992 table_bytes=307108864 buckets=16777216 entry=24 
+run=2 key=int
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=279060 insert=406056040 hit=337239893 miss=364545568 iterate=46967816 delete=1131 after=48499553 sum=49999969999992 
+run=2 key=int
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=326932 insert=509281426 hit=856565956 miss=538308743 iterate=4051295 delete=835827092 after=4046092 sum=49999969999992 
+run=2 key=int
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=248852 insert=453237305 hit=703567269 miss=503673289 iterate=5463228 delete=849607239 after=6018714 sum=9999992 
+run=2 key=int
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=281000 insert=303643400 hit=206220086 miss=110064159 iterate=18964457 delete=1315 after=19481084 sum=49999969999992 
+run=2 key=int
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1118608 insert=3904069711 hit=4770765128 miss=3329189812 iterate=43114083 delete=17129 after=42646303 sum=49999969999992 
+run=2 key=int
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=739272 insert=2792690996 hit=3115943950 miss=2462993790 iterate=634255628 delete=24954 after=632736168 sum=9999992 
+run=2 key=int
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=592496 insert=1711665000 hit=1042593000 miss=1060775000 iterate=212078000 delete=3000 after=211344000 sum=49999969999992 
+run=2 key=int
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=299116 insert=991809138 hit=373963645 miss=379969802 iterate=76847546 delete=3276 after=76004029 sum=49999969999992 
+run=2 key=int
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=394996 insert=416068825 hit=267375013 miss=619337857 iterate=57799977 delete=1006 after=62642196 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=2 key=int
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=394932 insert=457635844 hit=298490175 miss=365794047 iterate=62436310 delete=950 after=60179267 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=2 key=str
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=379828 insert=1419010740 hit=2268823141 miss=1800551637 iterate=12758452 delete=2259 after=12916498 sum=49999969999992 table_bytes=387108864 buckets=16777216 entry=32 
+run=2 key=str
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=344596 insert=472892542 hit=424750722 miss=375772840 iterate=46943909 delete=1292 after=48313099 sum=49999969999992 
+run=2 key=str
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=365972 insert=1435726089 hit=1081661031 miss=684213030 iterate=4085605 delete=850853329 after=4123192 sum=49999969999992 
+run=2 key=str
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=287892 insert=634184549 hit=1008340385 miss=658385746 iterate=12095958 delete=948676034 after=12167492 sum=9999992 
+run=2 key=str
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=411832 insert=487007139 hit=497517037 miss=222604871 iterate=22037607 delete=1528 after=22077366 sum=49999969999992 
+run=2 key=str
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1192540 insert=4567315076 hit=6197964746 miss=4573958383 iterate=45129636 delete=29672 after=45850152 sum=49999969999992 
+run=2 key=str
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=900628 insert=3372816267 hit=4067494447 miss=3405847205 iterate=670367365 delete=29698 after=673614927 sum=9999992 
+run=2 key=str
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=1463268 insert=6671073000 hit=4721816000 miss=5474355000 iterate=1513791000 delete=12000 after=1531198000 sum=49999969999992 
+run=2 key=str
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=852308 insert=1814112559 hit=2626514962 miss=1959957987 iterate=84711418 delete=6698 after=84685876 sum=49999969999992 
+run=2 key=str
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=526004 insert=1471133481 hit=1247363317 miss=1382704277 iterate=68489897 delete=2182 after=69888785 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=2 key=str
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=526068 insert=1550950619 hit=1264400442 miss=1277521661 iterate=70605084 delete=1811 after=65708391 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=3 key=int
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=279060 insert=445045324 hit=380767420 miss=443123156 iterate=52468673 delete=1506 after=50991978 sum=49999969999992 
+run=3 key=int
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=326932 insert=555604527 hit=910452522 miss=596097449 iterate=4244308 delete=887007900 after=4283595 sum=49999969999992 
+run=3 key=int
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=248852 insert=475516454 hit=781412229 miss=547233569 iterate=5723412 delete=878693747 after=5989888 sum=9999992 
+run=3 key=int
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=280832 insert=346598292 hit=237621323 miss=115673479 iterate=20008923 delete=1692 after=19778667 sum=49999969999992 
+run=3 key=int
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1118476 insert=4211779646 hit=5031009259 miss=3609682944 iterate=46151332 delete=19135 after=46008722 sum=49999969999992 
+run=3 key=int
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=739468 insert=2964531292 hit=3284896909 miss=2471604605 iterate=611282047 delete=24402 after=616158828 sum=9999992 
+run=3 key=int
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=592496 insert=1760137000 hit=1104070000 miss=1115072000 iterate=228440000 delete=4000 after=226422000 sum=49999969999992 
+run=3 key=int
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=299244 insert=1032382492 hit=387967778 miss=387011653 iterate=78184930 delete=3447 after=76749205 sum=49999969999992 
+run=3 key=int
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=394996 insert=430381548 hit=277184980 miss=645545563 iterate=59804296 delete=1912 after=62859612 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=3 key=int
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=395060 insert=471852473 hit=310260319 miss=379951511 iterate=64867051 delete=1275 after=59264495 sum=49999969999992 table_bytes=402653184 buckets=16777216 entry=24 
+run=3 key=int
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=301748 insert=502581127 hit=584320831 miss=875001303 iterate=10381141 delete=1552 after=10494053 sum=49999969999992 table_bytes=307108864 buckets=16777216 entry=24 
+run=3 key=str
+n=10000000 case=zig-sparse as_bytes=1500000000 peak_rss_kib=344596 insert=513771842 hit=455852728 miss=428490425 iterate=49250812 delete=1310 after=50259935 sum=49999969999992 
+run=3 key=str
+n=10000000 case=zig-ordered as_bytes=1500000000 peak_rss_kib=365972 insert=1456428935 hit=1148196011 miss=709922289 iterate=4324923 delete=905364733 after=4270949 sum=49999969999992 
+run=3 key=str
+n=10000000 case=zig-set as_bytes=1500000000 peak_rss_kib=287892 insert=673071772 hit=1049205703 miss=694078850 iterate=12420416 delete=1047691344 after=13123331 sum=9999992 
+run=3 key=str
+n=10000000 case=rust as_bytes=1500000000 peak_rss_kib=412048 insert=567149867 hit=588215756 miss=310092071 iterate=23658713 delete=3088 after=23481248 sum=49999969999992 
+run=3 key=str
+n=10000000 case=python-dict as_bytes=1500000000 peak_rss_kib=1192284 insert=4929595428 hit=6484803869 miss=4793709478 iterate=44709850 delete=25209 after=43051596 sum=49999969999992 
+run=3 key=str
+n=10000000 case=python-set as_bytes=1500000000 peak_rss_kib=900404 insert=3474517491 hit=4104145986 miss=3441067886 iterate=675829189 delete=30425 after=674831386 sum=9999992 
+run=3 key=str
+n=10000000 case=lua as_bytes=1500000000 peak_rss_kib=1463276 insert=6799910000 hit=4773178000 miss=5541845000 iterate=1580904000 delete=13000 after=1594227000 sum=49999969999992 
+run=3 key=str
+n=10000000 case=go as_bytes=1500000000 failure_exit=2
+diagnostic=out_of_memory
+n=10000000 case=go as_bytes=3000000000 peak_rss_kib=868728 insert=1963513986 hit=3101830319 miss=1804180541 iterate=86169030 delete=7905 after=87514590 sum=49999969999992 
+run=3 key=str
+n=10000000 case=linear as_bytes=1500000000 peak_rss_kib=526260 insert=1581116784 hit=1390319728 miss=1512046572 iterate=80970870 delete=2848 after=71518618 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=3 key=str
+n=10000000 case=robin as_bytes=1500000000 peak_rss_kib=526236 insert=1609012879 hit=1312413064 miss=1275101325 iterate=70316476 delete=1406 after=66130151 sum=49999969999992 table_bytes=536870912 buckets=16777216 entry=32 
+run=3 key=str
+n=10000000 case=dense as_bytes=1500000000 peak_rss_kib=379828 insert=1493621369 hit=2517684018 miss=2026455561 iterate=14137971 delete=2762 after=16106281 sum=49999969999992 table_bytes=387108864 buckets=16777216 entry=32 
+run=1 key=int
+n=10000000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=770484 insert=515384084 hit=686379235 miss=882939298 iterate=10311724 delete=1634 after=10606455 sum=49999969999992 table_bytes=307108864 buckets=16777216 entry=24 sorted=921004998 
+run=1 key=int
+n=10000000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=653420 clone=289612517 reinsert=505894892 insert=644731715 hit=959526539 miss=567616989 iterate=4173184 delete=838354484 after=4145619 sum=49999969999992 
+run=1 key=str
+n=10000000 case=dense-sort-one-sample as_bytes=1500000000 peak_rss_kib=1004980 insert=1420345612 hit=2313112660 miss=1827627860 iterate=13250038 delete=2988 after=13069679 sum=49999969999992 table_bytes=387108864 buckets=16777216 entry=32 sorted=1909677107 
+run=1 key=str
+n=10000000 case=zig-copy-one-sample as_bytes=1500000000 peak_rss_kib=731540 clone=299218686 reinsert=531119776 insert=1395747124 hit=1093305674 miss=674623162 iterate=4183159 delete=841713193 after=4173156 sum=49999969999992 

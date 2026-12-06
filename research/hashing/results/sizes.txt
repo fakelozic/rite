@@ -1,0 +1,17 @@
+Linux 7.3.7-300.fc45.x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+MemTotal:       16185508 kB
+filesystem=btrfs
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+0.17.1
+cpu=2 default_as_bytes=1500000000 runs=3 governor=powersave
+hash=zig_wyhash text_rodata_bytes=885
+hash=zig_wy_stream text_rodata_bytes=1615
+hash=zig_xxh3 text_rodata_bytes=10231
+hash=zig_xxh64 text_rodata_bytes=2802
+hash=zig_city64 text_rodata_bytes=1729
+hash=zig_sip13 text_rodata_bytes=583
+hash=zig_int text_rodata_bytes=1000

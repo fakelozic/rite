@@ -1,0 +1,612 @@
+lua-5.4.9.tar.gz: OK
+Linux 7.3.7-300.fc45.x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+MemTotal:       16185508 kB
+filesystem=btrfs
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+Lua 5.4.9  Copyright (C) 1994-2026 Lua.org, PUC-Rio
+Python 3.15.2
+go version go1.27.4 linux/amd64
+cpu=2 as_bytes=1500000000 runs=3 warmup_n=100000 governor=powersave
+   text	   data	    bss	    dec	    hex	filename
+   4616	    588	      4	   5208	   1458	closure-c
+   text	   data	    bss	    dec	    hex	filename
+1500313	  39652	 219904	1759869	 1ada7d	closure-go
+bench.go:23:14: f does not escape
+bench.go:16:8: func literal does not escape
+run=1 case=1
+repr=flat-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1199827 sum=500023500000
+mode=filter chunk=1000000 ns=1199138 sum=250000000000
+mode=map chunk=1024 ns=1171946 sum=500023500000
+mode=filter chunk=1024 ns=1155413 sum=250000000000
+mode=map chunk=1 ns=3127979 sum=500023500000
+mode=filter chunk=1 ns=3843903 sum=250000000000
+peak_rss_kib=1836
+run=1 case=2
+repr=flat-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1205667 sum=500023500000
+mode=filter chunk=1000000 ns=1199237 sum=250000000000
+mode=map chunk=1024 ns=1223717 sum=500023500000
+mode=filter chunk=1024 ns=1331061 sum=250000000000
+mode=map chunk=1 ns=7337296 sum=500023500000
+mode=filter chunk=1 ns=8109490 sum=250000000000
+peak_rss_kib=1836
+run=1 case=3
+repr=linked-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1007169 sum=500023500000
+mode=filter chunk=1000000 ns=1007241 sum=250000000000
+mode=map chunk=1024 ns=1021667 sum=500023500000
+mode=filter chunk=1024 ns=1020301 sum=250000000000
+mode=map chunk=1 ns=3586322 sum=500023500000
+mode=filter chunk=1 ns=4785460 sum=250000000000
+peak_rss_kib=1708
+run=1 case=4
+repr=linked-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1011706 sum=500023500000
+mode=filter chunk=1000000 ns=1009178 sum=250000000000
+mode=map chunk=1024 ns=1024466 sum=500023500000
+mode=filter chunk=1024 ns=1026852 sum=250000000000
+mode=map chunk=1 ns=12039397 sum=500023500000
+mode=filter chunk=1 ns=12193274 sum=250000000000
+peak_rss_kib=1708
+run=1 case=5
+repr=upvalue-open n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1217257 sum=500023500000
+mode=filter chunk=1000000 ns=1197120 sum=250000000000
+mode=map chunk=1024 ns=1204267 sum=500023500000
+mode=filter chunk=1024 ns=1204616 sum=250000000000
+mode=map chunk=1 ns=4357018 sum=500023500000
+mode=filter chunk=1 ns=5033928 sum=250000000000
+peak_rss_kib=1708
+run=1 case=6
+repr=upvalue-closed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1206291 sum=500023500000
+mode=filter chunk=1000000 ns=1195445 sum=250000000000
+mode=map chunk=1024 ns=1231968 sum=500023500000
+mode=filter chunk=1024 ns=1234718 sum=250000000000
+mode=map chunk=1 ns=29809670 sum=500023500000
+mode=filter chunk=1 ns=29324425 sum=250000000000
+peak_rss_kib=1832
+run=1 case=7
+repr=flat-boxed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1181417 sum=500023500000
+mode=filter chunk=1000000 ns=1154375 sum=250000000000
+mode=map chunk=1024 ns=1157712 sum=500023500000
+mode=filter chunk=1024 ns=1158552 sum=250000000000
+mode=map chunk=1 ns=3448734 sum=500023500000
+mode=filter chunk=1 ns=3730753 sum=250000000000
+peak_rss_kib=1708
+run=1 case=8
+repr=python n=1000000
+mode=map chunk=1000000 ns=72962323 sum=500023500000
+mode=filter chunk=1000000 ns=84367631 sum=250000000000
+mode=map chunk=1024 ns=73769461 sum=500023500000
+mode=filter chunk=1024 ns=79475727 sum=250000000000
+mode=map chunk=1 ns=303780710 sum=500023500000
+mode=filter chunk=1 ns=327655859 sum=250000000000
+peak_rss_kib=10164
+run=1 case=9
+repr=lua n=1000000
+mode=map chunk=1000000 ns=21919000 sum=500023500000
+mode=filter chunk=1000000 ns=25095000 sum=250000000000
+mode=map chunk=1024 ns=24129999 sum=500023500000
+mode=filter chunk=1024 ns=27256000 sum=250000000000
+mode=map chunk=1 ns=218206000 sum=500023500000
+mode=filter chunk=1 ns=216114000 sum=250000000000
+peak_rss_kib=2636
+run=1 case=10
+repr=go n=1000000
+mode=map chunk=1000000 ns=1105365 sum=500023500000 heap_allocs=0
+mode=filter chunk=1000000 ns=1147600 sum=250000000000 heap_allocs=0
+mode=map chunk=1024 ns=1156749 sum=500023500000 heap_allocs=0
+mode=filter chunk=1024 ns=1147539 sum=250000000000 heap_allocs=0
+mode=map chunk=1 ns=2840085 sum=500023500000 heap_allocs=0
+mode=filter chunk=1 ns=2588486 sum=250000000000 heap_allocs=0
+peak_rss_kib=2536
+run=1 case=0
+repr=direct-slots n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1201088 sum=500023500000
+mode=filter chunk=1000000 ns=1200379 sum=250000000000
+mode=map chunk=1024 ns=1219918 sum=500023500000
+mode=filter chunk=1024 ns=1204428 sum=250000000000
+mode=map chunk=1 ns=3399318 sum=500023500000
+mode=filter chunk=1 ns=3961024 sum=250000000000
+peak_rss_kib=1772
+run=2 case=2
+repr=flat-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1201887 sum=500023500000
+mode=filter chunk=1000000 ns=1195004 sum=250000000000
+mode=map chunk=1024 ns=1207187 sum=500023500000
+mode=filter chunk=1024 ns=1215374 sum=250000000000
+mode=map chunk=1 ns=6924590 sum=500023500000
+mode=filter chunk=1 ns=8111988 sum=250000000000
+peak_rss_kib=1708
+run=2 case=3
+repr=linked-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1006618 sum=500023500000
+mode=filter chunk=1000000 ns=1006500 sum=250000000000
+mode=map chunk=1024 ns=1018138 sum=500023500000
+mode=filter chunk=1024 ns=1019758 sum=250000000000
+mode=map chunk=1 ns=3515630 sum=500023500000
+mode=filter chunk=1 ns=4618054 sum=250000000000
+peak_rss_kib=1836
+run=2 case=4
+repr=linked-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1008055 sum=500023500000
+mode=filter chunk=1000000 ns=1009661 sum=250000000000
+mode=map chunk=1024 ns=1024655 sum=500023500000
+mode=filter chunk=1024 ns=1027124 sum=250000000000
+mode=map chunk=1 ns=12256521 sum=500023500000
+mode=filter chunk=1 ns=12695403 sum=250000000000
+peak_rss_kib=1708
+run=2 case=5
+repr=upvalue-open n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1262504 sum=500023500000
+mode=filter chunk=1000000 ns=1256353 sum=250000000000
+mode=map chunk=1024 ns=1266948 sum=500023500000
+mode=filter chunk=1024 ns=1270969 sum=250000000000
+mode=map chunk=1 ns=4570967 sum=500023500000
+mode=filter chunk=1 ns=5253894 sum=250000000000
+peak_rss_kib=1964
+run=2 case=6
+repr=upvalue-closed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1260957 sum=500023500000
+mode=filter chunk=1000000 ns=1256917 sum=250000000000
+mode=map chunk=1024 ns=1296608 sum=500023500000
+mode=filter chunk=1024 ns=1297351 sum=250000000000
+mode=map chunk=1 ns=30544384 sum=500023500000
+mode=filter chunk=1 ns=32229656 sum=250000000000
+peak_rss_kib=1768
+run=2 case=7
+repr=flat-boxed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1259001 sum=500023500000
+mode=filter chunk=1000000 ns=1229344 sum=250000000000
+mode=map chunk=1024 ns=1213672 sum=500023500000
+mode=filter chunk=1024 ns=1261014 sum=250000000000
+mode=map chunk=1 ns=3668009 sum=500023500000
+mode=filter chunk=1 ns=4277377 sum=250000000000
+peak_rss_kib=1832
+run=2 case=8
+repr=python n=1000000
+mode=map chunk=1000000 ns=72881287 sum=500023500000
+mode=filter chunk=1000000 ns=76153791 sum=250000000000
+mode=map chunk=1024 ns=68892997 sum=500023500000
+mode=filter chunk=1024 ns=86913549 sum=250000000000
+mode=map chunk=1 ns=452472552 sum=500023500000
+mode=filter chunk=1 ns=485971213 sum=250000000000
+peak_rss_kib=10164
+run=2 case=9
+repr=lua n=1000000
+mode=map chunk=1000000 ns=38001000 sum=500023500000
+mode=filter chunk=1000000 ns=40827000 sum=250000000000
+mode=map chunk=1024 ns=24202999 sum=500023500000
+mode=filter chunk=1024 ns=28421000 sum=250000000000
+mode=map chunk=1 ns=238914000 sum=500023500000
+mode=filter chunk=1 ns=251111999 sum=250000000000
+peak_rss_kib=2688
+run=2 case=10
+repr=go n=1000000
+mode=map chunk=1000000 ns=1149620 sum=500023500000 heap_allocs=0
+mode=filter chunk=1000000 ns=1257831 sum=250000000000 heap_allocs=0
+mode=map chunk=1024 ns=1309001 sum=500023500000 heap_allocs=0
+mode=filter chunk=1024 ns=1311877 sum=250000000000 heap_allocs=0
+mode=map chunk=1 ns=2965458 sum=500023500000 heap_allocs=0
+mode=filter chunk=1 ns=2788912 sum=250000000000 heap_allocs=0
+peak_rss_kib=2536
+run=2 case=0
+repr=direct-slots n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1261049 sum=500023500000
+mode=filter chunk=1000000 ns=1287643 sum=250000000000
+mode=map chunk=1024 ns=1266841 sum=500023500000
+mode=filter chunk=1024 ns=1266189 sum=250000000000
+mode=map chunk=1 ns=3272393 sum=500023500000
+mode=filter chunk=1 ns=4090000 sum=250000000000
+peak_rss_kib=1824
+run=2 case=1
+repr=flat-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1259201 sum=500023500000
+mode=filter chunk=1000000 ns=1255432 sum=250000000000
+mode=map chunk=1024 ns=1295676 sum=500023500000
+mode=filter chunk=1024 ns=1269917 sum=250000000000
+mode=map chunk=1 ns=3270948 sum=500023500000
+mode=filter chunk=1 ns=3984060 sum=250000000000
+peak_rss_kib=1708
+run=3 case=3
+repr=linked-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1006670 sum=500023500000
+mode=filter chunk=1000000 ns=1007513 sum=250000000000
+mode=map chunk=1024 ns=1014309 sum=500023500000
+mode=filter chunk=1024 ns=1024026 sum=250000000000
+mode=map chunk=1 ns=3892051 sum=500023500000
+mode=filter chunk=1 ns=4716419 sum=250000000000
+peak_rss_kib=1824
+run=3 case=4
+repr=linked-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1007971 sum=500023500000
+mode=filter chunk=1000000 ns=1007154 sum=250000000000
+mode=map chunk=1024 ns=1025683 sum=500023500000
+mode=filter chunk=1024 ns=1042198 sum=250000000000
+mode=map chunk=1 ns=12971919 sum=500023500000
+mode=filter chunk=1 ns=12614035 sum=250000000000
+peak_rss_kib=2004
+run=3 case=5
+repr=upvalue-open n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1269419 sum=500023500000
+mode=filter chunk=1000000 ns=1256390 sum=250000000000
+mode=map chunk=1024 ns=1271128 sum=500023500000
+mode=filter chunk=1024 ns=1270529 sum=250000000000
+mode=map chunk=1 ns=4518383 sum=500023500000
+mode=filter chunk=1 ns=5065315 sum=250000000000
+peak_rss_kib=1768
+run=3 case=6
+repr=upvalue-closed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1261490 sum=500023500000
+mode=filter chunk=1000000 ns=1255260 sum=250000000000
+mode=map chunk=1024 ns=1302191 sum=500023500000
+mode=filter chunk=1024 ns=1297685 sum=250000000000
+mode=map chunk=1 ns=31243328 sum=500023500000
+mode=filter chunk=1 ns=31364535 sum=250000000000
+peak_rss_kib=1836
+run=3 case=7
+repr=flat-boxed n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1260651 sum=500023500000
+mode=filter chunk=1000000 ns=1210026 sum=250000000000
+mode=map chunk=1024 ns=1221003 sum=500023500000
+mode=filter chunk=1024 ns=1239717 sum=250000000000
+mode=map chunk=1 ns=3620976 sum=500023500000
+mode=filter chunk=1 ns=4559884 sum=250000000000
+peak_rss_kib=1824
+run=3 case=8
+repr=python n=1000000
+mode=map chunk=1000000 ns=74060239 sum=500023500000
+mode=filter chunk=1000000 ns=112830688 sum=250000000000
+mode=map chunk=1024 ns=72256858 sum=500023500000
+mode=filter chunk=1024 ns=80246987 sum=250000000000
+mode=map chunk=1 ns=318413895 sum=500023500000
+mode=filter chunk=1 ns=341321197 sum=250000000000
+peak_rss_kib=10164
+run=3 case=9
+repr=lua n=1000000
+mode=map chunk=1000000 ns=22751999 sum=500023500000
+mode=filter chunk=1000000 ns=25644000 sum=250000000000
+mode=map chunk=1024 ns=22816000 sum=500023500000
+mode=filter chunk=1024 ns=25815000 sum=250000000000
+mode=map chunk=1 ns=219227999 sum=500023500000
+mode=filter chunk=1 ns=223823000 sum=250000000000
+peak_rss_kib=2636
+run=3 case=10
+repr=go n=1000000
+mode=map chunk=1000000 ns=1038945 sum=500023500000 heap_allocs=0
+mode=filter chunk=1000000 ns=1202661 sum=250000000000 heap_allocs=0
+mode=map chunk=1024 ns=1210406 sum=500023500000 heap_allocs=0
+mode=filter chunk=1024 ns=1216733 sum=250000000000 heap_allocs=0
+mode=map chunk=1 ns=3121796 sum=500023500000 heap_allocs=0
+mode=filter chunk=1 ns=2745401 sum=250000000000 heap_allocs=0
+peak_rss_kib=2536
+run=3 case=0
+repr=direct-slots n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1268618 sum=500023500000
+mode=filter chunk=1000000 ns=1255670 sum=250000000000
+mode=map chunk=1024 ns=1263206 sum=500023500000
+mode=filter chunk=1024 ns=1268415 sum=250000000000
+mode=map chunk=1 ns=3263643 sum=500023500000
+mode=filter chunk=1 ns=4035913 sum=250000000000
+peak_rss_kib=1708
+run=3 case=1
+repr=flat-stack n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1262439 sum=500023500000
+mode=filter chunk=1000000 ns=1254732 sum=250000000000
+mode=map chunk=1024 ns=1267383 sum=500023500000
+mode=filter chunk=1024 ns=1270394 sum=250000000000
+mode=map chunk=1 ns=3379710 sum=500023500000
+mode=filter chunk=1 ns=4102671 sum=250000000000
+peak_rss_kib=1832
+run=3 case=2
+repr=flat-heap n=1000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=1000000 ns=1267504 sum=500023500000
+mode=filter chunk=1000000 ns=1258156 sum=250000000000
+mode=map chunk=1024 ns=1269545 sum=500023500000
+mode=filter chunk=1024 ns=1268358 sum=250000000000
+mode=map chunk=1 ns=7216493 sum=500023500000
+mode=filter chunk=1 ns=8111143 sum=250000000000
+peak_rss_kib=1768
+run=1 case=1
+repr=flat-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12596973 sum=50000235000000
+mode=filter chunk=10000000 ns=12141306 sum=25000000000000
+mode=map chunk=1024 ns=12065865 sum=50000235000000
+mode=filter chunk=1024 ns=12058219 sum=25000000000000
+mode=map chunk=1 ns=32499881 sum=50000235000000
+mode=filter chunk=1 ns=38891655 sum=25000000000000
+peak_rss_kib=1824
+run=1 case=2
+repr=flat-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12069033 sum=50000235000000
+mode=filter chunk=10000000 ns=11997454 sum=25000000000000
+mode=map chunk=1024 ns=12117894 sum=50000235000000
+mode=filter chunk=1024 ns=12136443 sum=25000000000000
+mode=map chunk=1 ns=72296650 sum=50000235000000
+mode=filter chunk=1 ns=76601277 sum=25000000000000
+peak_rss_kib=1964
+run=1 case=3
+repr=linked-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=9614774 sum=50000235000000
+mode=filter chunk=10000000 ns=9613898 sum=25000000000000
+mode=map chunk=1024 ns=9683054 sum=50000235000000
+mode=filter chunk=1024 ns=9692094 sum=25000000000000
+mode=map chunk=1 ns=37917902 sum=50000235000000
+mode=filter chunk=1 ns=41578316 sum=25000000000000
+peak_rss_kib=1836
+run=1 case=4
+repr=linked-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=9636661 sum=50000235000000
+mode=filter chunk=10000000 ns=9652094 sum=25000000000000
+mode=map chunk=1024 ns=9778501 sum=50000235000000
+mode=filter chunk=1024 ns=9848221 sum=25000000000000
+mode=map chunk=1 ns=115169726 sum=50000235000000
+mode=filter chunk=1 ns=120359447 sum=25000000000000
+peak_rss_kib=1708
+run=1 case=5
+repr=upvalue-open n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12080352 sum=50000235000000
+mode=filter chunk=10000000 ns=11997726 sum=25000000000000
+mode=map chunk=1024 ns=12079898 sum=50000235000000
+mode=filter chunk=1024 ns=12088462 sum=25000000000000
+mode=map chunk=1 ns=42914186 sum=50000235000000
+mode=filter chunk=1 ns=50124437 sum=25000000000000
+peak_rss_kib=1824
+run=1 case=6
+repr=upvalue-closed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12440159 sum=50000235000000
+mode=filter chunk=10000000 ns=12060994 sum=25000000000000
+mode=map chunk=1024 ns=12477992 sum=50000235000000
+mode=filter chunk=1024 ns=12329693 sum=25000000000000
+mode=map chunk=1 ns=310564887 sum=50000235000000
+mode=filter chunk=1 ns=307256919 sum=25000000000000
+peak_rss_kib=1772
+run=1 case=7
+repr=flat-boxed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12021778 sum=50000235000000
+mode=filter chunk=10000000 ns=11973807 sum=25000000000000
+mode=map chunk=1024 ns=12101205 sum=50000235000000
+mode=filter chunk=1024 ns=12183860 sum=25000000000000
+mode=map chunk=1 ns=36006012 sum=50000235000000
+mode=filter chunk=1 ns=38386221 sum=25000000000000
+peak_rss_kib=1708
+run=1 case=8
+repr=python n=10000000
+mode=map chunk=10000000 ns=743098818 sum=50000235000000
+mode=filter chunk=10000000 ns=808690916 sum=25000000000000
+mode=map chunk=1024 ns=727537048 sum=50000235000000
+mode=filter chunk=1024 ns=818245577 sum=25000000000000
+mode=map chunk=1 ns=3161150581 sum=50000235000000
+mode=filter chunk=1 ns=3434546783 sum=25000000000000
+peak_rss_kib=10164
+run=1 case=9
+repr=lua n=10000000
+mode=map chunk=10000000 ns=232058000 sum=50000235000000
+mode=filter chunk=10000000 ns=257249000 sum=25000000000000
+mode=map chunk=1024 ns=228974999 sum=50000235000000
+mode=filter chunk=1024 ns=260332000 sum=25000000000000
+mode=map chunk=1 ns=2173495000 sum=50000235000000
+mode=filter chunk=1 ns=2284239000 sum=25000000000000
+peak_rss_kib=2828
+run=1 case=10
+repr=go n=10000000
+mode=map chunk=10000000 ns=10404379 sum=50000235000000 heap_allocs=0
+mode=filter chunk=10000000 ns=12607722 sum=25000000000000 heap_allocs=0
+mode=map chunk=1024 ns=12250153 sum=50000235000000 heap_allocs=0
+mode=filter chunk=1024 ns=12552743 sum=25000000000000 heap_allocs=0
+mode=map chunk=1 ns=27191768 sum=50000235000000 heap_allocs=0
+mode=filter chunk=1 ns=26203426 sum=25000000000000 heap_allocs=0
+peak_rss_kib=2536
+run=1 case=0
+repr=direct-slots n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12312086 sum=50000235000000
+mode=filter chunk=10000000 ns=12566250 sum=25000000000000
+mode=map chunk=1024 ns=12637275 sum=50000235000000
+mode=filter chunk=1024 ns=12536436 sum=25000000000000
+mode=map chunk=1 ns=31211771 sum=50000235000000
+mode=filter chunk=1 ns=38670444 sum=25000000000000
+peak_rss_kib=1708
+run=2 case=2
+repr=flat-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12398225 sum=50000235000000
+mode=filter chunk=10000000 ns=13282092 sum=25000000000000
+mode=map chunk=1024 ns=12757420 sum=50000235000000
+mode=filter chunk=1024 ns=12723392 sum=25000000000000
+mode=map chunk=1 ns=70696612 sum=50000235000000
+mode=filter chunk=1 ns=77718048 sum=25000000000000
+peak_rss_kib=1708
+run=2 case=3
+repr=linked-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=9688228 sum=50000235000000
+mode=filter chunk=10000000 ns=10133189 sum=25000000000000
+mode=map chunk=1024 ns=9714819 sum=50000235000000
+mode=filter chunk=1024 ns=9749974 sum=25000000000000
+mode=map chunk=1 ns=39015901 sum=50000235000000
+mode=filter chunk=1 ns=41304986 sum=25000000000000
+peak_rss_kib=1824
+run=2 case=4
+repr=linked-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=9616376 sum=50000235000000
+mode=filter chunk=10000000 ns=9769738 sum=25000000000000
+mode=map chunk=1024 ns=9832724 sum=50000235000000
+mode=filter chunk=1024 ns=10252084 sum=25000000000000
+mode=map chunk=1 ns=125054395 sum=50000235000000
+mode=filter chunk=1 ns=120123097 sum=25000000000000
+peak_rss_kib=1832
+run=2 case=5
+repr=upvalue-open n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12000578 sum=50000235000000
+mode=filter chunk=10000000 ns=11988013 sum=25000000000000
+mode=map chunk=1024 ns=12927770 sum=50000235000000
+mode=filter chunk=1024 ns=12476435 sum=25000000000000
+mode=map chunk=1 ns=43033429 sum=50000235000000
+mode=filter chunk=1 ns=49717931 sum=25000000000000
+peak_rss_kib=1772
+run=2 case=6
+repr=upvalue-closed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12287157 sum=50000235000000
+mode=filter chunk=10000000 ns=12661153 sum=25000000000000
+mode=map chunk=1024 ns=12972909 sum=50000235000000
+mode=filter chunk=1024 ns=12414079 sum=25000000000000
+mode=map chunk=1 ns=303338113 sum=50000235000000
+mode=filter chunk=1 ns=307455458 sum=25000000000000
+peak_rss_kib=1708
+run=2 case=7
+repr=flat-boxed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12010249 sum=50000235000000
+mode=filter chunk=10000000 ns=12046322 sum=25000000000000
+mode=map chunk=1024 ns=12168978 sum=50000235000000
+mode=filter chunk=1024 ns=12105908 sum=25000000000000
+mode=map chunk=1 ns=36308054 sum=50000235000000
+mode=filter chunk=1 ns=38683093 sum=25000000000000
+peak_rss_kib=1824
+run=2 case=8
+repr=python n=10000000
+mode=map chunk=10000000 ns=721105385 sum=50000235000000
+mode=filter chunk=10000000 ns=807420072 sum=25000000000000
+mode=map chunk=1024 ns=727375390 sum=50000235000000
+mode=filter chunk=1024 ns=821286783 sum=25000000000000
+mode=map chunk=1 ns=3165593968 sum=50000235000000
+mode=filter chunk=1 ns=3402551192 sum=25000000000000
+peak_rss_kib=10164
+run=2 case=9
+repr=lua n=10000000
+mode=map chunk=10000000 ns=228629000 sum=50000235000000
+mode=filter chunk=10000000 ns=256198000 sum=25000000000000
+mode=map chunk=1024 ns=228736999 sum=50000235000000
+mode=filter chunk=1024 ns=261268999 sum=25000000000000
+mode=map chunk=1 ns=2181137000 sum=50000235000000
+mode=filter chunk=1 ns=2278661999 sum=25000000000000
+peak_rss_kib=2828
+run=2 case=10
+repr=go n=10000000
+mode=map chunk=10000000 ns=11353865 sum=50000235000000 heap_allocs=0
+mode=filter chunk=10000000 ns=12024522 sum=25000000000000 heap_allocs=0
+mode=map chunk=1024 ns=12095643 sum=50000235000000 heap_allocs=0
+mode=filter chunk=1024 ns=12073788 sum=25000000000000 heap_allocs=0
+mode=map chunk=1 ns=27327028 sum=50000235000000 heap_allocs=0
+mode=filter chunk=1 ns=26261280 sum=25000000000000 heap_allocs=0
+peak_rss_kib=2536
+run=2 case=0
+repr=direct-slots n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12067981 sum=50000235000000
+mode=filter chunk=10000000 ns=12014650 sum=25000000000000
+mode=map chunk=1024 ns=12048489 sum=50000235000000
+mode=filter chunk=1024 ns=12072946 sum=25000000000000
+mode=map chunk=1 ns=31040395 sum=50000235000000
+mode=filter chunk=1 ns=38690362 sum=25000000000000
+peak_rss_kib=2004
+run=2 case=1
+repr=flat-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12036166 sum=50000235000000
+mode=filter chunk=10000000 ns=11962985 sum=25000000000000
+mode=map chunk=1024 ns=12028145 sum=50000235000000
+mode=filter chunk=1024 ns=12074656 sum=25000000000000
+mode=map chunk=1 ns=31112667 sum=50000235000000
+mode=filter chunk=1 ns=38249242 sum=25000000000000
+peak_rss_kib=1760
+run=3 case=3
+repr=linked-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=9626524 sum=50000235000000
+mode=filter chunk=10000000 ns=11082402 sum=25000000000000
+mode=map chunk=1024 ns=10266159 sum=50000235000000
+mode=filter chunk=1024 ns=10145493 sum=25000000000000
+mode=map chunk=1 ns=39378157 sum=50000235000000
+mode=filter chunk=1 ns=42427374 sum=25000000000000
+peak_rss_kib=1708
+run=3 case=4
+repr=linked-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=10324953 sum=50000235000000
+mode=filter chunk=10000000 ns=9604633 sum=25000000000000
+mode=map chunk=1024 ns=9867978 sum=50000235000000
+mode=filter chunk=1024 ns=9780364 sum=25000000000000
+mode=map chunk=1 ns=114960592 sum=50000235000000
+mode=filter chunk=1 ns=120531026 sum=25000000000000
+peak_rss_kib=1824
+run=3 case=5
+repr=upvalue-open n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12096935 sum=50000235000000
+mode=filter chunk=10000000 ns=12382649 sum=25000000000000
+mode=map chunk=1024 ns=12346141 sum=50000235000000
+mode=filter chunk=1024 ns=12120380 sum=25000000000000
+mode=map chunk=1 ns=42887456 sum=50000235000000
+mode=filter chunk=1 ns=49342239 sum=25000000000000
+peak_rss_kib=1708
+run=3 case=6
+repr=upvalue-closed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12424049 sum=50000235000000
+mode=filter chunk=10000000 ns=12280345 sum=25000000000000
+mode=map chunk=1024 ns=12371895 sum=50000235000000
+mode=filter chunk=1024 ns=12304541 sum=25000000000000
+mode=map chunk=1 ns=301846313 sum=50000235000000
+mode=filter chunk=1 ns=309829579 sum=25000000000000
+peak_rss_kib=1708
+run=3 case=7
+repr=flat-boxed n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=12022294 sum=50000235000000
+mode=filter chunk=10000000 ns=11992324 sum=25000000000000
+mode=map chunk=1024 ns=12046603 sum=50000235000000
+mode=filter chunk=1024 ns=12072172 sum=25000000000000
+mode=map chunk=1 ns=37037078 sum=50000235000000
+mode=filter chunk=1 ns=38631295 sum=25000000000000
+peak_rss_kib=2008
+run=3 case=8
+repr=python n=10000000
+mode=map chunk=10000000 ns=727502105 sum=50000235000000
+mode=filter chunk=10000000 ns=811147642 sum=25000000000000
+mode=map chunk=1024 ns=728816140 sum=50000235000000
+mode=filter chunk=1024 ns=820844234 sum=25000000000000
+mode=map chunk=1 ns=3174769008 sum=50000235000000
+mode=filter chunk=1 ns=3411048041 sum=25000000000000
+peak_rss_kib=10164
+run=3 case=9
+repr=lua n=10000000
+mode=map chunk=10000000 ns=230852000 sum=50000235000000
+mode=filter chunk=10000000 ns=256183000 sum=25000000000000
+mode=map chunk=1024 ns=228384999 sum=50000235000000
+mode=filter chunk=1024 ns=258322999 sum=25000000000000
+mode=map chunk=1 ns=2168540000 sum=50000235000000
+mode=filter chunk=1 ns=2267188000 sum=25000000000000
+peak_rss_kib=2636
+run=3 case=10
+repr=go n=10000000
+mode=map chunk=10000000 ns=10408152 sum=50000235000000 heap_allocs=0
+mode=filter chunk=10000000 ns=11992322 sum=25000000000000 heap_allocs=0
+mode=map chunk=1024 ns=12982339 sum=50000235000000 heap_allocs=0
+mode=filter chunk=1024 ns=12709843 sum=25000000000000 heap_allocs=0
+mode=map chunk=1 ns=28344584 sum=50000235000000 heap_allocs=1
+mode=filter chunk=1 ns=25109130 sum=25000000000000 heap_allocs=0
+peak_rss_kib=2664
+run=3 case=0
+repr=direct-slots n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=11729415 sum=50000235000000
+mode=filter chunk=10000000 ns=11522368 sum=25000000000000
+mode=map chunk=1024 ns=11759569 sum=50000235000000
+mode=filter chunk=1024 ns=12043132 sum=25000000000000
+mode=map chunk=1 ns=30360709 sum=50000235000000
+mode=filter chunk=1 ns=36590919 sum=25000000000000
+peak_rss_kib=2004
+run=3 case=1
+repr=flat-stack n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=11836026 sum=50000235000000
+mode=filter chunk=10000000 ns=11979045 sum=25000000000000
+mode=map chunk=1024 ns=12054414 sum=50000235000000
+mode=filter chunk=1024 ns=12035516 sum=25000000000000
+mode=map chunk=1 ns=30425379 sum=50000235000000
+mode=filter chunk=1 ns=36498764 sum=25000000000000
+peak_rss_kib=1708
+run=3 case=2
+repr=flat-heap n=10000000 flat=32 linked_pair=48 open_scratch=128 closed_payload=96 boxed=32 closure=16
+mode=map chunk=10000000 ns=11508689 sum=50000235000000
+mode=filter chunk=10000000 ns=11742011 sum=25000000000000
+mode=map chunk=1024 ns=12087199 sum=50000235000000
+mode=filter chunk=1024 ns=11606648 sum=25000000000000
+mode=map chunk=1 ns=66086289 sum=50000235000000
+mode=filter chunk=1 ns=74871309 sum=25000000000000
+peak_rss_kib=1708

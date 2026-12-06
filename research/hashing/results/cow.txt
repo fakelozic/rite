@@ -1,0 +1,34 @@
+Linux 7.3.7-300.fc45.x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+MemTotal:       16185508 kB
+filesystem=btrfs
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+0.17.1
+cpu=2 default_as_bytes=1500000000 runs=3 governor=powersave
+run=1 key=int
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=704 actual_cow=50159 array_clone_with_rc=25660 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=1 key=str
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=652 actual_cow=45706 array_clone_with_rc=22519 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=2 key=int
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=652 actual_cow=47139 array_clone_with_rc=23291 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=2 key=str
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=708 actual_cow=44011 array_clone_with_rc=22698 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=3 key=int
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=780 actual_cow=45104 array_clone_with_rc=20736 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=3 key=str
+n=1000 case=rite-cow as_bytes=1500000000 peak_rss_kib=700 actual_cow=43652 array_clone_with_rc=21495 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=1 key=int
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=24960 actual_cow=6566235 array_clone_with_rc=2574975 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=1 key=str
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=28032 actual_cow=6563325 array_clone_with_rc=2726299 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=2 key=int
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=24960 actual_cow=6561214 array_clone_with_rc=2596304 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=2 key=str
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=28032 actual_cow=6556843 array_clone_with_rc=2765219 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=3 key=int
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=24960 actual_cow=6684408 array_clone_with_rc=2543548 key_bytes=24 value_bytes=24 str_header_bytes=16 
+run=3 key=str
+n=100000 case=rite-cow as_bytes=1500000000 peak_rss_kib=28032 actual_cow=7034988 array_clone_with_rc=2724605 key_bytes=24 value_bytes=24 str_header_bytes=16 

@@ -1,0 +1,981 @@
+Linux 7.3.7-300.fc45.x86_64
+CPU(s):                                  12
+Model name:                              12th Gen Intel(R) Core(TM) i5-12400F
+Core(s) per socket:                      6
+MemTotal:       16185508 kB
+filesystem=btrfs
+cc (GCC) 16.2.1 20261029 (Red Hat 16.2.1-3)
+rustc 1.100.1 (20ddd0171 2026-11-25)
+0.17.1
+cpu=2 default_as_bytes=1500000000 runs=3 governor=powersave
+   text	   data	    bss	    dec	    hex	filename
+ 377529	  13640	   4171	 395340	  6084c	target/release/hash-bench
+ 377945	  13640	   3755	 395340	  6084c	target-aes/release/hash-bench
+ 322901	  19072	 303484	 645457	  9d951	hash-zig
+zig_hash_elf_interpreter=none
+sample=1 implementation=rust_portable
+hash=wyhash-final3 seeded=0 len=4 count=3000000 ns=7970575 sum=8894892645545800534
+hash=wyhash-final3 seeded=0 len=8 count=3000000 ns=7807690 sum=17613588025135022605
+hash=wyhash-final3 seeded=0 len=12 count=3000000 ns=7694627 sum=828545852497855012
+hash=wyhash-final3 seeded=0 len=16 count=3000000 ns=7670972 sum=576566779679554196
+hash=wyhash-final3 seeded=0 len=24 count=3000000 ns=8405010 sum=11003882320403845851
+hash=wyhash-final3 seeded=0 len=32 count=1500000 ns=4168202 sum=8115573388545687845
+hash=wyhash-final3 seeded=0 len=64 count=1000000 ns=4032269 sum=1071180094650970897
+hash=wyhash-final3 seeded=0 len=256 count=333333 ns=2838894 sum=7549892756934138447
+hash=wyhash-final3 seeded=0 len=4096 count=23255 ns=2894002 sum=14268216828591354794
+hash=rapidhash-v3 seeded=0 len=4 count=3000000 ns=4487855 sum=8485073408512514564
+hash=rapidhash-v3 seeded=0 len=8 count=3000000 ns=4485931 sum=8390919416175200438
+hash=rapidhash-v3 seeded=0 len=12 count=3000000 ns=4473994 sum=11546978910734453575
+hash=rapidhash-v3 seeded=0 len=16 count=3000000 ns=4474539 sum=17119077119891957853
+hash=rapidhash-v3 seeded=0 len=24 count=3000000 ns=6281310 sum=17000757326049961109
+hash=rapidhash-v3 seeded=0 len=32 count=1500000 ns=3427743 sum=13495961046588121490
+hash=rapidhash-v3 seeded=0 len=64 count=1000000 ns=3007067 sum=2442019586645655936
+hash=rapidhash-v3 seeded=0 len=256 count=333333 ns=2588603 sum=12671822765778768697
+hash=rapidhash-v3 seeded=0 len=4096 count=23255 ns=2248142 sum=317631440923827743
+hash=foldhash-fast seeded=0 len=4 count=3000000 ns=3789013 sum=5799064238714639671
+hash=foldhash-fast seeded=0 len=8 count=3000000 ns=3492346 sum=17002154169391433549
+hash=foldhash-fast seeded=0 len=12 count=3000000 ns=3463850 sum=17731421773244519513
+hash=foldhash-fast seeded=0 len=16 count=3000000 ns=3497025 sum=6762906977200765748
+hash=foldhash-fast seeded=0 len=24 count=3000000 ns=6915897 sum=12350547639289704011
+hash=foldhash-fast seeded=0 len=32 count=1500000 ns=3795140 sum=16512631191478788844
+hash=foldhash-fast seeded=0 len=64 count=1000000 ns=3331596 sum=17238193661240248412
+hash=foldhash-fast seeded=0 len=256 count=333333 ns=2521281 sum=12136080297825348955
+hash=foldhash-fast seeded=0 len=4096 count=23255 ns=2434599 sum=13429376693652567143
+hash=ahash-portable seeded=0 len=4 count=3000000 ns=4947562 sum=4014570901213852720
+hash=ahash-portable seeded=0 len=8 count=3000000 ns=5041137 sum=14478468269090953667
+hash=ahash-portable seeded=0 len=12 count=3000000 ns=5013374 sum=12025488907497204269
+hash=ahash-portable seeded=0 len=16 count=3000000 ns=5575307 sum=3949433919779501923
+hash=ahash-portable seeded=0 len=24 count=3000000 ns=8448416 sum=6051202958998651326
+hash=ahash-portable seeded=0 len=32 count=1500000 ns=3891458 sum=2813448873547953129
+hash=ahash-portable seeded=0 len=64 count=1000000 ns=3989437 sum=12261815760766252885
+hash=ahash-portable seeded=0 len=256 count=333333 ns=4887427 sum=15668407329946694651
+hash=ahash-portable seeded=0 len=4096 count=23255 ns=6231844 sum=14876626204675666874
+hash=fxhash seeded=0 len=4 count=3000000 ns=4458538 sum=6117666684061321206
+hash=fxhash seeded=0 len=8 count=3000000 ns=4704151 sum=11599242538533451385
+hash=fxhash seeded=0 len=12 count=3000000 ns=4384364 sum=2718129455453592682
+hash=fxhash seeded=0 len=16 count=3000000 ns=4354423 sum=9347209393172005637
+hash=fxhash seeded=0 len=24 count=3000000 ns=5553938 sum=18051069587631695770
+hash=fxhash seeded=0 len=32 count=1500000 ns=3060008 sum=6624327791637844125
+hash=fxhash seeded=0 len=64 count=1000000 ns=2744535 sum=9429222657888444514
+hash=fxhash seeded=0 len=256 count=333333 ns=2737899 sum=938791713692864137
+hash=fxhash seeded=0 len=4096 count=23255 ns=3941524 sum=1106183090218903323
+hash=siphash13 seeded=0 len=4 count=3000000 ns=14519629 sum=4311200307131876441
+hash=siphash13 seeded=0 len=8 count=3000000 ns=16983790 sum=12330198663244107129
+hash=siphash13 seeded=0 len=12 count=3000000 ns=17777670 sum=5106781055101568871
+hash=siphash13 seeded=0 len=16 count=3000000 ns=20841299 sum=1717957389308449630
+hash=siphash13 seeded=0 len=24 count=3000000 ns=24693162 sum=1198544498791513152
+hash=siphash13 seeded=0 len=32 count=1500000 ns=14592691 sum=17762415161480944438
+hash=siphash13 seeded=0 len=64 count=1000000 ns=15129656 sum=14438807214947915637
+hash=siphash13 seeded=0 len=256 count=333333 ns=16385918 sum=16681412684666607477
+hash=siphash13 seeded=0 len=4096 count=23255 ns=17309451 sum=6700846998285285194
+hash=fxhash-u64 seeded=0 len=4 count=3000000 ns=4481384 sum=6117666684061321206
+hash=fxhash-u64 seeded=0 len=8 count=3000000 ns=2547331 sum=4055450281313629754
+hash=fxhash-u64 seeded=0 len=12 count=3000000 ns=4172992 sum=2718129455453592682
+hash=fxhash-u64 seeded=0 len=16 count=3000000 ns=4165113 sum=9347209393172005637
+hash=fxhash-u64 seeded=0 len=24 count=3000000 ns=5534291 sum=18051069587631695770
+hash=fxhash-u64 seeded=0 len=32 count=1500000 ns=2787094 sum=6624327791637844125
+hash=fxhash-u64 seeded=0 len=64 count=1000000 ns=2778011 sum=9429222657888444514
+hash=fxhash-u64 seeded=0 len=256 count=333333 ns=2703465 sum=938791713692864137
+hash=fxhash-u64 seeded=0 len=4096 count=23255 ns=3978095 sum=1106183090218903323
+hash=wyhash-final3 seeded=1 len=4 count=3000000 ns=7633119 sum=15930859501387232167
+hash=wyhash-final3 seeded=1 len=8 count=3000000 ns=7653599 sum=4060172003749257326
+hash=wyhash-final3 seeded=1 len=12 count=3000000 ns=9504649 sum=15159763419806211706
+hash=wyhash-final3 seeded=1 len=16 count=3000000 ns=8010232 sum=2643145561302524708
+hash=wyhash-final3 seeded=1 len=24 count=3000000 ns=8471971 sum=16169000324898316822
+hash=wyhash-final3 seeded=1 len=32 count=1500000 ns=4176915 sum=8413928386183327211
+hash=wyhash-final3 seeded=1 len=64 count=1000000 ns=4054038 sum=2519241110921832693
+hash=wyhash-final3 seeded=1 len=256 count=333333 ns=2826974 sum=2922822252224036861
+hash=wyhash-final3 seeded=1 len=4096 count=23255 ns=2892751 sum=1380338534775407902
+quality=wyhash-final3 family=seq count=100000 buckets=131072 low_extra=29795 low_max=8 high_extra=30120 high_max=8 repeat64=0 repeat32=1
+quality=wyhash-final3 family=stride4096 count=100000 buckets=131072 low_extra=30186 low_max=7 high_extra=30059 high_max=8 repeat64=0 repeat32=0
+quality=wyhash-final3 family=upper32 count=100000 buckets=131072 low_extra=30113 low_max=7 high_extra=30003 high_max=7 repeat64=0 repeat32=2
+quality=wyhash-final3 family=shared_prefix count=100000 buckets=131072 low_extra=30051 low_max=7 high_extra=29993 high_max=7 repeat64=0 repeat32=1
+hash=rapidhash-v3 seeded=1 len=4 count=3000000 ns=4460150 sum=12558514554221445704
+hash=rapidhash-v3 seeded=1 len=8 count=3000000 ns=4473624 sum=17637785465702208102
+hash=rapidhash-v3 seeded=1 len=12 count=3000000 ns=4566064 sum=1966361656283637135
+hash=rapidhash-v3 seeded=1 len=16 count=3000000 ns=4488288 sum=3051369333775267285
+hash=rapidhash-v3 seeded=1 len=24 count=3000000 ns=6323029 sum=6797666110991322053
+hash=rapidhash-v3 seeded=1 len=32 count=1500000 ns=3118344 sum=124861354236830764
+hash=rapidhash-v3 seeded=1 len=64 count=1000000 ns=3074308 sum=1373615387309244224
+hash=rapidhash-v3 seeded=1 len=256 count=333333 ns=2595984 sum=12250321936218153473
+hash=rapidhash-v3 seeded=1 len=4096 count=23255 ns=2168820 sum=5557456274304340016
+quality=rapidhash-v3 family=seq count=100000 buckets=131072 low_extra=30131 low_max=7 high_extra=30032 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=stride4096 count=100000 buckets=131072 low_extra=29912 low_max=7 high_extra=30098 high_max=8 repeat64=0 repeat32=2
+quality=rapidhash-v3 family=upper32 count=100000 buckets=131072 low_extra=29842 low_max=6 high_extra=30044 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=shared_prefix count=100000 buckets=131072 low_extra=30052 low_max=7 high_extra=30011 high_max=7 repeat64=0 repeat32=1
+hash=foldhash-fast seeded=1 len=4 count=3000000 ns=3793870 sum=15410918311079410981
+hash=foldhash-fast seeded=1 len=8 count=3000000 ns=3475780 sum=1173347579736779214
+hash=foldhash-fast seeded=1 len=12 count=3000000 ns=3469878 sum=11130833017317480535
+hash=foldhash-fast seeded=1 len=16 count=3000000 ns=3511265 sum=1665455046260687483
+hash=foldhash-fast seeded=1 len=24 count=3000000 ns=6920978 sum=13253548974669322564
+hash=foldhash-fast seeded=1 len=32 count=1500000 ns=3792628 sum=286316290898847691
+hash=foldhash-fast seeded=1 len=64 count=1000000 ns=3232619 sum=12755864017981075865
+hash=foldhash-fast seeded=1 len=256 count=333333 ns=2519630 sum=16768969072607774897
+hash=foldhash-fast seeded=1 len=4096 count=23255 ns=2339860 sum=14224821856165688140
+quality=foldhash-fast family=seq count=100000 buckets=131072 low_extra=29808 low_max=7 high_extra=57358 high_max=9 repeat64=0 repeat32=2
+quality=foldhash-fast family=stride4096 count=100000 buckets=131072 low_extra=28227 low_max=6 high_extra=29297 high_max=6 repeat64=0 repeat32=0
+quality=foldhash-fast family=upper32 count=100000 buckets=131072 low_extra=30409 low_max=6 high_extra=31906 high_max=6 repeat64=0 repeat32=3
+quality=foldhash-fast family=shared_prefix count=100000 buckets=131072 low_extra=17072 low_max=2 high_extra=29194 high_max=7 repeat64=0 repeat32=0
+hash=ahash-portable seeded=1 len=4 count=3000000 ns=4942581 sum=9619565162906333639
+hash=ahash-portable seeded=1 len=8 count=3000000 ns=4983748 sum=4834790090333490077
+hash=ahash-portable seeded=1 len=12 count=3000000 ns=5014710 sum=101600470063877532
+hash=ahash-portable seeded=1 len=16 count=3000000 ns=5190786 sum=17601843565168901947
+hash=ahash-portable seeded=1 len=24 count=3000000 ns=7100246 sum=840843012248489330
+hash=ahash-portable seeded=1 len=32 count=1500000 ns=3485807 sum=6519064813832266819
+hash=ahash-portable seeded=1 len=64 count=1000000 ns=3680586 sum=12796620124460221874
+hash=ahash-portable seeded=1 len=256 count=333333 ns=4198108 sum=984629505497023328
+hash=ahash-portable seeded=1 len=4096 count=23255 ns=5913096 sum=15727952898009254047
+quality=ahash-portable family=seq count=100000 buckets=131072 low_extra=29965 low_max=8 high_extra=29974 high_max=9 repeat64=0 repeat32=4
+quality=ahash-portable family=stride4096 count=100000 buckets=131072 low_extra=30106 low_max=7 high_extra=30012 high_max=7 repeat64=0 repeat32=3
+quality=ahash-portable family=upper32 count=100000 buckets=131072 low_extra=29877 low_max=8 high_extra=30072 high_max=7 repeat64=0 repeat32=0
+quality=ahash-portable family=shared_prefix count=100000 buckets=131072 low_extra=29966 low_max=7 high_extra=29980 high_max=8 repeat64=0 repeat32=1
+hash=fxhash seeded=1 len=4 count=3000000 ns=4113160 sum=964633247107178178
+hash=fxhash seeded=1 len=8 count=3000000 ns=4167684 sum=6446208786704509394
+hash=fxhash seeded=1 len=12 count=3000000 ns=4135544 sum=16011839731901524450
+hash=fxhash seeded=1 len=16 count=3000000 ns=4171702 sum=4194175880787483448
+hash=fxhash seeded=1 len=24 count=3000000 ns=5510837 sum=12898035496366127427
+hash=fxhash seeded=1 len=32 count=1500000 ns=2753544 sum=13271182944323755620
+hash=fxhash seeded=1 len=64 count=1000000 ns=2768388 sum=7711544706789265733
+hash=fxhash seeded=1 len=256 count=333333 ns=2673465 sum=2672168259377727091
+hash=fxhash seeded=1 len=4096 count=23255 ns=3927228 sum=1549082013951356834
+quality=fxhash family=seq count=100000 buckets=131072 low_extra=29976 low_max=6 high_extra=30143 high_max=7 repeat64=0 repeat32=0
+quality=fxhash family=stride4096 count=100000 buckets=131072 low_extra=30102 low_max=7 high_extra=30150 high_max=7 repeat64=0 repeat32=2
+quality=fxhash family=upper32 count=100000 buckets=131072 low_extra=30125 low_max=7 high_extra=30042 high_max=7 repeat64=0 repeat32=1
+quality=fxhash family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+hash=siphash13 seeded=1 len=4 count=3000000 ns=13556101 sum=9592075331163012484
+hash=siphash13 seeded=1 len=8 count=3000000 ns=16003322 sum=17369177159528133840
+hash=siphash13 seeded=1 len=12 count=3000000 ns=16353465 sum=2677904932791818493
+hash=siphash13 seeded=1 len=16 count=3000000 ns=20010981 sum=11758529398060330301
+hash=siphash13 seeded=1 len=24 count=3000000 ns=23955978 sum=14270105980091487833
+hash=siphash13 seeded=1 len=32 count=1500000 ns=13969727 sum=14873588201062204374
+hash=siphash13 seeded=1 len=64 count=1000000 ns=14612199 sum=15619518592863780792
+hash=siphash13 seeded=1 len=256 count=333333 ns=16343312 sum=11720286716641570038
+hash=siphash13 seeded=1 len=4096 count=23255 ns=17253677 sum=1699575420880902374
+quality=siphash13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=siphash13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=siphash13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=siphash13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+hash=fxhash-u64 seeded=1 len=4 count=3000000 ns=4452690 sum=964633247107178178
+hash=fxhash-u64 seeded=1 len=8 count=3000000 ns=2542701 sum=17349160485619496307
+hash=fxhash-u64 seeded=1 len=12 count=3000000 ns=4164004 sum=16011839731901524450
+hash=fxhash-u64 seeded=1 len=16 count=3000000 ns=4169813 sum=4194175880787483448
+hash=fxhash-u64 seeded=1 len=24 count=3000000 ns=5493610 sum=12898035496366127427
+hash=fxhash-u64 seeded=1 len=32 count=1500000 ns=2772691 sum=13271182944323755620
+hash=fxhash-u64 seeded=1 len=64 count=1000000 ns=2788460 sum=7711544706789265733
+hash=fxhash-u64 seeded=1 len=256 count=333333 ns=2675949 sum=2672168259377727091
+hash=fxhash-u64 seeded=1 len=4096 count=23255 ns=3995466 sum=1549082013951356834
+quality=fxhash-u64 family=seq count=100000 buckets=131072 low_extra=8018 low_max=2 high_extra=14361 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=stride4096 count=100000 buckets=131072 low_extra=2105 low_max=2 high_extra=23786 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=upper32 count=100000 buckets=131072 low_extra=46719 low_max=2 high_extra=99936 high_max=1563 repeat64=0 repeat32=0
+quality=fxhash-u64 family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+sample=1 implementation=rust_aes
+hash=ahash-aes seeded=0 len=4 count=3000000 ns=4454756 sum=11111534384030675763
+hash=ahash-aes seeded=0 len=8 count=3000000 ns=4462204 sum=5932486237819087111
+hash=ahash-aes seeded=0 len=12 count=3000000 ns=4258624 sum=3085932292132832948
+hash=ahash-aes seeded=0 len=16 count=3000000 ns=4334893 sum=2897876617396160202
+hash=ahash-aes seeded=0 len=24 count=3000000 ns=4145570 sum=10334520912332574663
+hash=ahash-aes seeded=0 len=32 count=1500000 ns=2052446 sum=5255574893540171729
+hash=ahash-aes seeded=0 len=64 count=1000000 ns=1739276 sum=15986680937919118659
+hash=ahash-aes seeded=0 len=256 count=333333 ns=2114423 sum=12786872595297048537
+hash=ahash-aes seeded=0 len=4096 count=23255 ns=1846413 sum=10994108003942814188
+hash=ahash-aes seeded=1 len=4 count=3000000 ns=4901104 sum=8507575025190932390
+hash=ahash-aes seeded=1 len=8 count=3000000 ns=4452271 sum=4555521384780589584
+hash=ahash-aes seeded=1 len=12 count=3000000 ns=4324833 sum=3224073862555224288
+hash=ahash-aes seeded=1 len=16 count=3000000 ns=4253946 sum=7141084465404279082
+hash=ahash-aes seeded=1 len=24 count=3000000 ns=4112106 sum=8218590021684010182
+hash=ahash-aes seeded=1 len=32 count=1500000 ns=2052459 sum=10951275925431390400
+hash=ahash-aes seeded=1 len=64 count=1000000 ns=1742684 sum=4854000542846200468
+hash=ahash-aes seeded=1 len=256 count=333333 ns=2093042 sum=6474794534825721636
+hash=ahash-aes seeded=1 len=4096 count=23255 ns=1848477 sum=17538934567991505890
+quality=ahash-aes family=seq count=100000 buckets=131072 low_extra=30142 low_max=7 high_extra=30132 high_max=7 repeat64=0 repeat32=1
+quality=ahash-aes family=stride4096 count=100000 buckets=131072 low_extra=30083 low_max=7 high_extra=30113 high_max=6 repeat64=0 repeat32=0
+quality=ahash-aes family=upper32 count=100000 buckets=131072 low_extra=29867 low_max=7 high_extra=30085 high_max=7 repeat64=0 repeat32=0
+quality=ahash-aes family=shared_prefix count=100000 buckets=131072 low_extra=30181 low_max=7 high_extra=29846 high_max=7 repeat64=0 repeat32=1
+sample=1 implementation=zig
+hash=zig_wyhash seeded=0 len=4 count=3000000 ns=4975556 sum=2783634028297115010
+hash=zig_wyhash seeded=0 len=8 count=3000000 ns=5043745 sum=9663943189522293445
+hash=zig_wyhash seeded=0 len=12 count=3000000 ns=4990442 sum=5197280463611620900
+hash=zig_wyhash seeded=0 len=16 count=3000000 ns=5121820 sum=5776854403313061316
+hash=zig_wyhash seeded=0 len=24 count=3000000 ns=7468555 sum=15360414530221673606
+hash=zig_wyhash seeded=0 len=32 count=1500000 ns=3725396 sum=8551503954286541425
+hash=zig_wyhash seeded=0 len=64 count=1000000 ns=3440256 sum=18041067515602347428
+hash=zig_wyhash seeded=0 len=256 count=333333 ns=2714978 sum=2933291040153103741
+hash=zig_wyhash seeded=0 len=4096 count=23255 ns=2903849 sum=949764817246233930
+hash=zig_wyhash seeded=1 len=4 count=3000000 ns=5228107 sum=12094972173225400539
+hash=zig_wyhash seeded=1 len=8 count=3000000 ns=4937017 sum=17364255450472942147
+hash=zig_wyhash seeded=1 len=12 count=3000000 ns=4953222 sum=5278559238829096436
+hash=zig_wyhash seeded=1 len=16 count=3000000 ns=4944523 sum=7306744157927573257
+hash=zig_wyhash seeded=1 len=24 count=3000000 ns=7163267 sum=13221387425889903129
+hash=zig_wyhash seeded=1 len=32 count=1500000 ns=3560415 sum=13405902497866222600
+hash=zig_wyhash seeded=1 len=64 count=1000000 ns=3296792 sum=3339318373839582478
+hash=zig_wyhash seeded=1 len=256 count=333333 ns=2604018 sum=551664796365440970
+hash=zig_wyhash seeded=1 len=4096 count=23255 ns=2807836 sum=11656883582377735957
+quality=zig_wyhash family=seq count=100000 buckets=131072 low_extra=30098 low_max=7 high_extra=30046 high_max=7 repeat64=0 repeat32=1
+quality=zig_wyhash family=stride4096 count=100000 buckets=131072 low_extra=30050 low_max=6 high_extra=30097 high_max=6 repeat64=0 repeat32=1
+quality=zig_wyhash family=upper32 count=100000 buckets=131072 low_extra=30157 low_max=6 high_extra=30026 high_max=6 repeat64=0 repeat32=2
+quality=zig_wyhash family=shared_prefix count=100000 buckets=131072 low_extra=30212 low_max=7 high_extra=29979 high_max=7 repeat64=0 repeat32=3
+sample=1 implementation=zig
+hash=zig_wy_stream seeded=0 len=4 count=3000000 ns=30394223 sum=6426686450221111
+hash=zig_wy_stream seeded=0 len=8 count=3000000 ns=31660424 sum=6433699136759616
+hash=zig_wy_stream seeded=0 len=12 count=3000000 ns=29037948 sum=6431271227584391
+hash=zig_wy_stream seeded=0 len=16 count=3000000 ns=32374599 sum=6451270227348321
+hash=zig_wy_stream seeded=0 len=24 count=3000000 ns=32233038 sum=6461764340846947
+hash=zig_wy_stream seeded=0 len=32 count=1500000 ns=21047005 sum=3209325780998595
+hash=zig_wy_stream seeded=0 len=64 count=1000000 ns=20514893 sum=2154989847500221
+hash=zig_wy_stream seeded=0 len=256 count=333333 ns=9072774 sum=717271181304022
+hash=zig_wy_stream seeded=0 len=4096 count=23255 ns=4030711 sum=50104225019662
+hash=zig_wy_stream seeded=1 len=4 count=3000000 ns=33210315 sum=6431705517936752
+hash=zig_wy_stream seeded=1 len=8 count=3000000 ns=31897338 sum=6455592136102611
+hash=zig_wy_stream seeded=1 len=12 count=3000000 ns=29582576 sum=6472444098000772
+hash=zig_wy_stream seeded=1 len=16 count=3000000 ns=35633707 sum=6443200953446598
+hash=zig_wy_stream seeded=1 len=24 count=3000000 ns=32591369 sum=6471626368446391
+hash=zig_wy_stream seeded=1 len=32 count=1500000 ns=18279859 sum=3232154802650993
+hash=zig_wy_stream seeded=1 len=64 count=1000000 ns=18212424 sum=2156873927387897
+hash=zig_wy_stream seeded=1 len=256 count=333333 ns=8070709 sum=718798663120482
+hash=zig_wy_stream seeded=1 len=4096 count=23255 ns=4099356 sum=49904221535282
+quality=zig_wy_stream family=seq count=100000 buckets=131072 low_extra=30052 low_max=6 high_extra=30176 high_max=8 repeat64=1 repeat32=1
+quality=zig_wy_stream family=stride4096 count=100000 buckets=131072 low_extra=30071 low_max=7 high_extra=30075 high_max=7 repeat64=2 repeat32=2
+quality=zig_wy_stream family=upper32 count=100000 buckets=131072 low_extra=30293 low_max=7 high_extra=30031 high_max=7 repeat64=1 repeat32=1
+quality=zig_wy_stream family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30128 high_max=8 repeat64=0 repeat32=0
+sample=1 implementation=zig
+hash=zig_xxh3 seeded=0 len=4 count=3000000 ns=8425174 sum=3271270389947771727
+hash=zig_xxh3 seeded=0 len=8 count=3000000 ns=8339814 sum=15231987496633984976
+hash=zig_xxh3 seeded=0 len=12 count=3000000 ns=7224534 sum=5471928960963793174
+hash=zig_xxh3 seeded=0 len=16 count=3000000 ns=7199433 sum=13706345385386186802
+hash=zig_xxh3 seeded=0 len=24 count=3000000 ns=12592950 sum=8975749795497564628
+hash=zig_xxh3 seeded=0 len=32 count=1500000 ns=6285486 sum=9003662684224028468
+hash=zig_xxh3 seeded=0 len=64 count=1000000 ns=7664466 sum=4907405565298032269
+hash=zig_xxh3 seeded=0 len=256 count=333333 ns=321712896 sum=2690585600807269812
+hash=zig_xxh3 seeded=0 len=4096 count=23255 ns=169768172 sum=14622880379847393611
+hash=zig_xxh3 seeded=1 len=4 count=3000000 ns=8960465 sum=247234316162146408
+hash=zig_xxh3 seeded=1 len=8 count=3000000 ns=8653092 sum=11971832058159631951
+hash=zig_xxh3 seeded=1 len=12 count=3000000 ns=7222503 sum=3048511063810670148
+hash=zig_xxh3 seeded=1 len=16 count=3000000 ns=6874363 sum=1409620891027335526
+hash=zig_xxh3 seeded=1 len=24 count=3000000 ns=12575943 sum=4668203874002127618
+hash=zig_xxh3 seeded=1 len=32 count=1500000 ns=6280302 sum=10243232835283994536
+hash=zig_xxh3 seeded=1 len=64 count=1000000 ns=6847424 sum=12110055825625469466
+hash=zig_xxh3 seeded=1 len=256 count=333333 ns=310568589 sum=14650397664094716680
+hash=zig_xxh3 seeded=1 len=4096 count=23255 ns=172086493 sum=1346460721036043799
+quality=zig_xxh3 family=seq count=100000 buckets=131072 low_extra=30075 low_max=8 high_extra=30096 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=stride4096 count=100000 buckets=131072 low_extra=30089 low_max=7 high_extra=29951 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=upper32 count=100000 buckets=131072 low_extra=29991 low_max=7 high_extra=30075 high_max=7 repeat64=0 repeat32=4
+quality=zig_xxh3 family=shared_prefix count=100000 buckets=131072 low_extra=30114 low_max=7 high_extra=30109 high_max=7 repeat64=0 repeat32=2
+sample=1 implementation=zig
+hash=zig_xxh64 seeded=0 len=4 count=3000000 ns=6206297 sum=4412332827547242947
+hash=zig_xxh64 seeded=0 len=8 count=3000000 ns=6520604 sum=13220092614532892583
+hash=zig_xxh64 seeded=0 len=12 count=3000000 ns=7317123 sum=13861044286090358838
+hash=zig_xxh64 seeded=0 len=16 count=3000000 ns=7651943 sum=3987127038355676361
+hash=zig_xxh64 seeded=0 len=24 count=3000000 ns=9094671 sum=11464553162936748151
+hash=zig_xxh64 seeded=0 len=32 count=1500000 ns=8570549 sum=15935490676172800715
+hash=zig_xxh64 seeded=0 len=64 count=1000000 ns=7163621 sum=6127712511565458735
+hash=zig_xxh64 seeded=0 len=256 count=333333 ns=6009607 sum=14140671851942403043
+hash=zig_xxh64 seeded=0 len=4096 count=23255 ns=5563957 sum=12676053448316493654
+hash=zig_xxh64 seeded=1 len=4 count=3000000 ns=5842911 sum=4289851376029761208
+hash=zig_xxh64 seeded=1 len=8 count=3000000 ns=6202894 sum=6073967241109395438
+hash=zig_xxh64 seeded=1 len=12 count=3000000 ns=7077485 sum=18155077644486889450
+hash=zig_xxh64 seeded=1 len=16 count=3000000 ns=7354040 sum=7408296870477070755
+hash=zig_xxh64 seeded=1 len=24 count=3000000 ns=9995370 sum=7658999946402291120
+hash=zig_xxh64 seeded=1 len=32 count=1500000 ns=9442837 sum=1351497495969676087
+hash=zig_xxh64 seeded=1 len=64 count=1000000 ns=7879396 sum=9686577153467448156
+hash=zig_xxh64 seeded=1 len=256 count=333333 ns=6640418 sum=4760819955676853794
+hash=zig_xxh64 seeded=1 len=4096 count=23255 ns=5988434 sum=15304939772242971659
+quality=zig_xxh64 family=seq count=100000 buckets=131072 low_extra=30209 low_max=8 high_extra=30007 high_max=8 repeat64=0 repeat32=0
+quality=zig_xxh64 family=stride4096 count=100000 buckets=131072 low_extra=30267 low_max=7 high_extra=30162 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=upper32 count=100000 buckets=131072 low_extra=30111 low_max=6 high_extra=30036 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=shared_prefix count=100000 buckets=131072 low_extra=30199 low_max=7 high_extra=29983 high_max=7 repeat64=0 repeat32=1
+sample=1 implementation=zig
+hash=zig_city64 seeded=0 len=4 count=3000000 ns=7617337 sum=3452823596495552971
+hash=zig_city64 seeded=0 len=8 count=3000000 ns=8380068 sum=13665870251632306629
+hash=zig_city64 seeded=0 len=12 count=3000000 ns=8399410 sum=1416249725222924932
+hash=zig_city64 seeded=0 len=16 count=3000000 ns=8389313 sum=13715225170590146077
+hash=zig_city64 seeded=0 len=24 count=3000000 ns=9403461 sum=13364481826356480822
+hash=zig_city64 seeded=0 len=32 count=1500000 ns=4717534 sum=17592192602655859926
+hash=zig_city64 seeded=0 len=64 count=1000000 ns=5083429 sum=17378092527160410359
+hash=zig_city64 seeded=0 len=256 count=333333 ns=5624844 sum=438724437537181739
+hash=zig_city64 seeded=0 len=4096 count=23255 ns=4618572 sum=14985686375940666133
+hash=zig_city64 seeded=1 len=4 count=3000000 ns=7575410 sum=3289489264005903945
+hash=zig_city64 seeded=1 len=8 count=3000000 ns=8354957 sum=15245354968184676818
+hash=zig_city64 seeded=1 len=12 count=3000000 ns=8369032 sum=17137469456773436353
+hash=zig_city64 seeded=1 len=16 count=3000000 ns=8367013 sum=13020396451235979645
+hash=zig_city64 seeded=1 len=24 count=3000000 ns=9365121 sum=10159590356598219584
+hash=zig_city64 seeded=1 len=32 count=1500000 ns=4688737 sum=11398362779137662785
+hash=zig_city64 seeded=1 len=64 count=1000000 ns=5062632 sum=8314005048617596938
+hash=zig_city64 seeded=1 len=256 count=333333 ns=5652795 sum=11697685899988246662
+hash=zig_city64 seeded=1 len=4096 count=23255 ns=4614259 sum=13269838439983373736
+quality=zig_city64 family=seq count=100000 buckets=131072 low_extra=30127 low_max=6 high_extra=30022 high_max=7 repeat64=0 repeat32=2
+quality=zig_city64 family=stride4096 count=100000 buckets=131072 low_extra=29866 low_max=7 high_extra=30254 high_max=7 repeat64=0 repeat32=1
+quality=zig_city64 family=upper32 count=100000 buckets=131072 low_extra=29974 low_max=7 high_extra=29796 high_max=7 repeat64=0 repeat32=0
+quality=zig_city64 family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30161 high_max=7 repeat64=0 repeat32=2
+sample=1 implementation=zig
+hash=zig_sip13 seeded=0 len=4 count=3000000 ns=37756385 sum=4311200307131876441
+hash=zig_sip13 seeded=0 len=8 count=3000000 ns=35678812 sum=12330198663244107129
+hash=zig_sip13 seeded=0 len=12 count=3000000 ns=36354958 sum=5106781055101568871
+hash=zig_sip13 seeded=0 len=16 count=3000000 ns=37371418 sum=1717957389308449630
+hash=zig_sip13 seeded=0 len=24 count=3000000 ns=37715335 sum=1198544498791513152
+hash=zig_sip13 seeded=0 len=32 count=1500000 ns=19863428 sum=17762415161480944438
+hash=zig_sip13 seeded=0 len=64 count=1000000 ns=17070402 sum=14438807214947915637
+hash=zig_sip13 seeded=0 len=256 count=333333 ns=17082071 sum=16681412684666607477
+hash=zig_sip13 seeded=0 len=4096 count=23255 ns=17343412 sum=6700846998285285194
+hash=zig_sip13 seeded=1 len=4 count=3000000 ns=34903734 sum=9592075331163012484
+hash=zig_sip13 seeded=1 len=8 count=3000000 ns=34187848 sum=17369177159528133840
+hash=zig_sip13 seeded=1 len=12 count=3000000 ns=35635731 sum=2677904932791818493
+hash=zig_sip13 seeded=1 len=16 count=3000000 ns=36482350 sum=11758529398060330301
+hash=zig_sip13 seeded=1 len=24 count=3000000 ns=39881508 sum=14270105980091487833
+hash=zig_sip13 seeded=1 len=32 count=1500000 ns=21752473 sum=14873588201062204374
+hash=zig_sip13 seeded=1 len=64 count=1000000 ns=18430290 sum=15619518592863780792
+hash=zig_sip13 seeded=1 len=256 count=333333 ns=17368197 sum=11720286716641570038
+hash=zig_sip13 seeded=1 len=4096 count=23255 ns=17218236 sum=1699575420880902374
+quality=zig_sip13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=zig_sip13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=zig_sip13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=zig_sip13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+sample=1 implementation=zig
+hash=zig_int seeded=0 len=8 count=3000000 ns=3265324 sum=11302663394090828921
+hash=zig_int seeded=1 len=8 count=3000000 ns=3405481 sum=4718557784378096591
+quality=zig_int family=seq count=100000 buckets=131072 low_extra=30056 low_max=7 high_extra=30164 high_max=9 repeat64=0 repeat32=2
+quality=zig_int family=stride4096 count=100000 buckets=131072 low_extra=29980 low_max=7 high_extra=30033 high_max=7 repeat64=0 repeat32=2
+quality=zig_int family=upper32 count=100000 buckets=131072 low_extra=30045 low_max=7 high_extra=30198 high_max=8 repeat64=0 repeat32=0
+sample=2 implementation=rust_portable
+hash=wyhash-final3 seeded=0 len=4 count=3000000 ns=7662723 sum=8894892645545800534
+hash=wyhash-final3 seeded=0 len=8 count=3000000 ns=7733423 sum=17613588025135022605
+hash=wyhash-final3 seeded=0 len=12 count=3000000 ns=7848390 sum=828545852497855012
+hash=wyhash-final3 seeded=0 len=16 count=3000000 ns=7995350 sum=576566779679554196
+hash=wyhash-final3 seeded=0 len=24 count=3000000 ns=8684443 sum=11003882320403845851
+hash=wyhash-final3 seeded=0 len=32 count=1500000 ns=4254966 sum=8115573388545687845
+hash=wyhash-final3 seeded=0 len=64 count=1000000 ns=4052216 sum=1071180094650970897
+hash=wyhash-final3 seeded=0 len=256 count=333333 ns=2837961 sum=7549892756934138447
+hash=wyhash-final3 seeded=0 len=4096 count=23255 ns=2886222 sum=14268216828591354794
+hash=rapidhash-v3 seeded=0 len=4 count=3000000 ns=4551507 sum=8485073408512514564
+hash=rapidhash-v3 seeded=0 len=8 count=3000000 ns=4527282 sum=8390919416175200438
+hash=rapidhash-v3 seeded=0 len=12 count=3000000 ns=4516393 sum=11546978910734453575
+hash=rapidhash-v3 seeded=0 len=16 count=3000000 ns=4488862 sum=17119077119891957853
+hash=rapidhash-v3 seeded=0 len=24 count=3000000 ns=6291277 sum=17000757326049961109
+hash=rapidhash-v3 seeded=0 len=32 count=1500000 ns=3223502 sum=13495961046588121490
+hash=rapidhash-v3 seeded=0 len=64 count=1000000 ns=3012973 sum=2442019586645655936
+hash=rapidhash-v3 seeded=0 len=256 count=333333 ns=2603955 sum=12671822765778768697
+hash=rapidhash-v3 seeded=0 len=4096 count=23255 ns=2158180 sum=317631440923827743
+hash=foldhash-fast seeded=0 len=4 count=3000000 ns=3860268 sum=5799064238714639671
+hash=foldhash-fast seeded=0 len=8 count=3000000 ns=3447413 sum=17002154169391433549
+hash=foldhash-fast seeded=0 len=12 count=3000000 ns=3477354 sum=17731421773244519513
+hash=foldhash-fast seeded=0 len=16 count=3000000 ns=3469475 sum=6762906977200765748
+hash=foldhash-fast seeded=0 len=24 count=3000000 ns=6978985 sum=12350547639289704011
+hash=foldhash-fast seeded=0 len=32 count=1500000 ns=3800598 sum=16512631191478788844
+hash=foldhash-fast seeded=0 len=64 count=1000000 ns=3238690 sum=17238193661240248412
+hash=foldhash-fast seeded=0 len=256 count=333333 ns=2592231 sum=12136080297825348955
+hash=foldhash-fast seeded=0 len=4096 count=23255 ns=2357310 sum=13429376693652567143
+hash=ahash-portable seeded=0 len=4 count=3000000 ns=5044282 sum=4014570901213852720
+hash=ahash-portable seeded=0 len=8 count=3000000 ns=5032759 sum=14478468269090953667
+hash=ahash-portable seeded=0 len=12 count=3000000 ns=5407083 sum=12025488907497204269
+hash=ahash-portable seeded=0 len=16 count=3000000 ns=5791061 sum=3949433919779501923
+hash=ahash-portable seeded=0 len=24 count=3000000 ns=7547518 sum=6051202958998651326
+hash=ahash-portable seeded=0 len=32 count=1500000 ns=3725208 sum=2813448873547953129
+hash=ahash-portable seeded=0 len=64 count=1000000 ns=3895106 sum=12261815760766252885
+hash=ahash-portable seeded=0 len=256 count=333333 ns=4778356 sum=15668407329946694651
+hash=ahash-portable seeded=0 len=4096 count=23255 ns=6331313 sum=14876626204675666874
+hash=fxhash seeded=0 len=4 count=3000000 ns=4307813 sum=6117666684061321206
+hash=fxhash seeded=0 len=8 count=3000000 ns=4637132 sum=11599242538533451385
+hash=fxhash seeded=0 len=12 count=3000000 ns=4349156 sum=2718129455453592682
+hash=fxhash seeded=0 len=16 count=3000000 ns=4419678 sum=9347209393172005637
+hash=fxhash seeded=0 len=24 count=3000000 ns=6099556 sum=18051069587631695770
+hash=fxhash seeded=0 len=32 count=1500000 ns=2814493 sum=6624327791637844125
+hash=fxhash seeded=0 len=64 count=1000000 ns=2967195 sum=9429222657888444514
+hash=fxhash seeded=0 len=256 count=333333 ns=2804668 sum=938791713692864137
+hash=fxhash seeded=0 len=4096 count=23255 ns=4044839 sum=1106183090218903323
+hash=siphash13 seeded=0 len=4 count=3000000 ns=14242933 sum=4311200307131876441
+hash=siphash13 seeded=0 len=8 count=3000000 ns=16939819 sum=12330198663244107129
+hash=siphash13 seeded=0 len=12 count=3000000 ns=17426692 sum=5106781055101568871
+hash=siphash13 seeded=0 len=16 count=3000000 ns=20034807 sum=1717957389308449630
+hash=siphash13 seeded=0 len=24 count=3000000 ns=24050411 sum=1198544498791513152
+hash=siphash13 seeded=0 len=32 count=1500000 ns=14159812 sum=17762415161480944438
+hash=siphash13 seeded=0 len=64 count=1000000 ns=14653831 sum=14438807214947915637
+hash=siphash13 seeded=0 len=256 count=333333 ns=16380190 sum=16681412684666607477
+hash=siphash13 seeded=0 len=4096 count=23255 ns=17250209 sum=6700846998285285194
+hash=fxhash-u64 seeded=0 len=4 count=3000000 ns=4481566 sum=6117666684061321206
+hash=fxhash-u64 seeded=0 len=8 count=3000000 ns=2530125 sum=4055450281313629754
+hash=fxhash-u64 seeded=0 len=12 count=3000000 ns=4155503 sum=2718129455453592682
+hash=fxhash-u64 seeded=0 len=16 count=3000000 ns=4152245 sum=9347209393172005637
+hash=fxhash-u64 seeded=0 len=24 count=3000000 ns=5539446 sum=18051069587631695770
+hash=fxhash-u64 seeded=0 len=32 count=1500000 ns=2760443 sum=6624327791637844125
+hash=fxhash-u64 seeded=0 len=64 count=1000000 ns=2775483 sum=9429222657888444514
+hash=fxhash-u64 seeded=0 len=256 count=333333 ns=2701920 sum=938791713692864137
+hash=fxhash-u64 seeded=0 len=4096 count=23255 ns=3980126 sum=1106183090218903323
+hash=wyhash-final3 seeded=1 len=4 count=3000000 ns=7636378 sum=15930859501387232167
+hash=wyhash-final3 seeded=1 len=8 count=3000000 ns=7765484 sum=4060172003749257326
+hash=wyhash-final3 seeded=1 len=12 count=3000000 ns=8393007 sum=15159763419806211706
+hash=wyhash-final3 seeded=1 len=16 count=3000000 ns=7607682 sum=2643145561302524708
+hash=wyhash-final3 seeded=1 len=24 count=3000000 ns=8402199 sum=16169000324898316822
+hash=wyhash-final3 seeded=1 len=32 count=1500000 ns=4145912 sum=8413928386183327211
+hash=wyhash-final3 seeded=1 len=64 count=1000000 ns=4072655 sum=2519241110921832693
+hash=wyhash-final3 seeded=1 len=256 count=333333 ns=2825813 sum=2922822252224036861
+hash=wyhash-final3 seeded=1 len=4096 count=23255 ns=2873372 sum=1380338534775407902
+quality=wyhash-final3 family=seq count=100000 buckets=131072 low_extra=29795 low_max=8 high_extra=30120 high_max=8 repeat64=0 repeat32=1
+quality=wyhash-final3 family=stride4096 count=100000 buckets=131072 low_extra=30186 low_max=7 high_extra=30059 high_max=8 repeat64=0 repeat32=0
+quality=wyhash-final3 family=upper32 count=100000 buckets=131072 low_extra=30113 low_max=7 high_extra=30003 high_max=7 repeat64=0 repeat32=2
+quality=wyhash-final3 family=shared_prefix count=100000 buckets=131072 low_extra=30051 low_max=7 high_extra=29993 high_max=7 repeat64=0 repeat32=1
+hash=rapidhash-v3 seeded=1 len=4 count=3000000 ns=4519031 sum=12558514554221445704
+hash=rapidhash-v3 seeded=1 len=8 count=3000000 ns=4505261 sum=17637785465702208102
+hash=rapidhash-v3 seeded=1 len=12 count=3000000 ns=4491721 sum=1966361656283637135
+hash=rapidhash-v3 seeded=1 len=16 count=3000000 ns=4488431 sum=3051369333775267285
+hash=rapidhash-v3 seeded=1 len=24 count=3000000 ns=6552836 sum=6797666110991322053
+hash=rapidhash-v3 seeded=1 len=32 count=1500000 ns=3216163 sum=124861354236830764
+hash=rapidhash-v3 seeded=1 len=64 count=1000000 ns=3000536 sum=1373615387309244224
+hash=rapidhash-v3 seeded=1 len=256 count=333333 ns=2589851 sum=12250321936218153473
+hash=rapidhash-v3 seeded=1 len=4096 count=23255 ns=2155206 sum=5557456274304340016
+quality=rapidhash-v3 family=seq count=100000 buckets=131072 low_extra=30131 low_max=7 high_extra=30032 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=stride4096 count=100000 buckets=131072 low_extra=29912 low_max=7 high_extra=30098 high_max=8 repeat64=0 repeat32=2
+quality=rapidhash-v3 family=upper32 count=100000 buckets=131072 low_extra=29842 low_max=6 high_extra=30044 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=shared_prefix count=100000 buckets=131072 low_extra=30052 low_max=7 high_extra=30011 high_max=7 repeat64=0 repeat32=1
+hash=foldhash-fast seeded=1 len=4 count=3000000 ns=3798169 sum=15410918311079410981
+hash=foldhash-fast seeded=1 len=8 count=3000000 ns=3494851 sum=1173347579736779214
+hash=foldhash-fast seeded=1 len=12 count=3000000 ns=3485241 sum=11130833017317480535
+hash=foldhash-fast seeded=1 len=16 count=3000000 ns=3526147 sum=1665455046260687483
+hash=foldhash-fast seeded=1 len=24 count=3000000 ns=6898589 sum=13253548974669322564
+hash=foldhash-fast seeded=1 len=32 count=1500000 ns=3883433 sum=286316290898847691
+hash=foldhash-fast seeded=1 len=64 count=1000000 ns=3330611 sum=12755864017981075865
+hash=foldhash-fast seeded=1 len=256 count=333333 ns=2499808 sum=16768969072607774897
+hash=foldhash-fast seeded=1 len=4096 count=23255 ns=2362742 sum=14224821856165688140
+quality=foldhash-fast family=seq count=100000 buckets=131072 low_extra=29808 low_max=7 high_extra=57358 high_max=9 repeat64=0 repeat32=2
+quality=foldhash-fast family=stride4096 count=100000 buckets=131072 low_extra=28227 low_max=6 high_extra=29297 high_max=6 repeat64=0 repeat32=0
+quality=foldhash-fast family=upper32 count=100000 buckets=131072 low_extra=30409 low_max=6 high_extra=31906 high_max=6 repeat64=0 repeat32=3
+quality=foldhash-fast family=shared_prefix count=100000 buckets=131072 low_extra=17072 low_max=2 high_extra=29194 high_max=7 repeat64=0 repeat32=0
+hash=ahash-portable seeded=1 len=4 count=3000000 ns=4892095 sum=9619565162906333639
+hash=ahash-portable seeded=1 len=8 count=3000000 ns=4929723 sum=4834790090333490077
+hash=ahash-portable seeded=1 len=12 count=3000000 ns=5026405 sum=101600470063877532
+hash=ahash-portable seeded=1 len=16 count=3000000 ns=5053669 sum=17601843565168901947
+hash=ahash-portable seeded=1 len=24 count=3000000 ns=7070459 sum=840843012248489330
+hash=ahash-portable seeded=1 len=32 count=1500000 ns=3490984 sum=6519064813832266819
+hash=ahash-portable seeded=1 len=64 count=1000000 ns=3741051 sum=12796620124460221874
+hash=ahash-portable seeded=1 len=256 count=333333 ns=4175889 sum=984629505497023328
+hash=ahash-portable seeded=1 len=4096 count=23255 ns=5925119 sum=15727952898009254047
+quality=ahash-portable family=seq count=100000 buckets=131072 low_extra=29965 low_max=8 high_extra=29974 high_max=9 repeat64=0 repeat32=4
+quality=ahash-portable family=stride4096 count=100000 buckets=131072 low_extra=30106 low_max=7 high_extra=30012 high_max=7 repeat64=0 repeat32=3
+quality=ahash-portable family=upper32 count=100000 buckets=131072 low_extra=29877 low_max=8 high_extra=30072 high_max=7 repeat64=0 repeat32=0
+quality=ahash-portable family=shared_prefix count=100000 buckets=131072 low_extra=29966 low_max=7 high_extra=29980 high_max=8 repeat64=0 repeat32=1
+hash=fxhash seeded=1 len=4 count=3000000 ns=4125735 sum=964633247107178178
+hash=fxhash seeded=1 len=8 count=3000000 ns=4139188 sum=6446208786704509394
+hash=fxhash seeded=1 len=12 count=3000000 ns=4208213 sum=16011839731901524450
+hash=fxhash seeded=1 len=16 count=3000000 ns=4170472 sum=4194175880787483448
+hash=fxhash seeded=1 len=24 count=3000000 ns=5412568 sum=12898035496366127427
+hash=fxhash seeded=1 len=32 count=1500000 ns=2732716 sum=13271182944323755620
+hash=fxhash seeded=1 len=64 count=1000000 ns=2734447 sum=7711544706789265733
+hash=fxhash seeded=1 len=256 count=333333 ns=2688540 sum=2672168259377727091
+hash=fxhash seeded=1 len=4096 count=23255 ns=3926108 sum=1549082013951356834
+quality=fxhash family=seq count=100000 buckets=131072 low_extra=29976 low_max=6 high_extra=30143 high_max=7 repeat64=0 repeat32=0
+quality=fxhash family=stride4096 count=100000 buckets=131072 low_extra=30102 low_max=7 high_extra=30150 high_max=7 repeat64=0 repeat32=2
+quality=fxhash family=upper32 count=100000 buckets=131072 low_extra=30125 low_max=7 high_extra=30042 high_max=7 repeat64=0 repeat32=1
+quality=fxhash family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+hash=siphash13 seeded=1 len=4 count=3000000 ns=13507944 sum=9592075331163012484
+hash=siphash13 seeded=1 len=8 count=3000000 ns=16032902 sum=17369177159528133840
+hash=siphash13 seeded=1 len=12 count=3000000 ns=16157493 sum=2677904932791818493
+hash=siphash13 seeded=1 len=16 count=3000000 ns=19993964 sum=11758529398060330301
+hash=siphash13 seeded=1 len=24 count=3000000 ns=23901817 sum=14270105980091487833
+hash=siphash13 seeded=1 len=32 count=1500000 ns=14032853 sum=14873588201062204374
+hash=siphash13 seeded=1 len=64 count=1000000 ns=14865905 sum=15619518592863780792
+hash=siphash13 seeded=1 len=256 count=333333 ns=17503319 sum=11720286716641570038
+hash=siphash13 seeded=1 len=4096 count=23255 ns=17960399 sum=1699575420880902374
+quality=siphash13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=siphash13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=siphash13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=siphash13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+hash=fxhash-u64 seeded=1 len=4 count=3000000 ns=4449944 sum=964633247107178178
+hash=fxhash-u64 seeded=1 len=8 count=3000000 ns=2550613 sum=17349160485619496307
+hash=fxhash-u64 seeded=1 len=12 count=3000000 ns=4206146 sum=16011839731901524450
+hash=fxhash-u64 seeded=1 len=16 count=3000000 ns=4144672 sum=4194175880787483448
+hash=fxhash-u64 seeded=1 len=24 count=3000000 ns=5537468 sum=12898035496366127427
+hash=fxhash-u64 seeded=1 len=32 count=1500000 ns=2773742 sum=13271182944323755620
+hash=fxhash-u64 seeded=1 len=64 count=1000000 ns=2848436 sum=7711544706789265733
+hash=fxhash-u64 seeded=1 len=256 count=333333 ns=2662965 sum=2672168259377727091
+hash=fxhash-u64 seeded=1 len=4096 count=23255 ns=3987763 sum=1549082013951356834
+quality=fxhash-u64 family=seq count=100000 buckets=131072 low_extra=8018 low_max=2 high_extra=14361 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=stride4096 count=100000 buckets=131072 low_extra=2105 low_max=2 high_extra=23786 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=upper32 count=100000 buckets=131072 low_extra=46719 low_max=2 high_extra=99936 high_max=1563 repeat64=0 repeat32=0
+quality=fxhash-u64 family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+sample=2 implementation=rust_aes
+hash=ahash-aes seeded=0 len=4 count=3000000 ns=4508544 sum=11111534384030675763
+hash=ahash-aes seeded=0 len=8 count=3000000 ns=4453656 sum=5932486237819087111
+hash=ahash-aes seeded=0 len=12 count=3000000 ns=4359368 sum=3085932292132832948
+hash=ahash-aes seeded=0 len=16 count=3000000 ns=4295135 sum=2897876617396160202
+hash=ahash-aes seeded=0 len=24 count=3000000 ns=4117896 sum=10334520912332574663
+hash=ahash-aes seeded=0 len=32 count=1500000 ns=2059378 sum=5255574893540171729
+hash=ahash-aes seeded=0 len=64 count=1000000 ns=1769465 sum=15986680937919118659
+hash=ahash-aes seeded=0 len=256 count=333333 ns=2098431 sum=12786872595297048537
+hash=ahash-aes seeded=0 len=4096 count=23255 ns=1847125 sum=10994108003942814188
+hash=ahash-aes seeded=1 len=4 count=3000000 ns=4547441 sum=8507575025190932390
+hash=ahash-aes seeded=1 len=8 count=3000000 ns=4454235 sum=4555521384780589584
+hash=ahash-aes seeded=1 len=12 count=3000000 ns=4267767 sum=3224073862555224288
+hash=ahash-aes seeded=1 len=16 count=3000000 ns=4335051 sum=7141084465404279082
+hash=ahash-aes seeded=1 len=24 count=3000000 ns=4136294 sum=8218590021684010182
+hash=ahash-aes seeded=1 len=32 count=1500000 ns=2057919 sum=10951275925431390400
+hash=ahash-aes seeded=1 len=64 count=1000000 ns=1738343 sum=4854000542846200468
+hash=ahash-aes seeded=1 len=256 count=333333 ns=2090803 sum=6474794534825721636
+hash=ahash-aes seeded=1 len=4096 count=23255 ns=1849880 sum=17538934567991505890
+quality=ahash-aes family=seq count=100000 buckets=131072 low_extra=30142 low_max=7 high_extra=30132 high_max=7 repeat64=0 repeat32=1
+quality=ahash-aes family=stride4096 count=100000 buckets=131072 low_extra=30083 low_max=7 high_extra=30113 high_max=6 repeat64=0 repeat32=0
+quality=ahash-aes family=upper32 count=100000 buckets=131072 low_extra=29867 low_max=7 high_extra=30085 high_max=7 repeat64=0 repeat32=0
+quality=ahash-aes family=shared_prefix count=100000 buckets=131072 low_extra=30181 low_max=7 high_extra=29846 high_max=7 repeat64=0 repeat32=1
+sample=2 implementation=zig
+hash=zig_wyhash seeded=0 len=4 count=3000000 ns=5031187 sum=2783634028297115010
+hash=zig_wyhash seeded=0 len=8 count=3000000 ns=5019391 sum=9663943189522293445
+hash=zig_wyhash seeded=0 len=12 count=3000000 ns=5020996 sum=5197280463611620900
+hash=zig_wyhash seeded=0 len=16 count=3000000 ns=5185646 sum=5776854403313061316
+hash=zig_wyhash seeded=0 len=24 count=3000000 ns=7532864 sum=15360414530221673606
+hash=zig_wyhash seeded=0 len=32 count=1500000 ns=3726023 sum=8551503954286541425
+hash=zig_wyhash seeded=0 len=64 count=1000000 ns=3483002 sum=18041067515602347428
+hash=zig_wyhash seeded=0 len=256 count=333333 ns=2699116 sum=2933291040153103741
+hash=zig_wyhash seeded=0 len=4096 count=23255 ns=2851379 sum=949764817246233930
+hash=zig_wyhash seeded=1 len=4 count=3000000 ns=4946141 sum=12094972173225400539
+hash=zig_wyhash seeded=1 len=8 count=3000000 ns=4941200 sum=17364255450472942147
+hash=zig_wyhash seeded=1 len=12 count=3000000 ns=4945913 sum=5278559238829096436
+hash=zig_wyhash seeded=1 len=16 count=3000000 ns=5854616 sum=7306744157927573257
+hash=zig_wyhash seeded=1 len=24 count=3000000 ns=7426056 sum=13221387425889903129
+hash=zig_wyhash seeded=1 len=32 count=1500000 ns=3605059 sum=13405902497866222600
+hash=zig_wyhash seeded=1 len=64 count=1000000 ns=3467335 sum=3339318373839582478
+hash=zig_wyhash seeded=1 len=256 count=333333 ns=2689861 sum=551664796365440970
+hash=zig_wyhash seeded=1 len=4096 count=23255 ns=2772561 sum=11656883582377735957
+quality=zig_wyhash family=seq count=100000 buckets=131072 low_extra=30098 low_max=7 high_extra=30046 high_max=7 repeat64=0 repeat32=1
+quality=zig_wyhash family=stride4096 count=100000 buckets=131072 low_extra=30050 low_max=6 high_extra=30097 high_max=6 repeat64=0 repeat32=1
+quality=zig_wyhash family=upper32 count=100000 buckets=131072 low_extra=30157 low_max=6 high_extra=30026 high_max=6 repeat64=0 repeat32=2
+quality=zig_wyhash family=shared_prefix count=100000 buckets=131072 low_extra=30212 low_max=7 high_extra=29979 high_max=7 repeat64=0 repeat32=3
+sample=2 implementation=zig
+hash=zig_wy_stream seeded=0 len=4 count=3000000 ns=31105459 sum=6426686450221111
+hash=zig_wy_stream seeded=0 len=8 count=3000000 ns=32156587 sum=6433699136759616
+hash=zig_wy_stream seeded=0 len=12 count=3000000 ns=28879493 sum=6431271227584391
+hash=zig_wy_stream seeded=0 len=16 count=3000000 ns=32356074 sum=6451270227348321
+hash=zig_wy_stream seeded=0 len=24 count=3000000 ns=34253138 sum=6461764340846947
+hash=zig_wy_stream seeded=0 len=32 count=1500000 ns=19167515 sum=3209325780998595
+hash=zig_wy_stream seeded=0 len=64 count=1000000 ns=18051160 sum=2154989847500221
+hash=zig_wy_stream seeded=0 len=256 count=333333 ns=8030244 sum=717271181304022
+hash=zig_wy_stream seeded=0 len=4096 count=23255 ns=3235107 sum=50104225019662
+hash=zig_wy_stream seeded=1 len=4 count=3000000 ns=30134944 sum=6431705517936752
+hash=zig_wy_stream seeded=1 len=8 count=3000000 ns=30285224 sum=6455592136102611
+hash=zig_wy_stream seeded=1 len=12 count=3000000 ns=30734551 sum=6472444098000772
+hash=zig_wy_stream seeded=1 len=16 count=3000000 ns=35442869 sum=6443200953446598
+hash=zig_wy_stream seeded=1 len=24 count=3000000 ns=38843505 sum=6471626368446391
+hash=zig_wy_stream seeded=1 len=32 count=1500000 ns=20890842 sum=3232154802650993
+hash=zig_wy_stream seeded=1 len=64 count=1000000 ns=18172703 sum=2156873927387897
+hash=zig_wy_stream seeded=1 len=256 count=333333 ns=8517894 sum=718798663120482
+hash=zig_wy_stream seeded=1 len=4096 count=23255 ns=3460539 sum=49904221535282
+quality=zig_wy_stream family=seq count=100000 buckets=131072 low_extra=30052 low_max=6 high_extra=30176 high_max=8 repeat64=1 repeat32=1
+quality=zig_wy_stream family=stride4096 count=100000 buckets=131072 low_extra=30071 low_max=7 high_extra=30075 high_max=7 repeat64=2 repeat32=2
+quality=zig_wy_stream family=upper32 count=100000 buckets=131072 low_extra=30293 low_max=7 high_extra=30031 high_max=7 repeat64=1 repeat32=1
+quality=zig_wy_stream family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30128 high_max=8 repeat64=0 repeat32=0
+sample=2 implementation=zig
+hash=zig_xxh3 seeded=0 len=4 count=3000000 ns=8358033 sum=3271270389947771727
+hash=zig_xxh3 seeded=0 len=8 count=3000000 ns=8430909 sum=15231987496633984976
+hash=zig_xxh3 seeded=0 len=12 count=3000000 ns=7238618 sum=5471928960963793174
+hash=zig_xxh3 seeded=0 len=16 count=3000000 ns=7226931 sum=13706345385386186802
+hash=zig_xxh3 seeded=0 len=24 count=3000000 ns=13182013 sum=8975749795497564628
+hash=zig_xxh3 seeded=0 len=32 count=1500000 ns=7294576 sum=9003662684224028468
+hash=zig_xxh3 seeded=0 len=64 count=1000000 ns=7167051 sum=4907405565298032269
+hash=zig_xxh3 seeded=0 len=256 count=333333 ns=311264682 sum=2690585600807269812
+hash=zig_xxh3 seeded=0 len=4096 count=23255 ns=171001726 sum=14622880379847393611
+hash=zig_xxh3 seeded=1 len=4 count=3000000 ns=8265591 sum=247234316162146408
+hash=zig_xxh3 seeded=1 len=8 count=3000000 ns=8924221 sum=11971832058159631951
+hash=zig_xxh3 seeded=1 len=12 count=3000000 ns=6925619 sum=3048511063810670148
+hash=zig_xxh3 seeded=1 len=16 count=3000000 ns=7021689 sum=1409620891027335526
+hash=zig_xxh3 seeded=1 len=24 count=3000000 ns=12555085 sum=4668203874002127618
+hash=zig_xxh3 seeded=1 len=32 count=1500000 ns=6288794 sum=10243232835283994536
+hash=zig_xxh3 seeded=1 len=64 count=1000000 ns=6829966 sum=12110055825625469466
+hash=zig_xxh3 seeded=1 len=256 count=333333 ns=310714589 sum=14650397664094716680
+hash=zig_xxh3 seeded=1 len=4096 count=23255 ns=168783260 sum=1346460721036043799
+quality=zig_xxh3 family=seq count=100000 buckets=131072 low_extra=30075 low_max=8 high_extra=30096 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=stride4096 count=100000 buckets=131072 low_extra=30089 low_max=7 high_extra=29951 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=upper32 count=100000 buckets=131072 low_extra=29991 low_max=7 high_extra=30075 high_max=7 repeat64=0 repeat32=4
+quality=zig_xxh3 family=shared_prefix count=100000 buckets=131072 low_extra=30114 low_max=7 high_extra=30109 high_max=7 repeat64=0 repeat32=2
+sample=2 implementation=zig
+hash=zig_xxh64 seeded=0 len=4 count=3000000 ns=6006206 sum=4412332827547242947
+hash=zig_xxh64 seeded=0 len=8 count=3000000 ns=6532595 sum=13220092614532892583
+hash=zig_xxh64 seeded=0 len=12 count=3000000 ns=7797339 sum=13861044286090358838
+hash=zig_xxh64 seeded=0 len=16 count=3000000 ns=8054793 sum=3987127038355676361
+hash=zig_xxh64 seeded=0 len=24 count=3000000 ns=9968883 sum=11464553162936748151
+hash=zig_xxh64 seeded=0 len=32 count=1500000 ns=9429134 sum=15935490676172800715
+hash=zig_xxh64 seeded=0 len=64 count=1000000 ns=7798655 sum=6127712511565458735
+hash=zig_xxh64 seeded=0 len=256 count=333333 ns=6319980 sum=14140671851942403043
+hash=zig_xxh64 seeded=0 len=4096 count=23255 ns=5710198 sum=12676053448316493654
+hash=zig_xxh64 seeded=1 len=4 count=3000000 ns=5846071 sum=4289851376029761208
+hash=zig_xxh64 seeded=1 len=8 count=3000000 ns=6196700 sum=6073967241109395438
+hash=zig_xxh64 seeded=1 len=12 count=3000000 ns=7086009 sum=18155077644486889450
+hash=zig_xxh64 seeded=1 len=16 count=3000000 ns=7300261 sum=7408296870477070755
+hash=zig_xxh64 seeded=1 len=24 count=3000000 ns=9025389 sum=7658999946402291120
+hash=zig_xxh64 seeded=1 len=32 count=1500000 ns=8574249 sum=1351497495969676087
+hash=zig_xxh64 seeded=1 len=64 count=1000000 ns=7164490 sum=9686577153467448156
+hash=zig_xxh64 seeded=1 len=256 count=333333 ns=6098977 sum=4760819955676853794
+hash=zig_xxh64 seeded=1 len=4096 count=23255 ns=6352052 sum=15304939772242971659
+quality=zig_xxh64 family=seq count=100000 buckets=131072 low_extra=30209 low_max=8 high_extra=30007 high_max=8 repeat64=0 repeat32=0
+quality=zig_xxh64 family=stride4096 count=100000 buckets=131072 low_extra=30267 low_max=7 high_extra=30162 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=upper32 count=100000 buckets=131072 low_extra=30111 low_max=6 high_extra=30036 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=shared_prefix count=100000 buckets=131072 low_extra=30199 low_max=7 high_extra=29983 high_max=7 repeat64=0 repeat32=1
+sample=2 implementation=zig
+hash=zig_city64 seeded=0 len=4 count=3000000 ns=7974367 sum=3452823596495552971
+hash=zig_city64 seeded=0 len=8 count=3000000 ns=8730290 sum=13665870251632306629
+hash=zig_city64 seeded=0 len=12 count=3000000 ns=8388165 sum=1416249725222924932
+hash=zig_city64 seeded=0 len=16 count=3000000 ns=8418314 sum=13715225170590146077
+hash=zig_city64 seeded=0 len=24 count=3000000 ns=9515380 sum=13364481826356480822
+hash=zig_city64 seeded=0 len=32 count=1500000 ns=4741604 sum=17592192602655859926
+hash=zig_city64 seeded=0 len=64 count=1000000 ns=5061107 sum=17378092527160410359
+hash=zig_city64 seeded=0 len=256 count=333333 ns=5720125 sum=438724437537181739
+hash=zig_city64 seeded=0 len=4096 count=23255 ns=4608766 sum=14985686375940666133
+hash=zig_city64 seeded=1 len=4 count=3000000 ns=7577992 sum=3289489264005903945
+hash=zig_city64 seeded=1 len=8 count=3000000 ns=8411770 sum=15245354968184676818
+hash=zig_city64 seeded=1 len=12 count=3000000 ns=8388669 sum=17137469456773436353
+hash=zig_city64 seeded=1 len=16 count=3000000 ns=9079149 sum=13020396451235979645
+hash=zig_city64 seeded=1 len=24 count=3000000 ns=9682986 sum=10159590356598219584
+hash=zig_city64 seeded=1 len=32 count=1500000 ns=4711429 sum=11398362779137662785
+hash=zig_city64 seeded=1 len=64 count=1000000 ns=6077471 sum=8314005048617596938
+hash=zig_city64 seeded=1 len=256 count=333333 ns=5907971 sum=11697685899988246662
+hash=zig_city64 seeded=1 len=4096 count=23255 ns=4869945 sum=13269838439983373736
+quality=zig_city64 family=seq count=100000 buckets=131072 low_extra=30127 low_max=6 high_extra=30022 high_max=7 repeat64=0 repeat32=2
+quality=zig_city64 family=stride4096 count=100000 buckets=131072 low_extra=29866 low_max=7 high_extra=30254 high_max=7 repeat64=0 repeat32=1
+quality=zig_city64 family=upper32 count=100000 buckets=131072 low_extra=29974 low_max=7 high_extra=29796 high_max=7 repeat64=0 repeat32=0
+quality=zig_city64 family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30161 high_max=7 repeat64=0 repeat32=2
+sample=2 implementation=zig
+hash=zig_sip13 seeded=0 len=4 count=3000000 ns=34322173 sum=4311200307131876441
+hash=zig_sip13 seeded=0 len=8 count=3000000 ns=35723376 sum=12330198663244107129
+hash=zig_sip13 seeded=0 len=12 count=3000000 ns=35578818 sum=5106781055101568871
+hash=zig_sip13 seeded=0 len=16 count=3000000 ns=37041068 sum=1717957389308449630
+hash=zig_sip13 seeded=0 len=24 count=3000000 ns=37664003 sum=1198544498791513152
+hash=zig_sip13 seeded=0 len=32 count=1500000 ns=19933359 sum=17762415161480944438
+hash=zig_sip13 seeded=0 len=64 count=1000000 ns=17126804 sum=14438807214947915637
+hash=zig_sip13 seeded=0 len=256 count=333333 ns=17098187 sum=16681412684666607477
+hash=zig_sip13 seeded=0 len=4096 count=23255 ns=17750732 sum=6700846998285285194
+hash=zig_sip13 seeded=1 len=4 count=3000000 ns=36058030 sum=9592075331163012484
+hash=zig_sip13 seeded=1 len=8 count=3000000 ns=36937476 sum=17369177159528133840
+hash=zig_sip13 seeded=1 len=12 count=3000000 ns=37345903 sum=2677904932791818493
+hash=zig_sip13 seeded=1 len=16 count=3000000 ns=38799278 sum=11758529398060330301
+hash=zig_sip13 seeded=1 len=24 count=3000000 ns=37694055 sum=14270105980091487833
+hash=zig_sip13 seeded=1 len=32 count=1500000 ns=20549162 sum=14873588201062204374
+hash=zig_sip13 seeded=1 len=64 count=1000000 ns=17395885 sum=15619518592863780792
+hash=zig_sip13 seeded=1 len=256 count=333333 ns=17161643 sum=11720286716641570038
+hash=zig_sip13 seeded=1 len=4096 count=23255 ns=17255654 sum=1699575420880902374
+quality=zig_sip13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=zig_sip13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=zig_sip13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=zig_sip13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+sample=2 implementation=zig
+hash=zig_int seeded=0 len=8 count=3000000 ns=3405458 sum=11302663394090828921
+hash=zig_int seeded=1 len=8 count=3000000 ns=3422423 sum=4718557784378096591
+quality=zig_int family=seq count=100000 buckets=131072 low_extra=30056 low_max=7 high_extra=30164 high_max=9 repeat64=0 repeat32=2
+quality=zig_int family=stride4096 count=100000 buckets=131072 low_extra=29980 low_max=7 high_extra=30033 high_max=7 repeat64=0 repeat32=2
+quality=zig_int family=upper32 count=100000 buckets=131072 low_extra=30045 low_max=7 high_extra=30198 high_max=8 repeat64=0 repeat32=0
+sample=3 implementation=rust_portable
+hash=wyhash-final3 seeded=0 len=4 count=3000000 ns=7737698 sum=8894892645545800534
+hash=wyhash-final3 seeded=0 len=8 count=3000000 ns=8021963 sum=17613588025135022605
+hash=wyhash-final3 seeded=0 len=12 count=3000000 ns=8082976 sum=828545852497855012
+hash=wyhash-final3 seeded=0 len=16 count=3000000 ns=8007267 sum=576566779679554196
+hash=wyhash-final3 seeded=0 len=24 count=3000000 ns=8747740 sum=11003882320403845851
+hash=wyhash-final3 seeded=0 len=32 count=1500000 ns=4277030 sum=8115573388545687845
+hash=wyhash-final3 seeded=0 len=64 count=1000000 ns=4105502 sum=1071180094650970897
+hash=wyhash-final3 seeded=0 len=256 count=333333 ns=2824072 sum=7549892756934138447
+hash=wyhash-final3 seeded=0 len=4096 count=23255 ns=2905053 sum=14268216828591354794
+hash=rapidhash-v3 seeded=0 len=4 count=3000000 ns=4488473 sum=8485073408512514564
+hash=rapidhash-v3 seeded=0 len=8 count=3000000 ns=4483443 sum=8390919416175200438
+hash=rapidhash-v3 seeded=0 len=12 count=3000000 ns=4485557 sum=11546978910734453575
+hash=rapidhash-v3 seeded=0 len=16 count=3000000 ns=4531478 sum=17119077119891957853
+hash=rapidhash-v3 seeded=0 len=24 count=3000000 ns=6310801 sum=17000757326049961109
+hash=rapidhash-v3 seeded=0 len=32 count=1500000 ns=3225427 sum=13495961046588121490
+hash=rapidhash-v3 seeded=0 len=64 count=1000000 ns=3043383 sum=2442019586645655936
+hash=rapidhash-v3 seeded=0 len=256 count=333333 ns=2594211 sum=12671822765778768697
+hash=rapidhash-v3 seeded=0 len=4096 count=23255 ns=2186598 sum=317631440923827743
+hash=foldhash-fast seeded=0 len=4 count=3000000 ns=3789134 sum=5799064238714639671
+hash=foldhash-fast seeded=0 len=8 count=3000000 ns=3463137 sum=17002154169391433549
+hash=foldhash-fast seeded=0 len=12 count=3000000 ns=3518276 sum=17731421773244519513
+hash=foldhash-fast seeded=0 len=16 count=3000000 ns=3504707 sum=6762906977200765748
+hash=foldhash-fast seeded=0 len=24 count=3000000 ns=7006563 sum=12350547639289704011
+hash=foldhash-fast seeded=0 len=32 count=1500000 ns=3913864 sum=16512631191478788844
+hash=foldhash-fast seeded=0 len=64 count=1000000 ns=3370517 sum=17238193661240248412
+hash=foldhash-fast seeded=0 len=256 count=333333 ns=2671657 sum=12136080297825348955
+hash=foldhash-fast seeded=0 len=4096 count=23255 ns=2423811 sum=13429376693652567143
+hash=ahash-portable seeded=0 len=4 count=3000000 ns=5346102 sum=4014570901213852720
+hash=ahash-portable seeded=0 len=8 count=3000000 ns=5214559 sum=14478468269090953667
+hash=ahash-portable seeded=0 len=12 count=3000000 ns=5305768 sum=12025488907497204269
+hash=ahash-portable seeded=0 len=16 count=3000000 ns=5378354 sum=3949433919779501923
+hash=ahash-portable seeded=0 len=24 count=3000000 ns=7530614 sum=6051202958998651326
+hash=ahash-portable seeded=0 len=32 count=1500000 ns=3598150 sum=2813448873547953129
+hash=ahash-portable seeded=0 len=64 count=1000000 ns=3739014 sum=12261815760766252885
+hash=ahash-portable seeded=0 len=256 count=333333 ns=4201582 sum=15668407329946694651
+hash=ahash-portable seeded=0 len=4096 count=23255 ns=5947363 sum=14876626204675666874
+hash=fxhash seeded=0 len=4 count=3000000 ns=4180818 sum=6117666684061321206
+hash=fxhash seeded=0 len=8 count=3000000 ns=4129734 sum=11599242538533451385
+hash=fxhash seeded=0 len=12 count=3000000 ns=4153074 sum=2718129455453592682
+hash=fxhash seeded=0 len=16 count=3000000 ns=4135086 sum=9347209393172005637
+hash=fxhash seeded=0 len=24 count=3000000 ns=5529199 sum=18051069587631695770
+hash=fxhash seeded=0 len=32 count=1500000 ns=2713685 sum=6624327791637844125
+hash=fxhash seeded=0 len=64 count=1000000 ns=2760584 sum=9429222657888444514
+hash=fxhash seeded=0 len=256 count=333333 ns=2678088 sum=938791713692864137
+hash=fxhash seeded=0 len=4096 count=23255 ns=3925097 sum=1106183090218903323
+hash=siphash13 seeded=0 len=4 count=3000000 ns=13507869 sum=4311200307131876441
+hash=siphash13 seeded=0 len=8 count=3000000 ns=16245473 sum=12330198663244107129
+hash=siphash13 seeded=0 len=12 count=3000000 ns=16439068 sum=5106781055101568871
+hash=siphash13 seeded=0 len=16 count=3000000 ns=19945452 sum=1717957389308449630
+hash=siphash13 seeded=0 len=24 count=3000000 ns=23996771 sum=1198544498791513152
+hash=siphash13 seeded=0 len=32 count=1500000 ns=14983767 sum=17762415161480944438
+hash=siphash13 seeded=0 len=64 count=1000000 ns=15343235 sum=14438807214947915637
+hash=siphash13 seeded=0 len=256 count=333333 ns=16341461 sum=16681412684666607477
+hash=siphash13 seeded=0 len=4096 count=23255 ns=17260852 sum=6700846998285285194
+hash=fxhash-u64 seeded=0 len=4 count=3000000 ns=4461406 sum=6117666684061321206
+hash=fxhash-u64 seeded=0 len=8 count=3000000 ns=2560694 sum=4055450281313629754
+hash=fxhash-u64 seeded=0 len=12 count=3000000 ns=4162925 sum=2718129455453592682
+hash=fxhash-u64 seeded=0 len=16 count=3000000 ns=4200845 sum=9347209393172005637
+hash=fxhash-u64 seeded=0 len=24 count=3000000 ns=5572201 sum=18051069587631695770
+hash=fxhash-u64 seeded=0 len=32 count=1500000 ns=2779855 sum=6624327791637844125
+hash=fxhash-u64 seeded=0 len=64 count=1000000 ns=2790625 sum=9429222657888444514
+hash=fxhash-u64 seeded=0 len=256 count=333333 ns=2681200 sum=938791713692864137
+hash=fxhash-u64 seeded=0 len=4096 count=23255 ns=4004532 sum=1106183090218903323
+hash=wyhash-final3 seeded=1 len=4 count=3000000 ns=7593178 sum=15930859501387232167
+hash=wyhash-final3 seeded=1 len=8 count=3000000 ns=7607584 sum=4060172003749257326
+hash=wyhash-final3 seeded=1 len=12 count=3000000 ns=7632498 sum=15159763419806211706
+hash=wyhash-final3 seeded=1 len=16 count=3000000 ns=8325924 sum=2643145561302524708
+hash=wyhash-final3 seeded=1 len=24 count=3000000 ns=8526861 sum=16169000324898316822
+hash=wyhash-final3 seeded=1 len=32 count=1500000 ns=4402590 sum=8413928386183327211
+hash=wyhash-final3 seeded=1 len=64 count=1000000 ns=4241411 sum=2519241110921832693
+hash=wyhash-final3 seeded=1 len=256 count=333333 ns=2794633 sum=2922822252224036861
+hash=wyhash-final3 seeded=1 len=4096 count=23255 ns=2908571 sum=1380338534775407902
+quality=wyhash-final3 family=seq count=100000 buckets=131072 low_extra=29795 low_max=8 high_extra=30120 high_max=8 repeat64=0 repeat32=1
+quality=wyhash-final3 family=stride4096 count=100000 buckets=131072 low_extra=30186 low_max=7 high_extra=30059 high_max=8 repeat64=0 repeat32=0
+quality=wyhash-final3 family=upper32 count=100000 buckets=131072 low_extra=30113 low_max=7 high_extra=30003 high_max=7 repeat64=0 repeat32=2
+quality=wyhash-final3 family=shared_prefix count=100000 buckets=131072 low_extra=30051 low_max=7 high_extra=29993 high_max=7 repeat64=0 repeat32=1
+hash=rapidhash-v3 seeded=1 len=4 count=3000000 ns=4449967 sum=12558514554221445704
+hash=rapidhash-v3 seeded=1 len=8 count=3000000 ns=4498226 sum=17637785465702208102
+hash=rapidhash-v3 seeded=1 len=12 count=3000000 ns=4542046 sum=1966361656283637135
+hash=rapidhash-v3 seeded=1 len=16 count=3000000 ns=4473704 sum=3051369333775267285
+hash=rapidhash-v3 seeded=1 len=24 count=3000000 ns=6396962 sum=6797666110991322053
+hash=rapidhash-v3 seeded=1 len=32 count=1500000 ns=3206347 sum=124861354236830764
+hash=rapidhash-v3 seeded=1 len=64 count=1000000 ns=3016117 sum=1373615387309244224
+hash=rapidhash-v3 seeded=1 len=256 count=333333 ns=2604329 sum=12250321936218153473
+hash=rapidhash-v3 seeded=1 len=4096 count=23255 ns=2164586 sum=5557456274304340016
+quality=rapidhash-v3 family=seq count=100000 buckets=131072 low_extra=30131 low_max=7 high_extra=30032 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=stride4096 count=100000 buckets=131072 low_extra=29912 low_max=7 high_extra=30098 high_max=8 repeat64=0 repeat32=2
+quality=rapidhash-v3 family=upper32 count=100000 buckets=131072 low_extra=29842 low_max=6 high_extra=30044 high_max=7 repeat64=0 repeat32=1
+quality=rapidhash-v3 family=shared_prefix count=100000 buckets=131072 low_extra=30052 low_max=7 high_extra=30011 high_max=7 repeat64=0 repeat32=1
+hash=foldhash-fast seeded=1 len=4 count=3000000 ns=3792631 sum=15410918311079410981
+hash=foldhash-fast seeded=1 len=8 count=3000000 ns=3489452 sum=1173347579736779214
+hash=foldhash-fast seeded=1 len=12 count=3000000 ns=3491452 sum=11130833017317480535
+hash=foldhash-fast seeded=1 len=16 count=3000000 ns=3526224 sum=1665455046260687483
+hash=foldhash-fast seeded=1 len=24 count=3000000 ns=6948074 sum=13253548974669322564
+hash=foldhash-fast seeded=1 len=32 count=1500000 ns=3800649 sum=286316290898847691
+hash=foldhash-fast seeded=1 len=64 count=1000000 ns=3239975 sum=12755864017981075865
+hash=foldhash-fast seeded=1 len=256 count=333333 ns=2526458 sum=16768969072607774897
+hash=foldhash-fast seeded=1 len=4096 count=23255 ns=2334003 sum=14224821856165688140
+quality=foldhash-fast family=seq count=100000 buckets=131072 low_extra=29808 low_max=7 high_extra=57358 high_max=9 repeat64=0 repeat32=2
+quality=foldhash-fast family=stride4096 count=100000 buckets=131072 low_extra=28227 low_max=6 high_extra=29297 high_max=6 repeat64=0 repeat32=0
+quality=foldhash-fast family=upper32 count=100000 buckets=131072 low_extra=30409 low_max=6 high_extra=31906 high_max=6 repeat64=0 repeat32=3
+quality=foldhash-fast family=shared_prefix count=100000 buckets=131072 low_extra=17072 low_max=2 high_extra=29194 high_max=7 repeat64=0 repeat32=0
+hash=ahash-portable seeded=1 len=4 count=3000000 ns=4917383 sum=9619565162906333639
+hash=ahash-portable seeded=1 len=8 count=3000000 ns=4987972 sum=4834790090333490077
+hash=ahash-portable seeded=1 len=12 count=3000000 ns=5066384 sum=101600470063877532
+hash=ahash-portable seeded=1 len=16 count=3000000 ns=5017649 sum=17601843565168901947
+hash=ahash-portable seeded=1 len=24 count=3000000 ns=7074784 sum=840843012248489330
+hash=ahash-portable seeded=1 len=32 count=1500000 ns=3472594 sum=6519064813832266819
+hash=ahash-portable seeded=1 len=64 count=1000000 ns=3621130 sum=12796620124460221874
+hash=ahash-portable seeded=1 len=256 count=333333 ns=4224729 sum=984629505497023328
+hash=ahash-portable seeded=1 len=4096 count=23255 ns=5917460 sum=15727952898009254047
+quality=ahash-portable family=seq count=100000 buckets=131072 low_extra=29965 low_max=8 high_extra=29974 high_max=9 repeat64=0 repeat32=4
+quality=ahash-portable family=stride4096 count=100000 buckets=131072 low_extra=30106 low_max=7 high_extra=30012 high_max=7 repeat64=0 repeat32=3
+quality=ahash-portable family=upper32 count=100000 buckets=131072 low_extra=29877 low_max=8 high_extra=30072 high_max=7 repeat64=0 repeat32=0
+quality=ahash-portable family=shared_prefix count=100000 buckets=131072 low_extra=29966 low_max=7 high_extra=29980 high_max=8 repeat64=0 repeat32=1
+hash=fxhash seeded=1 len=4 count=3000000 ns=4111183 sum=964633247107178178
+hash=fxhash seeded=1 len=8 count=3000000 ns=4181609 sum=6446208786704509394
+hash=fxhash seeded=1 len=12 count=3000000 ns=4264826 sum=16011839731901524450
+hash=fxhash seeded=1 len=16 count=3000000 ns=4680193 sum=4194175880787483448
+hash=fxhash seeded=1 len=24 count=3000000 ns=6117082 sum=12898035496366127427
+hash=fxhash seeded=1 len=32 count=1500000 ns=3002985 sum=13271182944323755620
+hash=fxhash seeded=1 len=64 count=1000000 ns=3030033 sum=7711544706789265733
+hash=fxhash seeded=1 len=256 count=333333 ns=2941494 sum=2672168259377727091
+hash=fxhash seeded=1 len=4096 count=23255 ns=4325409 sum=1549082013951356834
+quality=fxhash family=seq count=100000 buckets=131072 low_extra=29976 low_max=6 high_extra=30143 high_max=7 repeat64=0 repeat32=0
+quality=fxhash family=stride4096 count=100000 buckets=131072 low_extra=30102 low_max=7 high_extra=30150 high_max=7 repeat64=0 repeat32=2
+quality=fxhash family=upper32 count=100000 buckets=131072 low_extra=30125 low_max=7 high_extra=30042 high_max=7 repeat64=0 repeat32=1
+quality=fxhash family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+hash=siphash13 seeded=1 len=4 count=3000000 ns=13604624 sum=9592075331163012484
+hash=siphash13 seeded=1 len=8 count=3000000 ns=16005938 sum=17369177159528133840
+hash=siphash13 seeded=1 len=12 count=3000000 ns=16150555 sum=2677904932791818493
+hash=siphash13 seeded=1 len=16 count=3000000 ns=19868406 sum=11758529398060330301
+hash=siphash13 seeded=1 len=24 count=3000000 ns=26827315 sum=14270105980091487833
+hash=siphash13 seeded=1 len=32 count=1500000 ns=15444994 sum=14873588201062204374
+hash=siphash13 seeded=1 len=64 count=1000000 ns=15098500 sum=15619518592863780792
+hash=siphash13 seeded=1 len=256 count=333333 ns=16434100 sum=11720286716641570038
+hash=siphash13 seeded=1 len=4096 count=23255 ns=17302478 sum=1699575420880902374
+quality=siphash13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=siphash13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=siphash13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=siphash13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+hash=fxhash-u64 seeded=1 len=4 count=3000000 ns=4451697 sum=964633247107178178
+hash=fxhash-u64 seeded=1 len=8 count=3000000 ns=2532420 sum=17349160485619496307
+hash=fxhash-u64 seeded=1 len=12 count=3000000 ns=4174606 sum=16011839731901524450
+hash=fxhash-u64 seeded=1 len=16 count=3000000 ns=4150642 sum=4194175880787483448
+hash=fxhash-u64 seeded=1 len=24 count=3000000 ns=5534138 sum=12898035496366127427
+hash=fxhash-u64 seeded=1 len=32 count=1500000 ns=2766515 sum=13271182944323755620
+hash=fxhash-u64 seeded=1 len=64 count=1000000 ns=2782051 sum=7711544706789265733
+hash=fxhash-u64 seeded=1 len=256 count=333333 ns=2671278 sum=2672168259377727091
+hash=fxhash-u64 seeded=1 len=4096 count=23255 ns=4026185 sum=1549082013951356834
+quality=fxhash-u64 family=seq count=100000 buckets=131072 low_extra=8018 low_max=2 high_extra=14361 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=stride4096 count=100000 buckets=131072 low_extra=2105 low_max=2 high_extra=23786 high_max=2 repeat64=0 repeat32=0
+quality=fxhash-u64 family=upper32 count=100000 buckets=131072 low_extra=46719 low_max=2 high_extra=99936 high_max=1563 repeat64=0 repeat32=0
+quality=fxhash-u64 family=shared_prefix count=100000 buckets=131072 low_extra=30134 low_max=7 high_extra=30164 high_max=7 repeat64=0 repeat32=1
+sample=3 implementation=rust_aes
+hash=ahash-aes seeded=0 len=4 count=3000000 ns=4487663 sum=11111534384030675763
+hash=ahash-aes seeded=0 len=8 count=3000000 ns=4446311 sum=5932486237819087111
+hash=ahash-aes seeded=0 len=12 count=3000000 ns=4326792 sum=3085932292132832948
+hash=ahash-aes seeded=0 len=16 count=3000000 ns=4365456 sum=2897876617396160202
+hash=ahash-aes seeded=0 len=24 count=3000000 ns=4117962 sum=10334520912332574663
+hash=ahash-aes seeded=0 len=32 count=1500000 ns=2052577 sum=5255574893540171729
+hash=ahash-aes seeded=0 len=64 count=1000000 ns=1753071 sum=15986680937919118659
+hash=ahash-aes seeded=0 len=256 count=333333 ns=2120712 sum=12786872595297048537
+hash=ahash-aes seeded=0 len=4096 count=23255 ns=1847997 sum=10994108003942814188
+hash=ahash-aes seeded=1 len=4 count=3000000 ns=4662762 sum=8507575025190932390
+hash=ahash-aes seeded=1 len=8 count=3000000 ns=4674378 sum=4555521384780589584
+hash=ahash-aes seeded=1 len=12 count=3000000 ns=4362010 sum=3224073862555224288
+hash=ahash-aes seeded=1 len=16 count=3000000 ns=4356191 sum=7141084465404279082
+hash=ahash-aes seeded=1 len=24 count=3000000 ns=4120774 sum=8218590021684010182
+hash=ahash-aes seeded=1 len=32 count=1500000 ns=2052536 sum=10951275925431390400
+hash=ahash-aes seeded=1 len=64 count=1000000 ns=1740076 sum=4854000542846200468
+hash=ahash-aes seeded=1 len=256 count=333333 ns=2130544 sum=6474794534825721636
+hash=ahash-aes seeded=1 len=4096 count=23255 ns=1846924 sum=17538934567991505890
+quality=ahash-aes family=seq count=100000 buckets=131072 low_extra=30142 low_max=7 high_extra=30132 high_max=7 repeat64=0 repeat32=1
+quality=ahash-aes family=stride4096 count=100000 buckets=131072 low_extra=30083 low_max=7 high_extra=30113 high_max=6 repeat64=0 repeat32=0
+quality=ahash-aes family=upper32 count=100000 buckets=131072 low_extra=29867 low_max=7 high_extra=30085 high_max=7 repeat64=0 repeat32=0
+quality=ahash-aes family=shared_prefix count=100000 buckets=131072 low_extra=30181 low_max=7 high_extra=29846 high_max=7 repeat64=0 repeat32=1
+sample=3 implementation=zig
+hash=zig_wyhash seeded=0 len=4 count=3000000 ns=5219840 sum=2783634028297115010
+hash=zig_wyhash seeded=0 len=8 count=3000000 ns=5598822 sum=9663943189522293445
+hash=zig_wyhash seeded=0 len=12 count=3000000 ns=5251995 sum=5197280463611620900
+hash=zig_wyhash seeded=0 len=16 count=3000000 ns=5184872 sum=5776854403313061316
+hash=zig_wyhash seeded=0 len=24 count=3000000 ns=7457663 sum=15360414530221673606
+hash=zig_wyhash seeded=0 len=32 count=1500000 ns=3822868 sum=8551503954286541425
+hash=zig_wyhash seeded=0 len=64 count=1000000 ns=3390119 sum=18041067515602347428
+hash=zig_wyhash seeded=0 len=256 count=333333 ns=2722129 sum=2933291040153103741
+hash=zig_wyhash seeded=0 len=4096 count=23255 ns=2900415 sum=949764817246233930
+hash=zig_wyhash seeded=1 len=4 count=3000000 ns=5165053 sum=12094972173225400539
+hash=zig_wyhash seeded=1 len=8 count=3000000 ns=5173170 sum=17364255450472942147
+hash=zig_wyhash seeded=1 len=12 count=3000000 ns=5218831 sum=5278559238829096436
+hash=zig_wyhash seeded=1 len=16 count=3000000 ns=5132914 sum=7306744157927573257
+hash=zig_wyhash seeded=1 len=24 count=3000000 ns=7113153 sum=13221387425889903129
+hash=zig_wyhash seeded=1 len=32 count=1500000 ns=3557831 sum=13405902497866222600
+hash=zig_wyhash seeded=1 len=64 count=1000000 ns=3327221 sum=3339318373839582478
+hash=zig_wyhash seeded=1 len=256 count=333333 ns=2604650 sum=551664796365440970
+hash=zig_wyhash seeded=1 len=4096 count=23255 ns=2877298 sum=11656883582377735957
+quality=zig_wyhash family=seq count=100000 buckets=131072 low_extra=30098 low_max=7 high_extra=30046 high_max=7 repeat64=0 repeat32=1
+quality=zig_wyhash family=stride4096 count=100000 buckets=131072 low_extra=30050 low_max=6 high_extra=30097 high_max=6 repeat64=0 repeat32=1
+quality=zig_wyhash family=upper32 count=100000 buckets=131072 low_extra=30157 low_max=6 high_extra=30026 high_max=6 repeat64=0 repeat32=2
+quality=zig_wyhash family=shared_prefix count=100000 buckets=131072 low_extra=30212 low_max=7 high_extra=29979 high_max=7 repeat64=0 repeat32=3
+sample=3 implementation=zig
+hash=zig_wy_stream seeded=0 len=4 count=3000000 ns=30479285 sum=6426686450221111
+hash=zig_wy_stream seeded=0 len=8 count=3000000 ns=32304201 sum=6433699136759616
+hash=zig_wy_stream seeded=0 len=12 count=3000000 ns=29823586 sum=6431271227584391
+hash=zig_wy_stream seeded=0 len=16 count=3000000 ns=32376227 sum=6451270227348321
+hash=zig_wy_stream seeded=0 len=24 count=3000000 ns=32335932 sum=6461764340846947
+hash=zig_wy_stream seeded=0 len=32 count=1500000 ns=18685770 sum=3209325780998595
+hash=zig_wy_stream seeded=0 len=64 count=1000000 ns=18493089 sum=2154989847500221
+hash=zig_wy_stream seeded=0 len=256 count=333333 ns=8069848 sum=717271181304022
+hash=zig_wy_stream seeded=0 len=4096 count=23255 ns=3255253 sum=50104225019662
+hash=zig_wy_stream seeded=1 len=4 count=3000000 ns=30152146 sum=6431705517936752
+hash=zig_wy_stream seeded=1 len=8 count=3000000 ns=30227932 sum=6455592136102611
+hash=zig_wy_stream seeded=1 len=12 count=3000000 ns=28909458 sum=6472444098000772
+hash=zig_wy_stream seeded=1 len=16 count=3000000 ns=32385968 sum=6443200953446598
+hash=zig_wy_stream seeded=1 len=24 count=3000000 ns=32251470 sum=6471626368446391
+hash=zig_wy_stream seeded=1 len=32 count=1500000 ns=18278965 sum=3232154802650993
+hash=zig_wy_stream seeded=1 len=64 count=1000000 ns=18251832 sum=2156873927387897
+hash=zig_wy_stream seeded=1 len=256 count=333333 ns=8081747 sum=718798663120482
+hash=zig_wy_stream seeded=1 len=4096 count=23255 ns=3237890 sum=49904221535282
+quality=zig_wy_stream family=seq count=100000 buckets=131072 low_extra=30052 low_max=6 high_extra=30176 high_max=8 repeat64=1 repeat32=1
+quality=zig_wy_stream family=stride4096 count=100000 buckets=131072 low_extra=30071 low_max=7 high_extra=30075 high_max=7 repeat64=2 repeat32=2
+quality=zig_wy_stream family=upper32 count=100000 buckets=131072 low_extra=30293 low_max=7 high_extra=30031 high_max=7 repeat64=1 repeat32=1
+quality=zig_wy_stream family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30128 high_max=8 repeat64=0 repeat32=0
+sample=3 implementation=zig
+hash=zig_xxh3 seeded=0 len=4 count=3000000 ns=8597884 sum=3271270389947771727
+hash=zig_xxh3 seeded=0 len=8 count=3000000 ns=8643626 sum=15231987496633984976
+hash=zig_xxh3 seeded=0 len=12 count=3000000 ns=7089390 sum=5471928960963793174
+hash=zig_xxh3 seeded=0 len=16 count=3000000 ns=6879281 sum=13706345385386186802
+hash=zig_xxh3 seeded=0 len=24 count=3000000 ns=12609007 sum=8975749795497564628
+hash=zig_xxh3 seeded=0 len=32 count=1500000 ns=6307252 sum=9003662684224028468
+hash=zig_xxh3 seeded=0 len=64 count=1000000 ns=6891496 sum=4907405565298032269
+hash=zig_xxh3 seeded=0 len=256 count=333333 ns=311489408 sum=2690585600807269812
+hash=zig_xxh3 seeded=0 len=4096 count=23255 ns=167987539 sum=14622880379847393611
+hash=zig_xxh3 seeded=1 len=4 count=3000000 ns=8274279 sum=247234316162146408
+hash=zig_xxh3 seeded=1 len=8 count=3000000 ns=8256621 sum=11971832058159631951
+hash=zig_xxh3 seeded=1 len=12 count=3000000 ns=6876485 sum=3048511063810670148
+hash=zig_xxh3 seeded=1 len=16 count=3000000 ns=6874475 sum=1409620891027335526
+hash=zig_xxh3 seeded=1 len=24 count=3000000 ns=13337934 sum=4668203874002127618
+hash=zig_xxh3 seeded=1 len=32 count=1500000 ns=6565306 sum=10243232835283994536
+hash=zig_xxh3 seeded=1 len=64 count=1000000 ns=6974720 sum=12110055825625469466
+hash=zig_xxh3 seeded=1 len=256 count=333333 ns=310786332 sum=14650397664094716680
+hash=zig_xxh3 seeded=1 len=4096 count=23255 ns=170333281 sum=1346460721036043799
+quality=zig_xxh3 family=seq count=100000 buckets=131072 low_extra=30075 low_max=8 high_extra=30096 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=stride4096 count=100000 buckets=131072 low_extra=30089 low_max=7 high_extra=29951 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh3 family=upper32 count=100000 buckets=131072 low_extra=29991 low_max=7 high_extra=30075 high_max=7 repeat64=0 repeat32=4
+quality=zig_xxh3 family=shared_prefix count=100000 buckets=131072 low_extra=30114 low_max=7 high_extra=30109 high_max=7 repeat64=0 repeat32=2
+sample=3 implementation=zig
+hash=zig_xxh64 seeded=0 len=4 count=3000000 ns=5977115 sum=4412332827547242947
+hash=zig_xxh64 seeded=0 len=8 count=3000000 ns=6287975 sum=13220092614532892583
+hash=zig_xxh64 seeded=0 len=12 count=3000000 ns=7177886 sum=13861044286090358838
+hash=zig_xxh64 seeded=0 len=16 count=3000000 ns=7408074 sum=3987127038355676361
+hash=zig_xxh64 seeded=0 len=24 count=3000000 ns=9134612 sum=11464553162936748151
+hash=zig_xxh64 seeded=0 len=32 count=1500000 ns=8687545 sum=15935490676172800715
+hash=zig_xxh64 seeded=0 len=64 count=1000000 ns=7254076 sum=6127712511565458735
+hash=zig_xxh64 seeded=0 len=256 count=333333 ns=6061650 sum=14140671851942403043
+hash=zig_xxh64 seeded=0 len=4096 count=23255 ns=5572555 sum=12676053448316493654
+hash=zig_xxh64 seeded=1 len=4 count=3000000 ns=5907023 sum=4289851376029761208
+hash=zig_xxh64 seeded=1 len=8 count=3000000 ns=6198951 sum=6073967241109395438
+hash=zig_xxh64 seeded=1 len=12 count=3000000 ns=7099250 sum=18155077644486889450
+hash=zig_xxh64 seeded=1 len=16 count=3000000 ns=7389068 sum=7408296870477070755
+hash=zig_xxh64 seeded=1 len=24 count=3000000 ns=8991843 sum=7658999946402291120
+hash=zig_xxh64 seeded=1 len=32 count=1500000 ns=8563393 sum=1351497495969676087
+hash=zig_xxh64 seeded=1 len=64 count=1000000 ns=7142483 sum=9686577153467448156
+hash=zig_xxh64 seeded=1 len=256 count=333333 ns=6045661 sum=4760819955676853794
+hash=zig_xxh64 seeded=1 len=4096 count=23255 ns=5548804 sum=15304939772242971659
+quality=zig_xxh64 family=seq count=100000 buckets=131072 low_extra=30209 low_max=8 high_extra=30007 high_max=8 repeat64=0 repeat32=0
+quality=zig_xxh64 family=stride4096 count=100000 buckets=131072 low_extra=30267 low_max=7 high_extra=30162 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=upper32 count=100000 buckets=131072 low_extra=30111 low_max=6 high_extra=30036 high_max=7 repeat64=0 repeat32=0
+quality=zig_xxh64 family=shared_prefix count=100000 buckets=131072 low_extra=30199 low_max=7 high_extra=29983 high_max=7 repeat64=0 repeat32=1
+sample=3 implementation=zig
+hash=zig_city64 seeded=0 len=4 count=3000000 ns=7643884 sum=3452823596495552971
+hash=zig_city64 seeded=0 len=8 count=3000000 ns=8624021 sum=13665870251632306629
+hash=zig_city64 seeded=0 len=12 count=3000000 ns=8694933 sum=1416249725222924932
+hash=zig_city64 seeded=0 len=16 count=3000000 ns=8738360 sum=13715225170590146077
+hash=zig_city64 seeded=0 len=24 count=3000000 ns=9495066 sum=13364481826356480822
+hash=zig_city64 seeded=0 len=32 count=1500000 ns=4726439 sum=17592192602655859926
+hash=zig_city64 seeded=0 len=64 count=1000000 ns=5065470 sum=17378092527160410359
+hash=zig_city64 seeded=0 len=256 count=333333 ns=5616984 sum=438724437537181739
+hash=zig_city64 seeded=0 len=4096 count=23255 ns=4673256 sum=14985686375940666133
+hash=zig_city64 seeded=1 len=4 count=3000000 ns=7645269 sum=3289489264005903945
+hash=zig_city64 seeded=1 len=8 count=3000000 ns=8352119 sum=15245354968184676818
+hash=zig_city64 seeded=1 len=12 count=3000000 ns=8369442 sum=17137469456773436353
+hash=zig_city64 seeded=1 len=16 count=3000000 ns=8354401 sum=13020396451235979645
+hash=zig_city64 seeded=1 len=24 count=3000000 ns=9420915 sum=10159590356598219584
+hash=zig_city64 seeded=1 len=32 count=1500000 ns=4708064 sum=11398362779137662785
+hash=zig_city64 seeded=1 len=64 count=1000000 ns=5078746 sum=8314005048617596938
+hash=zig_city64 seeded=1 len=256 count=333333 ns=5628004 sum=11697685899988246662
+hash=zig_city64 seeded=1 len=4096 count=23255 ns=4610473 sum=13269838439983373736
+quality=zig_city64 family=seq count=100000 buckets=131072 low_extra=30127 low_max=6 high_extra=30022 high_max=7 repeat64=0 repeat32=2
+quality=zig_city64 family=stride4096 count=100000 buckets=131072 low_extra=29866 low_max=7 high_extra=30254 high_max=7 repeat64=0 repeat32=1
+quality=zig_city64 family=upper32 count=100000 buckets=131072 low_extra=29974 low_max=7 high_extra=29796 high_max=7 repeat64=0 repeat32=0
+quality=zig_city64 family=shared_prefix count=100000 buckets=131072 low_extra=30000 low_max=7 high_extra=30161 high_max=7 repeat64=0 repeat32=2
+sample=3 implementation=zig
+hash=zig_sip13 seeded=0 len=4 count=3000000 ns=39438216 sum=4311200307131876441
+hash=zig_sip13 seeded=0 len=8 count=3000000 ns=36130052 sum=12330198663244107129
+hash=zig_sip13 seeded=0 len=12 count=3000000 ns=37505254 sum=5106781055101568871
+hash=zig_sip13 seeded=0 len=16 count=3000000 ns=38289667 sum=1717957389308449630
+hash=zig_sip13 seeded=0 len=24 count=3000000 ns=37667022 sum=1198544498791513152
+hash=zig_sip13 seeded=0 len=32 count=1500000 ns=19792175 sum=17762415161480944438
+hash=zig_sip13 seeded=0 len=64 count=1000000 ns=17088903 sum=14438807214947915637
+hash=zig_sip13 seeded=0 len=256 count=333333 ns=17132420 sum=16681412684666607477
+hash=zig_sip13 seeded=0 len=4096 count=23255 ns=17285032 sum=6700846998285285194
+hash=zig_sip13 seeded=1 len=4 count=3000000 ns=35042904 sum=9592075331163012484
+hash=zig_sip13 seeded=1 len=8 count=3000000 ns=35528665 sum=17369177159528133840
+hash=zig_sip13 seeded=1 len=12 count=3000000 ns=36810246 sum=2677904932791818493
+hash=zig_sip13 seeded=1 len=16 count=3000000 ns=37614220 sum=11758529398060330301
+hash=zig_sip13 seeded=1 len=24 count=3000000 ns=38431196 sum=14270105980091487833
+hash=zig_sip13 seeded=1 len=32 count=1500000 ns=20802283 sum=14873588201062204374
+hash=zig_sip13 seeded=1 len=64 count=1000000 ns=17290209 sum=15619518592863780792
+hash=zig_sip13 seeded=1 len=256 count=333333 ns=17120944 sum=11720286716641570038
+hash=zig_sip13 seeded=1 len=4096 count=23255 ns=17281451 sum=1699575420880902374
+quality=zig_sip13 family=seq count=100000 buckets=131072 low_extra=30229 low_max=7 high_extra=30057 high_max=7 repeat64=0 repeat32=0
+quality=zig_sip13 family=stride4096 count=100000 buckets=131072 low_extra=29983 low_max=6 high_extra=29898 high_max=7 repeat64=0 repeat32=2
+quality=zig_sip13 family=upper32 count=100000 buckets=131072 low_extra=30012 low_max=7 high_extra=30392 high_max=8 repeat64=0 repeat32=1
+quality=zig_sip13 family=shared_prefix count=100000 buckets=131072 low_extra=30013 low_max=8 high_extra=30148 high_max=7 repeat64=0 repeat32=1
+sample=3 implementation=zig
+hash=zig_int seeded=0 len=8 count=3000000 ns=3277309 sum=11302663394090828921
+hash=zig_int seeded=1 len=8 count=3000000 ns=3296132 sum=4718557784378096591
+quality=zig_int family=seq count=100000 buckets=131072 low_extra=30056 low_max=7 high_extra=30164 high_max=9 repeat64=0 repeat32=2
+quality=zig_int family=stride4096 count=100000 buckets=131072 low_extra=29980 low_max=7 high_extra=30033 high_max=7 repeat64=0 repeat32=2
+quality=zig_int family=upper32 count=100000 buckets=131072 low_extra=30045 low_max=7 high_extra=30198 high_max=8 repeat64=0 repeat32=0
