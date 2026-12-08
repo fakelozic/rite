@@ -2,8 +2,10 @@
 
 A strictly checked scripting language for AI agents (and people) running jobs on Linux.
 
-> **Status: early design.** The language core is being built and reviewed. Nothing here is ready to
-> use yet; code will land once it is thoroughly tested.
+> **Status: on hold (2026-12-08).** A test of whether AI agents write rite as reliably and cheaply as
+> Python + a type checker said no: on both models tried, rite was less often correct on the first try
+> and cost 1.4-2.4x the tokens. Details: [research/worth-test](research/worth-test/README.md). The
+> code here works and is tested, but rite is not being developed further for now.
 
 ## What it is for
 
